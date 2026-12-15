@@ -15,6 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: pnpm
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm build
+      - run: pnpm --filter @orchestrator/backend exec tsc --noEmit
