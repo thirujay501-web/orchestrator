@@ -1,0 +1,14 @@
+{
+  "name": "@orchestrator/backend-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.ts",
+    "./api": "./src/api.ts"
+  },
+  "dependencies": {
+    "better-auth": "^1.4.9"
+  }
+}
