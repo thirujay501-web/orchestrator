@@ -1,0 +1,20 @@
+{
+  "name": "orchestrator-saas-suite",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "dev:creator": "pnpm --filter creator-os dev",
+    "dev:business": "pnpm --filter business-empire dev",
+    "dev:factory": "pnpm --filter ai-app-factory dev",
+    "dev:wealth": "pnpm --filter wealth-empire dev",
+    "dev:property": "pnpm --filter property-empire dev"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}
