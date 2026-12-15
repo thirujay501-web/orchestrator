@@ -42,7 +42,7 @@ create table if not exists subscriptions (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   product_key text not null check (product_key in ('creator','business','factory','wealth','property')),
-  plan_key text not null check (plan_key in ('free','pro','team','enterprise')),
+  plan_key text not null default 'free' check (plan_key in ('free','pro','team','enterprise')),
   status text not null default 'incomplete', stripe_customer_id text, stripe_subscription_id text unique,
   current_period_end timestamptz, cancel_at_period_end boolean not null default false,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
