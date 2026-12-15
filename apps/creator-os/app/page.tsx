@@ -7,6 +7,7 @@ type Store = Record<string, RecordItem[]>;
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
+  { id: "assistant", name: "ChatGPT Assistant", icon: "✦", group: "WORKSPACE", desc: "Ask AI to help across all your workspaces" },
   { id: "creator", name: "Creator OS", icon: "◈", group: "WORKSPACE", desc: "Content, sponsorships and creator growth" },
   { id: "video", name: "Video Studio", icon: "▶", group: "WORKSPACE", desc: "Video ideas, clips and production queue" },
   { id: "social", name: "Social Manager", icon: "◎", group: "WORKSPACE", desc: "Plan and draft social posts" },
@@ -36,6 +37,51 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
 
 const initialStore: Store = Object.fromEntries(Object.keys(fieldHints).map((key) => [key, []]));
 
+function AssistantPanel() {
+  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
+    const next = [...messages, { role: "user" as const, content: text }];
+    setMessages(next);
+    setInput("");
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The assistant could not respond.");
+      setMessages([...next, { role: "assistant", content: data.answer }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="module-page assistant-page">
+    <div className="page-heading"><div><div className="eyebrow">ORCHESTRATOR AI</div><h1>ChatGPT Assistant</h1><p>One AI assistant for CreatorOS, Business Empire, AI App Factory, Wealth Empire and Property Empire.</p></div><span className="status ready">AI workspace</span></div>
+    <div className="assistant-shell surface">
+      <div className="assistant-intro"><div className="assistant-logo">✦</div><div><h2>What are we working on?</h2><p>Ask for plans, ideas, analysis, drafts or help organizing your Orchestrator workspace.</p></div></div>
+      <div className="assistant-messages" aria-live="polite">
+        {messages.length === 0 && <div className="assistant-empty"><strong>Start with a task</strong><div className="assistant-prompts"><button type="button" onClick={() => setInput("Build me a weekly execution plan across all five businesses.")}>Build a weekly plan</button><button type="button" onClick={() => setInput("Help me create a content calendar for my creator workspace.")}>Create a content calendar</button><button type="button" onClick={() => setInput("Review my business ideas and prioritize the next steps.")}>Prioritize my projects</button></div></div>}
+        {messages.map((message, index) => <div className={`assistant-message ${message.role}`} key={index}><span>{message.role === "user" ? "YOU" : "CHATGPT"}</span><p>{message.content}</p></div>)}
+        {busy && <div className="assistant-message assistant"><span>CHATGPT</span><p>Thinking…</p></div>}
+      </div>
+      {error && <p className="assistant-error" role="alert">{error}</p>}
+      <form className="assistant-compose" onSubmit={sendMessage}><textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="Message your Orchestrator AI assistant…" rows={2} maxLength={8000} /><button className="button-primary" type="submit" disabled={busy || !input.trim()}>{busy ? "Thinking…" : "Send ↑"}</button></form>
+      <p className="assistant-footnote">AI responses use the OpenAI API. API usage is billed separately from a ChatGPT subscription. Your API key stays on the server.</p>
+    </div>
+  </section>;
+}
+
 function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate }: {
   active: string; records: Store;
   addRecord: (module: string, title: string, detail: string) => void;
@@ -44,6 +90,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   onNavigate: (id: string) => void;
 }) {
   const module = modules.find((item) => item.id === active) ?? modules[0];
+  if (active === "assistant") return <AssistantPanel />;
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [filter, setFilter] = useState("All");
