@@ -1,6 +1,0 @@
-{
-  "framework": "nextjs",
-  "installCommand": "npm install --no-audit --no-fund",
-  "buildCommand": "cd apps/creator-os && ../../node_modules/.bin/next build",
-  "outputDirectory": "apps/creator-os/out"
-}
