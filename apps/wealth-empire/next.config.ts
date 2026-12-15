@@ -1,3 +1,8 @@
 import type { NextConfig } from "next";
-const config:NextConfig={poweredByHeader:false};
-export default config;
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  transpilePackages: ["@orchestrator/backend"],
+};
+
+export default nextConfig;

@@ -1,0 +1,19 @@
+{
+  "name": "@orchestrator/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.ts",
+    "./storage": "./src/storage.ts",
+    "./schema": "./src/schema.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "@aws-sdk/s3-request-presigner": "^3.750.0",
+    "@neondatabase/serverless": "^1.0.2",
+    "better-auth": "^1.4.9",
+    "drizzle-orm": "^0.45.1"
+  }
+}
