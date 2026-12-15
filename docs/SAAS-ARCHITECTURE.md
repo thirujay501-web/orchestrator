@@ -1,42 +1,28 @@
 # SaaS architecture and launch plan
 
-## Product boundaries
-Each product is independently deployable and has its own brand, domain, pricing, onboarding and data access policies. Shared packages provide common UI primitives, auth helpers, billing helpers and observability conventions. Do not share tenant data across products by default.
+## Shared platform
+- GitHub is the source of truth for code and CI.
+- Neon PostgreSQL is the shared database.
+- Better Auth provides identity and sessions through the central Worker.
+- Cloudflare R2 stores private user-scoped files.
+- Cloudflare Workers hosts the shared API and scheduled job dispatcher.
+- Drizzle ORM manages schema changes.
+- Stripe subscription checkout, customer portal and webhooks are planned but not yet implemented.
 
-## Tenancy and authorization
-- Every customer-owned row must include `user_id` or `organization_id`.
-- Enable Postgres Row Level Security on every customer table.
-- Enforce organization membership and role checks on the server, not only in the UI.
-- Keep service-role credentials server-only. Never expose them through `NEXT_PUBLIC_*`.
-- Add audit events for billing, exports, permission changes and destructive operations.
+## Product boundaries and data isolation
+Each product is independently deployable and has its own brand, domain, pricing and product tables. Every customer-owned record must be scoped to a user or organization. Server routes must verify the session and organization membership before reading or mutating records. R2 keys are namespaced by product and authenticated user. Add organization-level authorization before enabling shared team assets.
 
-## Subscription model
-Use Stripe Checkout for subscription signup, Stripe Customer Portal for self-service changes/cancellation, and signed webhooks as the source of truth for subscription state. Persist Stripe customer/subscription IDs and normalized entitlement state in the database. Do not grant paid access based only on a browser redirect. Verify webhook signatures, make event handling idempotent, and reconcile subscriptions periodically.
+## Authentication
+Better Auth runs in the central Worker. Its PostgreSQL schema must be generated/reviewed with the Better Auth CLI whenever auth options or plugins change. Configure a high-entropy secret, trusted origins, email verification, password reset, rate limiting and OAuth providers before production.
 
-Suggested tiers (prices to be validated):
-- Free: limited workspace and usage
-- Pro: core automation and higher limits
-- Team: shared workspaces, roles and collaboration
-- Enterprise: negotiated controls, support and billing
+## Subscriptions
+Stripe Checkout, Customer Portal and signed webhooks are not yet connected. When implemented, signed webhooks must be the source of truth for subscription state. Persist Stripe IDs and normalized entitlements, make webhook processing idempotent, and reconcile state periodically. Never grant paid access from a browser redirect alone.
 
-## Data and compliance
-Define data retention, deletion/export, privacy policy, terms, cookie consent where required, breach response, backups and restore testing. For Canadian customers, review PIPEDA and applicable provincial privacy requirements. Use a qualified professional for legal and tax review.
+## Automation
+The Worker has a five-minute Cron Trigger and a database-backed automation job queue with row-lock claiming, attempts and retry backoff. Only the noop job type is currently handled. Register explicit handlers for creator publishing, business follow-ups, app builds, portfolio refresh and property reminders only after each provider and permission is configured. Add monitoring, dead-letter handling and operator replay controls.
 
-## Product-specific modules
-- CreatorOS: content calendar, scripts, cross-platform asset library, sponsorship CRM, campaign reporting.
-- Business Empire: contacts, lead pipeline, tasks, estimates, invoices, customer communications.
-- AI App Factory: briefs, requirements, project templates, generated code review, deployments and usage metering.
-- Wealth Empire: holdings, transactions, watchlists, research notes and risk summaries; no personalized trade execution in MVP.
-- Property Empire: properties, units, leases, maintenance tickets, rent ledger and applicant workflow. Avoid storing unnecessary sensitive applicant data.
+## Security and compliance
+Keep all secrets server-side. Validate file types and sizes, scan uploads, apply rate limits, audit sensitive actions, implement data export/deletion and retention, and test backup restoration. Review Canadian privacy obligations and obtain legal/tax review as appropriate. The Wealth product is informational and read-only in its initial scope.
 
-## Delivery sequence
-1. Establish shared workspace, app shells, environment and deployment conventions.
-2. Build CreatorOS MVP and validate onboarding + paid plan.
-3. Build Business Empire using shared contacts, tasks and billing patterns.
-4. Build App Factory with project lifecycle and metered AI jobs.
-5. Build Wealth Empire with read-only portfolio workflows and data provenance.
-6. Build Property Empire with tenant-scoped property operations.
-7. Security review, automated tests, backups, observability and production launch.
-
-## Current implementation scope
-This commit lays down the monorepo, five product shells, shared design tokens and deployment/billing requirements. Production auth, database migrations, Stripe webhook processing, AI provider integrations and real platform connectors still require credentials and subsequent implementation/testing.
+## Existing project archives
+The original ZIPs are preserved. Inspect each archive's contents, license, dependencies and security posture before importing code. The GitHub text-fetch interface did not decode the ZIP binaries, so this implementation does not claim that any archive code has been reused.
