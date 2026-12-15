@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orchestrator-backend",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "orchestrator-assets" }],
+  "vars": { "APP_ENV": "development", "ALLOWED_ORIGINS": "http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005" },
+  "triggers": { "crons": ["*/5 * * * *"] }
+}
