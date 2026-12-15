@@ -1,0 +1,1 @@
+Shared browser-side SDK for all five products. Set NEXT_PUBLIC_API_URL to the deployed Cloudflare Worker URL. Authentication uses Better Auth sessions; API calls include credentials. Never put server-side secrets in NEXT_PUBLIC variables.
