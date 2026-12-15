@@ -1,14 +1,15 @@
 {
   "name": "@orchestrator/backend-client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./auth": "./src/auth.ts",
-    "./api": "./src/api.ts"
+    "./api": "./src/api.ts",
+    "./supabase": "./src/supabase.ts"
   },
   "dependencies": {
-    "better-auth": "^1.4.9"
+    "@supabase/supabase-js": "^2.90.0"
   }
 }
