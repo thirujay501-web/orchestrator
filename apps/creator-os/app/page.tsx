@@ -14,6 +14,8 @@ const modules = [
   { id: "ebay", name: "eBay Manager", icon: "◇", group: "BUSINESS", desc: "Seller operations and listing tracker" },
   { id: "wealth", name: "Wealth Empire", icon: "↗", group: "BUSINESS", desc: "Portfolio watchlist and research notes" },
   { id: "property", name: "Property Empire", icon: "⌂", group: "BUSINESS", desc: "Properties, tenants and rent tracking" },
+  { id: "airbnb", name: "Airbnb Host OS", icon: "⌂", group: "BUSINESS", desc: "Listings, guest stays and hosting tasks" },
+  { id: "turo", name: "Turo Fleet", icon: "▣", group: "BUSINESS", desc: "Vehicles, trips and fleet operations" },
   { id: "factory", name: "AI App Factory", icon: "✳", group: "AUTOMATION", desc: "Plan and track app projects" },
   { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Workflow checklist and runbook" },
   { id: "integrations", name: "Integrations", icon: "⌘", group: "SYSTEM", desc: "Connected services and setup status" },
@@ -28,6 +30,8 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
   ebay: { title: "Listing / order note", detail: "SKU, order reference or action required", status: "To review", action: "Add tracker" },
   wealth: { title: "Ticker / research item", detail: "Symbol, asset class or research note", status: "Watchlist", action: "Add to watchlist" },
   property: { title: "Property / tenant", detail: "Address nickname, tenant or rent note", status: "Tracking", action: "Add property" },
+  airbnb: { title: "Listing / reservation", detail: "Listing nickname, guest stay or turnover task", status: "Upcoming", action: "Add hosting record" },
+  turo: { title: "Vehicle / trip", detail: "Vehicle nickname, trip or maintenance task", status: "Available", action: "Add fleet record" },
   factory: { title: "App project", detail: "App name, feature or build milestone", status: "Planning", action: "Add project" },
   automations: { title: "Workflow", detail: "Trigger, steps and what it should accomplish", status: "Planned", action: "Add workflow" },
 };
@@ -57,6 +61,8 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Brokerage / ValuEdge","No active synchronized brokerage accounts found.","Connect brokerage in ValuEdge"],
         ["OpusClip","Current plan is Free; API access is not included.","Unavailable on current plan"],
         ["Neon / Better Auth","Backend code exists, but production database/auth variables are not configured here.","Backend setup required"],
+        ["Airbnb","Host workspace tracker is ready; no Airbnb account API is connected.","Tracker only · API not connected"],
+        ["Turo","Fleet workspace tracker is ready; no Turo account API is connected.","Tracker only · API not connected"],
         ["Cloudflare R2","Storage bucket exists outside this Vercel app; no app credential binding verified.","Backend setup required"],
       ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className="status pending">{status}</span></article>)}
     </div>
@@ -80,6 +86,8 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     {active === "ebay" && <div className="notice"><strong>Seller connection needed</strong><p>This tracker is ready for notes, but live orders, fees, listing traffic and ads require an active Windsor.ai eBay account.</p></div>}
     {active === "automations" && <div className="notice"><strong>Manual workflow tracker</strong><p>These are saved workflow plans, not background jobs. Scheduled execution requires the app backend and secure credentials.</p></div>}
     {active === "property" && <div className="notice"><strong>Property records</strong><p>Use non-sensitive labels and operational notes. No tenant notices, payments or lease actions are sent.</p></div>}
+    {active === "airbnb" && <div className="notice"><strong>Airbnb host tracker</strong><p>Track listings, reservations and turnover tasks manually. No Airbnb reservations, guest messages or pricing are accessed or changed.</p></div>}
+    {active === "turo" && <div className="notice"><strong>Turo fleet tracker</strong><p>Track vehicles, trips, maintenance and availability manually. No Turo trips, pricing or vehicle settings are accessed or changed.</p></div>}
   </section>;
 }
 
@@ -116,7 +124,7 @@ export default function Home() {
     <section className="main-area"><header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)}>☰</button><div className="breadcrumbs">Workspace <span>/</span> <strong>{current.name}</strong></div><div className="top-actions"><span className="live-indicator"><i /> Workspace ready</span><button className="top-avatar" onClick={() => navigate("settings")}>A</button></div></header>
       {active === "overview" ? <div className="dashboard-content"><div className="welcome-row"><div><div className="eyebrow">YOUR COMMAND CENTRE</div><h1>Orchestrator is ready.</h1><p>Manage your projects, content, business operations and workflows from one workspace.</p></div><button className="button-primary" onClick={() => navigate("integrations")}>＋ View connections</button></div>
         <div className="stat-grid">{statValues.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className="stat-icon">{stat.icon}</span></div><div className="stat-value">{stat.value}</div><div className="stat-note">{stat.note}</div></article>)}</div>
-        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">9 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
+        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">11 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>HyperPwr, PowerfulGamer30 Instagram and TikTok are linked in ChatGPT.</p></div></div><div className="activity-item"><div className="activity-icon">◇</div><div className="activity-copy"><strong>eBay Manager</strong><p>Connect Windsor.ai seller accounts to import real data.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>Your records stay on this device for now.</strong><p>Cloud database sync and sign-in are the next backend milestone.</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
       </div> : <div className="dashboard-content"><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
