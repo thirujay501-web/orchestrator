@@ -90,11 +90,11 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   onNavigate: (id: string) => void;
 }) {
   const module = modules.find((item) => item.id === active) ?? modules[0];
-  if (active === "assistant") return <AssistantPanel />;
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
+  if (active === "assistant") return <AssistantPanel />;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
