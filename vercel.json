@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "installCommand": "corepack enable && pnpm install --no-frozen-lockfile",
-  "buildCommand": "pnpm --filter creator-os build",
+  "installCommand": "npm install --prefix apps/creator-os --no-audit --no-fund",
+  "buildCommand": "npm run build --prefix apps/creator-os",
   "outputDirectory": "apps/creator-os/out"
 }
