@@ -13,7 +13,8 @@
     "@neondatabase/serverless": "^1.0.2",
     "better-auth": "^1.4.9",
     "hono": "^4.7.2",
-    "drizzle-orm": "^0.39.3"
+    "drizzle-orm": "^0.39.3",
+    "@better-auth/drizzle-adapter": "^1.4.9"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20261215.0",
