@@ -1,0 +1,24 @@
+{
+  "name": "@orchestrator/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "better-auth": "^1.4.9",
+    "hono": "^4.7.2",
+    "drizzle-orm": "^0.39.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261215.0",
+    "drizzle-kit": "^0.30.4",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.0.0"
+  }
+}
