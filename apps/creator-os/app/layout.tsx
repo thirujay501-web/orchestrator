@@ -1,4 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
-export const metadata: Metadata = { title: "CreatorOS AI", description: "Plan content, turn recordings into platform-ready assets, manage sponsors and understand what is working." };
-export default function RootLayout({children}:{children:React.ReactNode}) { return <html lang="en"><body>{children}</body></html>; }
+export const metadata: Metadata = {
+  title: "Orchestrator | Unified AI Workspace",
+  description: "One command centre for creator operations, business management, social media, eBay analytics and AI workflows.",
+};
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return <html lang="en"><body>{children}</body></html>;
+}
