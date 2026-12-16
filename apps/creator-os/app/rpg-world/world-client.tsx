@@ -29,6 +29,10 @@ export default function RPGWorldClient() {
   const [playerName, setPlayerName] = useState("Wanderer");
   const [combatText, setCombatText] = useState("Explore the Vale · Find Elder Rowan");
   const [menuOpen, setMenuOpen] = useState(false);
+  const questRef = useRef(quest);
+  questRef.current = quest;
+  const playerNameRef = useRef(playerName);
+  playerNameRef.current = playerName;
 
   useEffect(() => {
     const saved = localStorage.getItem("shattered-vale-save");
@@ -60,6 +64,8 @@ export default function RPGWorldClient() {
       try {
         const moduleUrl = new URL("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js");
         const THREE: any = await import(/* webpackIgnore: true */ moduleUrl.href);
+        let initialX = 0, initialZ = 0;
+        try { const saved = JSON.parse(localStorage.getItem("shattered-vale-save") || "{}"); if (typeof saved.x === "number") initialX = saved.x; if (typeof saved.z === "number") initialZ = saved.z; } catch { /* fresh character */ }
         if (cancelled || !mount) return;
 
         const scene = new THREE.Scene();
@@ -144,7 +150,7 @@ export default function RPGWorldClient() {
         head.position.y = 2.25; head.castShadow = true; player.add(head);
         const cape = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.12), new THREE.MeshStandardMaterial({ color: 0x9b4b32 }));
         cape.position.set(0, 1.35, 0.47); player.add(cape);
-        player.position.set(position.x, 0, position.z); scene.add(player);
+        player.position.set(initialX, 0, initialZ); scene.add(player);
 
         const elder = new THREE.Group();
         const elderBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: 0x786d9a }));
@@ -165,7 +171,7 @@ export default function RPGWorldClient() {
 
         const remote = new Map<string, any>();
         let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0;
-        let localX = position.x, localZ = position.z, yaw = 0, velocityY = 0;
+        let localX = initialX, localZ = initialZ, yaw = 0, velocityY = 0, jumpHeight = 0;
         let lastTime = performance.now();
         const keys: Record<string, boolean> = {};
         const keyDown = (e: KeyboardEvent) => { if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE","KeyF","Escape"].includes(e.code)) e.preventDefault(); keys[e.code] = true; };
@@ -236,7 +242,7 @@ export default function RPGWorldClient() {
           for (const [id, avatar] of remote) if (!remoteRef.current.has(id)) { scene.remove(avatar); remote.delete(id); }
           if (now - lastBroadcast > 160) {
             lastBroadcast = now;
-            channelRef.current?.send({ type: "broadcast", event: "player-state", payload: { id: PLAYER_ID, name: playerName, x: localX, z: localZ, yaw, updatedAt: Date.now() } }).catch(() => {});
+            channelRef.current?.send({ type: "broadcast", event: "player-state", payload: { id: PLAYER_ID, name: playerNameRef.current, x: localX, z: localZ, yaw, updatedAt: Date.now() } }).catch(() => {});
           }
           if (now - lastUi > 180) { lastUi = now; setPosition({ x: localX, z: localZ }); }
           renderer.render(scene, camera);
