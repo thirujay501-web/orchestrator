@@ -8,7 +8,6 @@ import "./rpg-world.css";
 type PlayerState = { id: string; name: string; x: number; z: number; yaw: number; updatedAt: number };
 type ThreeRuntime = { renderer: any; scene: any; camera: any; player: any; enemy: any; remote: Map<string, any>; resize: () => void; restoreDefeated: () => void; cleanup: () => void };
 
-const WORLD = "shattered-vale";
 const PLAYER_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "wanderer-" + Math.random().toString(36).slice(2);
 
 export default function RPGWorldClient() {
