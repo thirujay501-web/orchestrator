@@ -6,7 +6,7 @@ import type { Env } from "./env";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
 app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&origins.includes(o)?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
-app.get("/health",c=>c.json({ok:true,service:"orchestrator-backend",environment:c.env.APP_ENV}));
+app.get("/health",async c=>{try{const sql=neon(c.env.DATABASE_URL);await sql`SELECT 1 AS ok`;return c.json({ok:true,service:"orchestrator-backend",database:"connected",environment:c.env.APP_ENV})}catch{return c.json({ok:false,service:"orchestrator-backend",database:"unavailable",environment:c.env.APP_ENV},503)}});
 app.on(["GET","POST"],"/api/auth/*",c=>createAuth(c.env).handler(c.req.raw));
 app.use("/api/*",async(c,next)=>{if(c.req.path.startsWith("/api/auth/"))return next();const session=await createAuth(c.env).api.getSession({headers:c.req.raw.headers});if(!session?.user?.id)return c.json({error:"Unauthorized"},401);c.set("userId",session.user.id);return next()});
 app.get("/api/me",c=>c.json({userId:c.get("userId")}));
