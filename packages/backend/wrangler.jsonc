@@ -15,12 +15,7 @@
   ],
   "vars": {
     "APP_ENV": "development",
-    "ALLOWED_ORIGINS": "http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005"
-  },
-  "triggers": {
-    "crons": [
-      "*/5 * * * *"
-    ]
+    "ALLOWED_ORIGINS": "http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005,https://orchestrator2.vercel.app,https://orchestrator2-thirujay501-web.vercel.app"
   },
   "ai": {
     "binding": "AI"
