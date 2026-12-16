@@ -5,6 +5,7 @@ import AiAssistant from "./ai-assistant";
 import CreatorGrowthEngine from "./creator-growth-engine";
 import BusinessIntelligence from "./business-intelligence";
 import DecisionGuides from "./decision-guides";
+import StockResearch from "./stock-research";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
@@ -54,6 +55,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
   if (active === "guides") return <DecisionGuides />;
+  if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
