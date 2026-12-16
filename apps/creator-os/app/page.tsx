@@ -59,6 +59,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Brokerage / ValuEdge","No active synchronized brokerage accounts found.","Connect brokerage in ValuEdge"],
         ["OpusClip","Current plan is Free; API access is not included.","Unavailable on current plan"],
         ["Vercel AI Gateway","Gemini 2.5 Flash Lite is active through Vercel AI Gateway. No automatic fallback model is enabled; a $5 project spend cap is active.","Metered · $5 project cap"],
+        ["Neon PostgreSQL / Cloudflare Worker","Neon is part of the shared backend architecture. The Worker health endpoint now checks the live database when deployed; the Worker secret, deployment and frontend cutover still need verification.","Backend configured · deployment verification pending"],
         ["Supabase Database / Auth","Supabase project and secure publishable-key configuration are in place. Email-link sign-in activates each user’s private cloud workspace.","Database ready · sign-in required"],
         ["Airbnb","Host workspace tracker is ready; no Airbnb account API is connected.","Tracker only · API not connected"],
         ["Turo","Fleet workspace tracker is ready; no Turo account API is connected.","Tracker only · API not connected"],
