@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import CryptoMarket from "./crypto-market";
 
 type Props = {
   records: { id: string; title: string; detail: string; status: string; createdAt: string }[];
@@ -52,6 +53,7 @@ export default function StockResearch({ records, addRecord, removeRecord }: Prop
     </article>
     <article className="surface" style={{padding:18}}><div className="eyebrow">04 · VALUEDGE DATA WORKFLOW</div><h3>What connected brokerage data can help with</h3><ol style={{paddingLeft:20,lineHeight:1.8,fontSize:13}}><li>Account balances and saved position snapshots, with original currencies preserved.</li><li>Portfolio concentration and valuation coverage for the priced subset.</li><li>Recorded cash dividends and imported transactions, noting that history may be incomplete.</li><li>Position-level cost-basis coverage where the provider has supplied it.</li><li>Review of data freshness and last successful sync before relying on a report.</li></ol><p className="page-subtitle">ValuEdge analysis is based on saved snapshots and cached prices; it is not live order status, a complete performance history or trade execution.</p></article>
     <article className="surface" style={{padding:18}}><div className="section-head"><div><h3>Saved stock research</h3><p>{records.length} saved research item{records.length===1?"":"s"} in your Wealth Empire workspace</p></div></div>{records.length?records.map(r=><div className="record-row" key={r.id}><div className="record-main"><strong>{r.title}</strong><p>{r.detail}</p><small>{r.status} · {r.createdAt}</small></div><button className="delete-record" type="button" onClick={()=>removeRecord("wealth",r.id)}>Delete</button></div>):<p className="page-subtitle">No research saved yet. Start with a comparison or thesis above.</p>}</article>
+    <CryptoMarket />
     <div className="notice"><strong>Important</strong><p>This is a research and education workspace, not a live quote terminal. Enter source-dated figures and verify them against company filings. No trades are placed and no stock is automatically recommended.</p></div>
   </div>;
 }
