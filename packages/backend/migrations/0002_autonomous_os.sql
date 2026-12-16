@@ -142,9 +142,10 @@ CREATE TABLE IF NOT EXISTS outbound_suppressions (
   email text NOT NULL,
   reason text NOT NULL DEFAULT 'unsubscribe',
   source text NOT NULL DEFAULT 'user_request',
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, lower(email))
+  created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS outbound_suppressions_org_email_unique
+  ON outbound_suppressions(organization_id, lower(email));
 
 -- Do not add public policies or expose these tables directly to browsers.
 -- Every API query must authenticate the session and verify organization membership.
