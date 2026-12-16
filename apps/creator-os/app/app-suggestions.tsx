@@ -6,7 +6,7 @@ type Suggestion = { module: string; title: string; detail: string; reason: strin
 type Props = { active: string; onApply: (module: string, title: string, detail: string) => void };
 
 const overview: Suggestion[] = [
-  { module: "market", title: "Validate your next opportunity", detail: "Compare customer pain, demand signals, competitors, pricing and startup costs before committing.", reason: "Evidence of demand should come before spending.", priority: "High" },
+  { module: "business", title: "Validate your next opportunity", detail: "Compare customer pain, demand signals, competitors, pricing and startup costs before committing.", reason: "Evidence of demand should come before spending.", priority: "High" },
   { module: "business", title: "Build a qualified sales pipeline", detail: "Track lead source, customer need, next action, quote value, follow-up date and outcome.", reason: "Connect marketing activity to actual revenue.", priority: "High" },
   { module: "automations", title: "Automate one safe internal task", detail: "Start with a reminder or report. Define its trigger, owner, audit log and failure handling.", reason: "Prove reliability before automating customer-facing actions.", priority: "Medium" }
 ];
@@ -18,12 +18,12 @@ const plans: Record<string, Suggestion[]> = {
     { module: "social", title: "Prepare cross-platform posts", detail: "Adapt one idea into a YouTube community post, Instagram caption and TikTok description.", reason: "Reuse research while tailoring each format.", priority: "Medium" }
   ],
   market: [
-    { module: "market", title: "Map a target customer segment", detail: "Define buyer profile, urgent problem, current workaround, buying trigger and budget owner.", reason: "A narrow customer segment makes demand research actionable.", priority: "High" },
+    { module: "business", title: "Map a target customer segment", detail: "Define buyer profile, urgent problem, current workaround, buying trigger and budget owner.", reason: "A narrow customer segment makes demand research actionable.", priority: "High" },
     { module: "business", title: "Turn research into customer interviews", detail: "Create five interview questions about current pain, existing solutions, purchase criteria and willingness to pay.", reason: "Validate assumptions with real prospects.", priority: "High" }
   ],
   business: [
     { module: "business", title: "Create a lead follow-up plan", detail: "Record the prospect, need, budget range, next contact date and agreed next step.", reason: "A dated next step keeps warm leads moving.", priority: "High" },
-    { module: "market", title: "Validate customer demand", detail: "List competing solutions, customer pain points and evidence of willingness to pay.", reason: "Validate demand before spending on delivery or ads.", priority: "High" },
+    { module: "business", title: "Validate customer demand", detail: "List competing solutions, customer pain points and evidence of willingness to pay.", reason: "Validate demand before spending on delivery or ads.", priority: "High" },
     { module: "automations", title: "Draft a lead-response workflow", detail: "New lead → acknowledge → qualify → schedule follow-up → log outcome. Keep sending behind approval.", reason: "Standardize work without sending messages automatically.", priority: "Medium" }
   ],
   wealth: [
@@ -48,7 +48,7 @@ const plans: Record<string, Suggestion[]> = {
   ],
   factory: [
     { module: "factory", title: "Write a one-page product brief", detail: "Define the user, painful problem, core promise, smallest useful feature set and success metric.", reason: "Keep the build focused on a testable outcome.", priority: "High" },
-    { module: "market", title: "Check competitor gaps", detail: "Compare three alternatives on target user, pricing, onboarding, strongest feature and unmet need.", reason: "Find a reason to build beyond copying features.", priority: "Medium" }
+    { module: "business", title: "Check competitor gaps", detail: "Compare three alternatives on target user, pricing, onboarding, strongest feature and unmet need.", reason: "Find a reason to build beyond copying features.", priority: "Medium" }
   ],
   automations: [
     { module: "automations", title: "Map a repeatable workflow", detail: "Write trigger, inputs, steps, owner, expected result, failure path and approval checkpoint.", reason: "A clear process is safer to automate.", priority: "High" },
