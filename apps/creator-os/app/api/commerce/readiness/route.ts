@@ -4,6 +4,14 @@ import Stripe from "stripe";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const REQUIRED_CAD_PRICES = [
+  "STRIPE_PRICE_CREATOR_PRO_CAD",
+  "STRIPE_PRICE_BUSINESS_PRO_CAD",
+  "STRIPE_PRICE_FACTORY_PRO_CAD",
+  "STRIPE_PRICE_WEALTH_PRO_CAD",
+  "STRIPE_PRICE_PROPERTY_PRO_CAD",
+] as const;
+
 export async function GET() {
   const blockers: string[] = [];
   let stripeAccount: { chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean } | null = null;
@@ -27,9 +35,10 @@ export async function GET() {
     }
   }
 
-  if (!process.env.STRIPE_WEBHOOK_SECRET) blockers.push("Configure STRIPE_WEBHOOK_SECRET and register the webhook endpoint.");
+  if (!process.env.STRIPE_WEBHOOK_SECRET) blockers.push("Configure STRIPE_WEBHOOK_SECRET and register the subscription webhook events.");
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) blockers.push("Configure SUPABASE_SERVICE_ROLE_KEY for secure webhook entitlement updates.");
-  if (!process.env.STRIPE_PRICE_CREATOR_PRO && !process.env.STRIPE_PRICE_BUSINESS_PRO) blockers.push("Configure at least one Stripe recurring Price ID before enabling subscriptions.");
+  const missingPrices = REQUIRED_CAD_PRICES.filter((key) => !process.env[key]);
+  if (missingPrices.length) blockers.push("Configure the Canadian recurring Price IDs: " + missingPrices.join(", ") + ".");
   blockers.push("Marketplace seller onboarding, destination charges, seller payouts, supplier ordering and public marketplace publishing are separate features and remain disabled until implemented and tested.");
 
   return NextResponse.json({
