@@ -98,9 +98,8 @@ export async function POST(request: NextRequest) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 429) return fail("The AI service is busy or its usage limit was reached. Try again later.", 429);
-    if (response.status === 401 || response.status === 403) {
-      return fail("AI Gateway authorization is not enabled for this deployment.", 503);
-    }
+    if (response.status === 401) return fail("AI Gateway authorization is not enabled for this deployment.", 503);
+    if (response.status === 403) return fail("Vercel AI Gateway requires billing activation. The connected Vercel team must add a payment method to activate its free credits. Orchestrator has not added a payment method.", 503);
     return fail("The AI provider could not complete this request.", 502);
   }
 
