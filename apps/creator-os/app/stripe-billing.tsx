@@ -27,6 +27,7 @@ export default function StripeBilling() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [message, setMessage] = useState("Checking Stripe setup…");
+  const [demoPlan, setDemoPlan] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -124,8 +125,13 @@ export default function StripeBilling() {
         <button className="button-primary" type="button" onClick={() => void startCheckout(plan.id)} disabled={!!busyPlan || !readiness?.stripeBillingEnabled}>
           {busyPlan === plan.id ? "Opening Stripe…" : "Choose " + plan.name}
         </button>
+        <button className="button-secondary" type="button" onClick={() => { setDemoPlan(plan.id); setMessage(plan.name + " demo selected. No checkout was created and no payment was taken."); }}>
+          Preview plan (demo only)
+        </button>
       </section>)}
     </div>
+
+    {demoPlan ? <div className="notice" role="status"><strong>Demo mode — {PLANS.find((plan) => plan.id === demoPlan)?.name}</strong><p>This is a local interface preview only. It does not contact Stripe, create a subscription, change account access, or record a payment. Real checkout remains separately locked until server credentials and webhook verification are complete.</p><button className="button-secondary" type="button" onClick={() => setDemoPlan(null)}>Close demo</button></div> : null}
 
     {readiness?.commerceLimitations?.length ? <details>
       <summary>Other commerce features not yet live</summary>
