@@ -44,4 +44,4 @@ The assistant uses the Workers AI binding and the `@cf/zai-org/glm-4.7-flash` mo
 3. Deploy this Worker using the existing GitHub Actions workflow after configuring `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 4. Set `ORCHESTRATOR_BACKEND_URL` in the Vercel project to the deployed Worker URL (for example, the Worker `.workers.dev` URL).
 
-The Worker verifies the Supabase session itself before running inference. If the daily free AI allowance is exhausted, it returns an error and does not fall back to a paid provider. Cloudflare's free allocation is documented at https://developers.cloudflare.com/workers-ai/platform/pricing/.
+The Worker verifies the Supabase session itself before running inference. It also enforces a shared limit of five short AI requests per UTC day in Neon, in addition to Cloudflare's own neuron quota. If either limit is exhausted, it returns an error and does not fall back to a paid provider. Cloudflare's free allocation is documented at https://developers.cloudflare.com/workers-ai/platform/pricing/.
