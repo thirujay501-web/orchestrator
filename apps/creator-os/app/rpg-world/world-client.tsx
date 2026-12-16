@@ -33,10 +33,6 @@ export default function RPGWorldClient() {
   questRef.current = quest;
   const playerNameRef = useRef(playerName);
   playerNameRef.current = playerName;
-  const questRef = useRef(quest);
-  questRef.current = quest;
-  const playerNameRef = useRef(playerName);
-  playerNameRef.current = playerName;
 
   useEffect(() => {
     const saved = localStorage.getItem("shattered-vale-save");
@@ -222,6 +218,7 @@ export default function RPGWorldClient() {
           if (keys.KeyF && now > attackingUntil) {
             attackingUntil = now + 500;
             if (Math.hypot(ex, ez) < 4.5) {
+              enemyDefeated = true;
               enemy.position.set(-18, 0, -68);
               setXp(v => { const n = v + 35; if (n >= 100) setLevel(l => l + 1); return n % 100; });
               setCombatText("The Vale Stalker is defeated · +35 XP");
