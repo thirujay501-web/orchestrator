@@ -57,18 +57,26 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
       {[
-        ["YouTube / vidIQ","HyperPwr channel found; 616 subscribers, 419 videos.","ChatGPT connected · App OAuth not configured"],
-        ["Instagram / vidIQ","PowerfulGamer30 account is connected in ChatGPT.","ChatGPT connected · App OAuth not configured"],
-        ["TikTok / vidIQ","PowerfulGamer30 account is connected in ChatGPT.","ChatGPT connected · App OAuth not configured"],
-        ["Brokerage / ValuEdge","No active synchronized brokerage accounts found.","Connect brokerage in ValuEdge"],
-        ["OpusClip","Current plan is Free; API access is not included.","Unavailable on current plan"],
+        ["YouTube / vidIQ","HyperPwr channel found; 616 subscribers, 149,634 views and 419 videos.","ChatGPT connected · Website OAuth not configured"],
+        ["Instagram / vidIQ","Social account tools are available through the connected creator plugin.","ChatGPT connector available · Website OAuth not configured"],
+        ["TikTok / vidIQ","Short-form research and creator tools are available through the connected creator plugin.","ChatGPT connector available · Website OAuth not configured"],
+        ["Apollo","AI prospect research, lead qualification and sales workflow tools are available.","ChatGPT connector active · Website OAuth/API not configured"],
+        ["Gmail","Email search, drafting and approved follow-up tools are available.","ChatGPT connector available · Website OAuth not configured"],
+        ["Canva","Design generation and brand asset workflows are available; no Brand Kit was found.","Connector available · Brand Kit not configured"],
+        ["Replit","AI app editing is available, but no matching Orchestrator app was found.","Connector available · No Orchestrator app found"],
+        ["GitHub","Orchestrator source repository is connected and code updates are available.","Connected · Repository access verified"],
+        ["Vercel","Orchestrator project is connected with deployment and runtime monitoring access.","Connected · Project access verified"],
+        ["Vercel AI Gateway","Orchestrator AI Assistant now routes through the Vercel AI Gateway.","Code integrated · Runtime authorization pending verification"],
+        ["Automations","Task scheduling and recurring workflow tools are available in ChatGPT.","Connector available · No app schedule configured"],
+        ["OpusClip","Video repurposing tools are available through the connected plugin.","ChatGPT connector available · Website API not configured"],
+        ["Brokerage / ValuEdge","Read-only brokerage portfolio and activity tools are available.","Read-only connector available · No portfolio data accessed"],
         ["Supabase Cloud Backend","Backend code exists, but production database/auth variables are not configured here.","Sign in to enable cloud backup"],
         ["Airbnb","Host workspace tracker is ready; no Airbnb account API is connected.","Tracker only · API not connected"],
         ["Turo","Fleet workspace tracker is ready; no Turo account API is connected.","Tracker only · API not connected"],
         ["Cloudflare R2","Storage bucket exists outside this Vercel app; no app credential binding verified.","Backend setup required"],
       ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className="status pending">{status}</span></article>)}
     </div>
-    <div className="notice"><strong>Security and billing</strong><p>No credentials are exposed in the browser. This dashboard does not pretend that ChatGPT connector access automatically grants your website API access. No paid plans or upgrades have been enabled.</p></div>
+    <div className="notice"><strong>Security and billing</strong><p>No credentials are exposed in the browser. ChatGPT connector access does not automatically grant this website API access. External write actions require separate authorization and approval. AI Gateway usage may incur charges. eBay is intentionally excluded.</p></div>
   </section>;
   if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records stay available in this browser and are backed up to your private Supabase workspace when you sign in.</p><span className="status ready">Local + cloud backup</span></article><article className="surface"><h3>Backend</h3><p>Supabase sign-in, database sync and private file storage are available through the Cloud Backend panel.</p><span className="status pending">Sign in to connect</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
   if (active === "overview") return null;
