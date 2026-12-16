@@ -17,6 +17,10 @@ const plans: Record<string, Suggestion[]> = {
     { module: "video", title: "Turn an idea into a short video", detail: "Draft a 30–45 second script with a strong hook, one takeaway and a call to action.", reason: "Repurpose one idea into another format.", priority: "Medium" },
     { module: "social", title: "Prepare cross-platform posts", detail: "Adapt one idea into a YouTube community post, Instagram caption and TikTok description.", reason: "Reuse research while tailoring each format.", priority: "Medium" }
   ],
+  market: [
+    { module: "market", title: "Map a target customer segment", detail: "Define buyer profile, urgent problem, current workaround, buying trigger and budget owner.", reason: "A narrow customer segment makes demand research actionable.", priority: "High" },
+    { module: "business", title: "Turn research into customer interviews", detail: "Create five interview questions about current pain, existing solutions, purchase criteria and willingness to pay.", reason: "Validate assumptions with real prospects.", priority: "High" }
+  ],
   business: [
     { module: "business", title: "Create a lead follow-up plan", detail: "Record the prospect, need, budget range, next contact date and agreed next step.", reason: "A dated next step keeps warm leads moving.", priority: "High" },
     { module: "market", title: "Validate customer demand", detail: "List competing solutions, customer pain points and evidence of willingness to pay.", reason: "Validate demand before spending on delivery or ads.", priority: "High" },
