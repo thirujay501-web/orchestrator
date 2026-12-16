@@ -6,9 +6,12 @@ import { createClient } from "@supabase/supabase-js";
 type Readiness = {
   stripeSecretConfigured: boolean;
   stripeWebhookConfigured: boolean;
+  supabaseServiceRoleConfigured: boolean;
+  canadianPricesConfigured: boolean;
   stripeAccount: { chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean } | null;
   stripeBillingEnabled: boolean;
   blockers: string[];
+  commerceLimitations: string[];
 };
 
 const PLANS = [
@@ -32,10 +35,14 @@ export default function StripeBilling() {
         if (!response.ok) throw new Error(data.error || "Could not check Stripe.");
         if (active) {
           setReadiness(data);
-          setMessage(data.stripeBillingEnabled ? "Stripe billing is enabled." : "Stripe is connected; live billing remains locked until the final checks are complete.");
+          setMessage(data.stripeBillingEnabled
+            ? "Canadian subscriptions are ready for checkout."
+            : "Subscription checkout is safely locked until the remaining setup and tests are complete.");
         }
       })
-      .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Stripe status unavailable."); });
+      .catch((error) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Stripe status unavailable.");
+      });
     return () => { active = false; };
   }, []);
 
@@ -49,9 +56,14 @@ export default function StripeBilling() {
       const supabase = createClient(url, key);
       const { data: { session }, error } = await supabase.auth.getSession();
       if (error || !session?.access_token) throw new Error("Sign in to Orchestrator before starting checkout.");
+
       const response = await fetch("/api/stripe/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, "Idempotency-Key": crypto.randomUUID() },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + session.access_token,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
         body: JSON.stringify({ plan }),
       });
       const data = await response.json();
@@ -67,18 +79,34 @@ export default function StripeBilling() {
     <div>
       <div className="eyebrow">PAYMENTS & SUBSCRIPTIONS</div>
       <h3>Orchestrator plans</h3>
-      <p className="page-subtitle">Canadian-dollar monthly subscriptions, processed securely through Stripe. Applicable tax is calculated at checkout.</p>
+      <p className="page-subtitle">Canadian-dollar monthly subscriptions, processed through Stripe. Applicable tax is calculated at checkout.</p>
     </div>
+
     <div className="settings-grid">
-      <div className="stat-card"><div className="stat-top"><span>Stripe server key</span></div><div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeSecretConfigured ? "Configured" : "Not configured"}</div></div>
-      <div className="stat-card"><div className="stat-top"><span>Charges enabled</span></div><div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.chargesEnabled ? "Yes" : "No") : "Unverified"}</div></div>
-      <div className="stat-card"><div className="stat-top"><span>Seller payouts</span></div><div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.payoutsEnabled ? "Yes" : "No") : "Unverified"}</div></div>
+      <div className="stat-card">
+        <div className="stat-top"><span>Stripe server key</span></div>
+        <div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeSecretConfigured ? "Configured" : "Not configured"}</div>
+      </div>
+      <div className="stat-card">
+        <div className="stat-top"><span>Charges enabled</span></div>
+        <div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.chargesEnabled ? "Yes" : "No") : "Unverified"}</div>
+      </div>
+      <div className="stat-card">
+        <div className="stat-top"><span>Account payouts</span></div>
+        <div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.payoutsEnabled ? "Yes" : "No") : "Unverified"}</div>
+      </div>
     </div>
+
     <div className="notice">
       <strong>{message}</strong>
-      <p>Checkout requires a signed-in account, configured CAD Price ID and successful server-side safety checks. Live payments remain disabled until the owner explicitly enables them.</p>
+      <p>Checkout requires a signed-in account, verified CAD subscription price, a working webhook and secure Supabase server access. Live payments remain disabled until all checks pass and the owner enables them.</p>
     </div>
-    {readiness?.blockers?.length ? <details><summary>Setup requirements ({readiness.blockers.length})</summary><ul>{readiness.blockers.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
+
+    {readiness?.blockers?.length ? <details open>
+      <summary>Subscription setup requirements ({readiness.blockers.length})</summary>
+      <ul>{readiness.blockers.map((item) => <li key={item}>{item}</li>)}</ul>
+    </details> : null}
+
     <div className="settings-grid">
       {PLANS.map((plan) => <section className="stat-card" key={plan.id} style={{ display: "grid", gap: 10, alignContent: "start" }}>
         <div className="stat-top"><span>{plan.name}</span><span>CAD / month</span></div>
@@ -89,5 +117,10 @@ export default function StripeBilling() {
         </button>
       </section>)}
     </div>
+
+    {readiness?.commerceLimitations?.length ? <details>
+      <summary>Other commerce features not yet live</summary>
+      <ul>{readiness.commerceLimitations.map((item) => <li key={item}>{item}</li>)}</ul>
+    </details> : null}
   </article>;
 }
