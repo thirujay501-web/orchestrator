@@ -42,7 +42,9 @@ export async function GET() {
       if (!account.charges_enabled) blockers.push("Stripe has not enabled charges on this account.");
       if (!account.details_submitted) blockers.push("Complete Stripe account verification.");
 
-      const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+      const configuredOrigin = process.env.VERCEL_ENV === "production" || !process.env.VERCEL_ENV
+        ? process.env.NEXT_PUBLIC_APP_URL
+        : process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : undefined;
       if (configuredOrigin) {
         const origin = new URL(configuredOrigin).origin;
         const endpoints = await stripe.webhookEndpoints.list({ limit: 100 });
