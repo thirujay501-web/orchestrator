@@ -19,12 +19,12 @@ export default function RetailArbitrage({ addRecord }: Props) {
   const [query, setQuery] = useState("");
   const [retailer, setRetailer] = useState("Amazon Canada");
   const [productUrl, setProductUrl] = useState("");
-  const [sourcePrice, setSourcePrice] = useState("50");
+  const [sourcePrice, setSourcePrice] = useState("");
   const [inbound, setInbound] = useState("2");
   const [fees, setFees] = useState("12");
   const [fulfilment, setFulfilment] = useState("5");
   const [other, setOther] = useState("0");
-  const [competitor, setCompetitor] = useState("60");
+  const [competitor, setCompetitor] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [saved, setSaved] = useState(false);
 
@@ -73,7 +73,7 @@ export default function RetailArbitrage({ addRecord }: Props) {
 
   return <article className="surface" style={{ padding: 18, display: "grid", gap: 13 }}>
     <div>
-      <div className="eyebrow">05 · CANADIAN RETAIL PRICE SCOUT</div>
+      <div className="eyebrow">04 · CANADIAN RETAIL PRICE SCOUT</div>
       <h3>Retailer comparison · 10% resale markup</h3>
       <p className="page-subtitle">Search major Canadian retailer catalogues, enter a verified source price and compare the 10%-markup resale case after costs.</p>
     </div>
