@@ -40,6 +40,6 @@ export default function AssistantPanel() {
     </div>
     <form className="phase3-form" onSubmit={send}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="What would you like Orchestrator to help with?" rows={3} maxLength={6000}/><button disabled={busy||!signedIn||!prompt.trim()}>{busy?"Thinking…":"Send message"}</button></form>
     {error&&<p className="cloud-error">{error}</p>}
-    <small>AI requests use Vercel AI Gateway and may incur usage charges on the connected Vercel team. Never enter passwords or API keys here.</small>
+    <small>AI uses Vercel AI Gateway. Account billing activation is required; usage may incur charges. No payment method was added. Never enter passwords or API keys here.</small>
   </div>;
 }
