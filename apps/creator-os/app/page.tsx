@@ -82,12 +82,15 @@ function AssistantPanel() {
   </section>;
 }
 
-function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate }: {
+function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate, onExportBackup, onImportBackup, backupStatus }: {
   active: string; records: Store;
   addRecord: (module: string, title: string, detail: string) => void;
   removeRecord: (module: string, id: string) => void;
   updateStatus: (module: string, id: string, status: string) => void;
   onNavigate: (id: string) => void;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => void;
+  backupStatus: string;
 }) {
   const module = modules.find((item) => item.id === active) ?? modules[0];
   const [title, setTitle] = useState("");
@@ -112,7 +115,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     </div>
     <div className="notice"><strong>Security and billing</strong><p>No credentials are exposed in the browser. This dashboard does not pretend that ChatGPT connector access automatically grants your website API access. No paid plans or upgrades have been enabled.</p></div>
   </section>;
-  if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved in this browser on this device. Cloud sync is not active yet.</p><span className="status pending">Local storage</span></article><article className="surface"><h3>Backend</h3><p>Neon and Better Auth code exists in GitHub, but production database secrets and migrations still need secure setup.</p><span className="status pending">Not connected</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
+  if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="surface backup-panel"><div><h3>Workspace backup</h3><p>Export a copy of your records or restore a previous Orchestrator JSON backup. Restoring replaces the records currently in this browser.</p></div><div className="backup-actions"><button className="button-primary" type="button" onClick={onExportBackup}>Download backup</button><label className="button-secondary backup-upload">Restore backup<input type="file" accept="application/json,.json" onChange={(event) => { const file = event.target.files?.[0]; if (file) onImportBackup(file); event.currentTarget.value = ""; }} /></label></div>{backupStatus && <p className="backup-status" role="status">{backupStatus}</p>}</div><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved in this browser on this device. Cloud sync is not active yet.</p><span className="status pending">Local storage</span></article><article className="surface"><h3>Backend</h3><p>Neon and Better Auth code exists in GitHub, but production database secrets and migrations still need secure setup.</p><span className="status pending">Not connected</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
   if (active === "overview") return null;
   const hint = fieldHints[active];
   const items = records[active] ?? [];
@@ -140,6 +143,7 @@ export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [records, setRecords] = useState<Store>(initialStore);
   const [loaded, setLoaded] = useState(false);
+  const [backupStatus, setBackupStatus] = useState("");
   useEffect(() => {
     try { const raw = localStorage.getItem("orchestrator-workspace-v1"); if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) }); } catch {}
     setLoaded(true);
@@ -158,6 +162,39 @@ export default function Home() {
   const addRecord = (key: string, title: string, detail: string) => setRecords((prev) => ({...prev,[key]:[...(prev[key]??[]),{id:crypto.randomUUID(),title,detail,status:fieldHints[key].status,createdAt:new Date().toLocaleDateString()}]}));
   const removeRecord = (key: string,id: string) => setRecords((prev) => ({...prev,[key]:(prev[key]??[]).filter((x) => x.id !== id)}));
   const updateStatus = (key: string,id: string,status: string) => setRecords((prev) => ({...prev,[key]:(prev[key]??[]).map((x) => x.id===id?{...x,status}:x)}));
+  const exportBackup = () => {
+    const payload = { format: "orchestrator-workspace-backup", version: 1, exportedAt: new Date().toISOString(), records };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = `orchestrator-backup-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    setBackupStatus("Backup downloaded. Store it somewhere private and secure.");
+  };
+  const importBackup = async (file: File) => {
+    try {
+      if (file.size > 5_000_000) throw new Error("Backup must be smaller than 5 MB.");
+      const parsed = JSON.parse(await file.text());
+      const source = parsed?.records;
+      if (parsed?.format !== "orchestrator-workspace-backup" || parsed?.version !== 1 || !source || typeof source !== "object" || Array.isArray(source)) throw new Error("This is not a supported Orchestrator backup.");
+      const allowed = Object.keys(fieldHints);
+      const restored: Store = { ...initialStore };
+      for (const key of allowed) {
+        const list = source[key];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || list.length > 10000) throw new Error(`Invalid records in ${key}.`);
+        restored[key] = list.map((item: unknown) => {
+          if (!item || typeof item !== "object") throw new Error(`Invalid record in ${key}.`);
+          const row = item as Record<string, unknown>;
+          if (typeof row.id !== "string" || typeof row.title !== "string" || typeof row.detail !== "string" || typeof row.status !== "string" || typeof row.createdAt !== "string") throw new Error(`Invalid record fields in ${key}.`);
+          return { id: row.id.slice(0, 120), title: row.title.slice(0, 500), detail: row.detail.slice(0, 5000), status: row.status.slice(0, 80), createdAt: row.createdAt.slice(0, 80) };
+        });
+      }
+      if (Object.keys(source).some((key) => !allowed.includes(key))) throw new Error("Backup contains unknown workspace sections.");
+      setRecords(restored);
+      setBackupStatus("Backup restored in this browser. Your previous local records were replaced.");
+    } catch (error) { setBackupStatus(error instanceof Error ? error.message : "Could not restore this backup."); }
+  };
   const total = Object.values(records).reduce((sum,items) => sum+items.length,0);
   const activeWorkflows = (records.automations??[]).filter((x) => x.status!=="Done" && x.status!=="Archived").length;
   const appModules = modules.filter((m) => !["overview","integrations","settings"].includes(m.id));
@@ -177,7 +214,7 @@ export default function Home() {
         <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">{appModules.length} modules</span></div><div className="app-grid">{appModules.map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>Channel details were found through ChatGPT connectors. They are not connected to this website.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>Your records stay on this device for now.</strong><p>Cloud database sync and sign-in are the next backend milestone.</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
-      </div> : <div className="dashboard-content"><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
+      </div> : <div className="dashboard-content"><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} onExportBackup={exportBackup} onImportBackup={importBackup} backupStatus={backupStatus} /></div>}
       <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified workspace</span><span>Local browser storage <i>·</i> Cloud sync not connected</span></footer>
     </section>
   </main>;
