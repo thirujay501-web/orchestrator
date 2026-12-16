@@ -66,7 +66,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Replit","AI app editing is available, but no matching Orchestrator app was found.","Connector available · No Orchestrator app found"],
         ["GitHub","Orchestrator source repository is connected and code updates are available.","Connected · Repository access verified"],
         ["Vercel","Orchestrator project is connected with deployment and runtime monitoring access.","Connected · Project access verified"],
-        ["Vercel AI Gateway","Orchestrator AI Assistant now routes through the Vercel AI Gateway.","Code integrated · Runtime authorization pending verification"],
+        ["Vercel AI Gateway","Orchestrator AI Assistant routes through the Gateway, but the provider returned a billing activation requirement.","Code integrated · Billing activation required"],
         ["Automations","Task scheduling and recurring workflow tools are available in ChatGPT.","Connector available · No app schedule configured"],
         ["OpusClip","Video repurposing tools are available through the connected plugin.","ChatGPT connector available · Website API not configured"],
         ["Brokerage / ValuEdge","Read-only brokerage portfolio and activity tools are available.","Read-only connector available · No portfolio data accessed"],
