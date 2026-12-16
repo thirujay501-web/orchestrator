@@ -3,12 +3,19 @@
 import { FormEvent, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
+const modelOptions = [
+  { id: "nvidia/nemotron-3.5-lightning-free", name: "Nemotron 3.5 Lightning", price: "Free", detail: "Free model · thinking disabled for direct answers" },
+  { id: "anthropic/claude-haiku-4.5", name: "Claude Haiku 4.5", price: "Paid", detail: "Anthropic · billed by token through Vercel AI Gateway" },
+  { id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", price: "Paid", detail: "DeepSeek · billed by token through Vercel AI Gateway" },
+] as const;
 
 export default function AiAssistant() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
+  const [model, setModel] = useState<string>(modelOptions[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const selectedModel = modelOptions.find((item) => item.id === model) ?? modelOptions[0];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,7 +30,7 @@ export default function AiAssistant() {
       const response = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ model, messages: next }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI request failed.");
@@ -37,14 +44,19 @@ export default function AiAssistant() {
 
   return (
     <div>
-      <div className="eyebrow">AUTOMATION · FREE MODEL ONLY</div>
+      <div className="eyebrow">AI WORKSPACE · MODEL CHOICE</div>
       <h1>AI Assistant</h1>
-      <p className="page-subtitle">A practical copilot for planning, writing, analysis and workflow design.</p>
+      <p className="page-subtitle">Choose a model for business planning, writing, analysis and workflow design.</p>
       <div className="surface" style={{ padding: 22, marginTop: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div><h2 style={{ margin: 0 }}>Orchestrator Copilot</h2><p style={{ margin: "6px 0 0", color: "var(--muted, #87909f)" }}>Vercel AI Gateway · NVIDIA Nemotron free model</p></div>
-          <span className="status ready">No paid fallback</span>
+          <div><h2 style={{ margin: 0 }}>Orchestrator Copilot</h2><p style={{ margin: "6px 0 0", color: "var(--muted, #87909f)" }}>Vercel AI Gateway · no automatic model fallback</p></div>
+          <span className="status ready">You choose the model</span>
         </div>
+        <label htmlFor="ai-model" style={{ display: "block", marginTop: 20, marginBottom: 7, fontWeight: 600 }}>AI model</label>
+        <select id="ai-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={busy} style={{ width: "100%", border: "1px solid var(--border, #d9dee7)", borderRadius: 10, padding: 12, font: "inherit", background: "var(--background, white)", color: "inherit" }}>
+          {modelOptions.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.price}</option>)}
+        </select>
+        <p style={{ margin: "7px 0 0", color: "var(--muted, #87909f)", fontSize: 13 }}>{selectedModel.detail}</p>
         <div aria-live="polite" style={{ display: "grid", gap: 12, margin: "20px 0", minHeight: 120 }}>
           {messages.length === 0 && <div className="empty-state" style={{ padding: 24 }}><strong>What should we work on?</strong><p>Ask for a lead follow-up plan, a marketing draft, a workflow outline or a business analysis.</p></div>}
           {messages.map((message, index) => (
@@ -53,18 +65,18 @@ export default function AiAssistant() {
               {message.content}
             </div>
           ))}
-          {busy && <p role="status">Thinking with the free model…</p>}
+          {busy && <p role="status">Generating with {selectedModel.name}…</p>}
         </div>
         {error && <div className="notice" role="alert"><strong>AI unavailable</strong><p>{error}</p></div>}
         <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
           <textarea aria-label="Message for Orchestrator AI" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={2000} rows={3} placeholder="Ask Orchestrator AI to help with…" style={{ width: "100%", resize: "vertical", border: "1px solid var(--border, #d9dee7)", borderRadius: 10, padding: 12, font: "inherit", background: "var(--background, white)", color: "inherit" }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <small style={{ color: "var(--muted, #87909f)" }}>{prompt.length}/2,000 characters · 40 requests/day per running instance</small>
+            <small style={{ color: "var(--muted, #87909f)" }}>{prompt.length}/2,000 characters · 6 requests/minute and 20/day per running instance</small>
             <button className="button-primary" type="submit" disabled={busy || !prompt.trim()}>{busy ? "Working…" : "Send to AI"}</button>
           </div>
         </form>
       </div>
-      <div className="notice" style={{ marginTop: 16 }}><strong>Free-use safeguards</strong><p>One explicitly free model is hard-coded. The browser cannot select a model, and the server never retries with a paid model. Requests are capped per running instance. If the free model or Gateway access is unavailable, the assistant stops rather than switching to a paid option. Do not enter secrets or sensitive customer information.</p></div>
+      <div className="notice" style={{ marginTop: 16 }}><strong>Usage and privacy</strong><p>Nemotron is the free option. Claude Haiku and DeepSeek V3.2 are paid models and consume Vercel AI Gateway credits when access is enabled. Select a paid model only if you accept its token charges. The app sends only the conversation messages shown here; it cannot read private workspace records or execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.</p></div>
     </div>
   );
 }
