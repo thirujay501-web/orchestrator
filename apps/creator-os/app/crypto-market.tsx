@@ -2,84 +2,60 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Coin = {
-  id: number; name: string; symbol: string; cmcRank: number; price: number | null;
-  marketCap: number | null; volume24h: number | null; change1h: number | null;
-  change24h: number | null; change7d: number | null; circulatingSupply: number | null;
-};
-type MarketData = {
-  fetchedAt: string; source: string; global: Record<string, number | null>;
-  sentiment: any; coins: Coin[]; warnings?: string[];
-};
+type Coin = {id:number;name:string;symbol:string;cmcRank:number;price:number|null;marketCap:number|null;volume24h:number|null;change1h:number|null;change24h:number|null;change7d:number|null;circulatingSupply:number|null};
+type MarketData = {fetchedAt:string;source:string;global:Record<string,number|null>;sentiment:any;coins:Coin[];warnings?:string[]};
+type SavedRecord = {id:string;title:string;detail:string;status:string;createdAt:string};
+type Holding = {id:string;symbol:string;quantity:number;averageEntry:number;title:string};
+type Props = {records?:SavedRecord[];addRecord?:(module:string,title:string,detail:string)=>void;removeRecord?:(module:string,id:string)=>void};
 
-const money = (n: number | null | undefined) => n == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: n >= 1000 ? "compact" : "standard", maximumFractionDigits: n >= 1000 ? 2 : 6 }).format(n);
-const compact = (n: number | null | undefined) => n == null ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
-const pct = (n: number | null | undefined) => n == null ? "—" : `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
-const tone = (n: number | null | undefined) => n == null ? "var(--muted)" : n >= 0 ? "#15966b" : "#d65b5b";
+const money=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:n>=1000?"compact":"standard",maximumFractionDigits:n>=1000?2:6}).format(n);
+const compact=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(n);
+const pct=(n:number|null|undefined)=>n==null?"—":`${n>0?"+":""}${n.toFixed(2)}%`;
+const tone=(n:number|null|undefined)=>n==null?"var(--muted)":n>=0?"#15966b":"#d65b5b";
+const parseHolding=(r:SavedRecord):Holding|null=>{if(!r.title.startsWith("CRYPTO HOLDING | "))return null;try{const d=JSON.parse(r.detail);return {id:r.id,symbol:r.title.replace("CRYPTO HOLDING | ",""),quantity:Number(d.quantity),averageEntry:Number(d.averageEntry),title:r.title}}catch{return null}};
 
-export default function CryptoMarket() {
-  const [data, setData] = useState<MarketData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<"rank" | "change24h" | "marketCap">("rank");
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/crypto", { cache: "no-store" });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error || "Market data could not be loaded.");
-      setData(json);
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Market data unavailable.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { void load(); }, []);
-
-  const coins = useMemo(() => {
-    const rows = (data?.coins ?? []).filter(c => `${c.name} ${c.symbol}`.toLowerCase().includes(search.toLowerCase()));
-    return [...rows].sort((a,b) => sort === "rank" ? a.cmcRank-b.cmcRank : sort === "change24h" ? (b.change24h ?? -Infinity)-(a.change24h ?? -Infinity) : (b.marketCap ?? 0)-(a.marketCap ?? 0));
-  }, [data, search, sort]);
-
-  const sentiment = data?.sentiment;
-  const sentimentValue = sentiment?.value ?? sentiment?.fear_greed_index ?? sentiment?.score ?? null;
-  const sentimentLabel = sentiment?.value_classification ?? sentiment?.classification ?? sentiment?.name ?? "Latest reading";
-
-  return <section className="surface" style={{ padding: 18, display: "grid", gap: 14 }}>
-    <div className="section-head"><div><div className="eyebrow">05 · CRYPTO MARKET INTELLIGENCE</div><h3>CoinMarketCap market monitor</h3><p>Global market conditions, sentiment and top-coin comparisons.</p></div><button className="button-primary" type="button" onClick={() => void load()} disabled={loading}>{loading ? "Refreshing…" : "Refresh data"}</button></div>
-    {error && <div className="notice"><strong>Market feed unavailable</strong><p>{error}</p></div>}
-    {data && <>
-      <div className="settings-grid">
-        {[
-          ["Total crypto market cap", money(data.global.totalMarketCap)],
-          ["24h trading volume", money(data.global.totalVolume24h)],
-          ["Bitcoin dominance", data.global.btcDominance == null ? "—" : `${data.global.btcDominance.toFixed(2)}%`],
-          ["Ethereum dominance", data.global.ethDominance == null ? "—" : `${data.global.ethDominance.toFixed(2)}%`],
-        ].map(([label,value]) => <div key={label} style={{border:"1px solid var(--border)",borderRadius:12,padding:13}}><small style={{color:"var(--muted)"}}>{label}</small><div style={{fontSize:21,fontWeight:750,marginTop:6}}>{value}</div></div>)}
-      </div>
-      <div className="settings-grid">
-        <div style={{border:"1px solid var(--border)",borderRadius:12,padding:13}}><small style={{color:"var(--muted)"}}>Market-cap change (24h)</small><div style={{fontSize:20,fontWeight:750,color:tone(data.global.marketCapChange24h)}}>{pct(data.global.marketCapChange24h)}</div><small style={{color:"var(--muted)"}}>Aggregate market direction</small></div>
-        <div style={{border:"1px solid var(--border)",borderRadius:12,padding:13}}><small style={{color:"var(--muted)"}}>Fear & Greed Index</small><div style={{fontSize:20,fontWeight:750}}>{sentimentValue ?? "—"} <span style={{fontSize:12,fontWeight:500,color:"var(--muted)"}}>{sentimentLabel}</span></div><small style={{color:"var(--muted)"}}>Sentiment is not a timing signal</small></div>
-      </div>
-      <div className="notice"><strong>Quick market read</strong><p>{data.global.btcDominance != null && data.global.btcDominance > 55 ? "Bitcoin dominance is elevated, indicating a larger share of total crypto value is concentrated in BTC. " : data.global.btcDominance != null ? "Bitcoin dominance is below 55%; compare this with broader altcoin performance before inferring rotation. " : ""}{data.global.marketCapChange24h != null ? data.global.marketCapChange24h > 0 ? "Aggregate market capitalization is higher over the reported 24-hour period." : "Aggregate market capitalization is lower over the reported 24-hour period." : "Aggregate 24-hour market direction is not currently available."} Use volume, liquidity, token supply and project fundamentals to validate any apparent move.</p></div>
-      <div className="section-head" style={{marginTop:4}}><div><h3>Top 25 by market cap</h3><p>CoinMarketCap rankings · USD quotes</p></div></div>
-      <div className="record-fields"><input aria-label="Search crypto assets" placeholder="Search name or symbol…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Sort crypto assets" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="rank">CMC rank</option><option value="marketCap">Market cap</option><option value="change24h">24h change</option></select></div>
-      <div style={{overflowX:"auto"}}>
-        <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:700}}>
-          <thead><tr>{["#","Asset","Price","Market cap","24h volume","1h","24h","7d"].map(h=><th key={h} style={{textAlign:"left",padding:"10px 7px",borderBottom:"1px solid var(--border)",color:"var(--muted)"}}>{h}</th>)}</tr></thead>
-          <tbody>{coins.map(c=><tr key={c.id}>{[c.cmcRank,<strong>{c.name} <span style={{color:"var(--muted)"}}>{c.symbol}</span></strong>,money(c.price),compact(c.marketCap),compact(c.volume24h),pct(c.change1h),pct(c.change24h),pct(c.change7d)].map((v,i)=><td key={i} style={{padding:"10px 7px",borderBottom:"1px solid var(--border)",whiteSpace:"nowrap",color:i===6? tone(c.change24h):"inherit"}}>{v}</td>)}</tr>)}</tbody>
-        </table>
-      </div>
-      {data.warnings?.map(w=><p key={w} className="page-subtitle">{w}</p>)}
-      <small style={{color:"var(--muted)"}}>Updated {new Date(data.fetchedAt).toLocaleString()} · cached for 60 seconds · Source: CoinMarketCap public API.</small>
-    </>}
-    {loading && !data && <p className="page-subtitle">Loading global metrics, sentiment and coin rankings…</p>}
-    <p className="page-subtitle">Data is informational, may be delayed or incomplete, and is not a trade recommendation. CoinMarketCap's keyless public API is rate-limited; repeated refreshes may be throttled.</p>
-    <p><a href="https://coinmarketcap.com/" target="_blank" rel="noreferrer">Open CoinMarketCap ↗</a> · <a href="https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api" target="_blank" rel="noreferrer">API details ↗</a></p>
-  </section>;
+export default function CryptoMarket({records=[],addRecord,removeRecord}:Props) {
+ const [data,setData]=useState<MarketData|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [search,setSearch]=useState(""),[sort,setSort]=useState<"rank"|"change24h"|"marketCap">("rank");
+ const [symbol,setSymbol]=useState(""),[quantity,setQuantity]=useState(""),[entry,setEntry]=useState("");
+ const [showAll,setShowAll]=useState(false);
+ const load=async()=>{setLoading(true);try{const response=await fetch("/api/crypto",{cache:"no-store"});const json=await response.json();if(!response.ok)throw new Error(json.error||"Market data could not be loaded.");setData(json);setError("")}catch(e){setError(e instanceof Error?e.message:"Market data unavailable.")}finally{setLoading(false)}};
+ useEffect(()=>{void load()},[]);
+ const coins=useMemo(()=>{const rows=(data?.coins??[]).filter(c=>`${c.name} ${c.symbol}`.toLowerCase().includes(search.toLowerCase()));return [...rows].sort((a,b)=>sort==="rank"?a.cmcRank-b.cmcRank:sort==="change24h"?(b.change24h??-Infinity)-(a.change24h??-Infinity):(b.marketCap??0)-(a.marketCap??0))},[data,search,sort]);
+ const holdings=useMemo(()=>records.map(parseHolding).filter((x):x is Holding=>Boolean(x)),[records]);
+ const enriched=holdings.map(h=>({ ...h, coin:data?.coins.find(c=>c.symbol.toUpperCase()===h.symbol.toUpperCase()), value:(data?.coins.find(c=>c.symbol.toUpperCase()===h.symbol.toUpperCase())?.price??0)*h.quantity, cost:h.quantity*h.averageEntry }));
+ const totalValue=enriched.reduce((s,h)=>s+h.value,0),totalCost=enriched.reduce((s,h)=>s+h.cost,0),profit=totalValue-totalCost;
+ const sentiment=data?.sentiment, sentimentValue=sentiment?.value??sentiment?.fear_greed_index??sentiment?.score??null;
+ const globalChange=data?.global?.marketCapChange24h;
+ function addHolding(){const coin=data?.coins.find(c=>c.symbol.toUpperCase()===symbol.trim().toUpperCase());const q=Number(quantity),p=Number(entry);if(!coin||!Number.isFinite(q)||q<=0||!Number.isFinite(p)||p<=0||!addRecord)return;addRecord("wealth",`CRYPTO HOLDING | ${coin.symbol.toUpperCase()}`,JSON.stringify({quantity:q,averageEntry:p,name:coin.name}),"Holding");setQuantity("");setEntry("")}
+ function assessment(c:Coin){let score=0;const signals:string[]=[];if(c.change24h!=null){score+=c.change24h>2?1:c.change24h< -3?-1:0;signals.push(`24h ${pct(c.change24h)}`)}if(c.change7d!=null){score+=c.change7d>4?1:c.change7d< -6?-1:0;signals.push(`7d ${pct(c.change7d)}`)}if(globalChange!=null){score+=globalChange>1?1:globalChange< -3?-1:0;signals.push(`market ${pct(globalChange)}`)}if(sentimentValue!=null){score+=sentimentValue>=55?1:sentimentValue<=25?-1:0;signals.push(`sentiment ${sentimentValue}/100`)}return {label:score>=2?"Stronger momentum setup":score<=-2?"Weak / high-risk setup":"Mixed signals — wait for confirmation",tone:score>=2?"#15966b":score<=-2?"#d65b5b":"#c79a48",signals}}
+ return <section className="surface" style={{padding:18,display:"grid",gap:14}}>
+  <div className="section-head"><div><div className="eyebrow">CRYPTO MARKET INTELLIGENCE</div><h3>CoinMarketCap market monitor</h3><p>Market conditions, coin comparisons and a personal holdings tracker.</p></div><button className="button-primary" type="button" onClick={()=>void load()} disabled={loading}>{loading?"Refreshing…":"Refresh data"}</button></div>
+  {error&&<div className="notice"><strong>Market feed unavailable</strong><p>{error}</p></div>}
+  {data&&<>
+   <div className="settings-grid">{[["Total crypto market cap",money(data.global.totalMarketCap)],["24h trading volume",money(data.global.totalVolume24h)],["Bitcoin dominance",data.global.btcDominance==null?"—":`${data.global.btcDominance.toFixed(2)}%`],["Ethereum dominance",data.global.ethDominance==null?"—":`${data.global.ethDominance.toFixed(2)}%`]].map(([label,value])=><div key={label} style={{border:"1px solid var(--line)",borderRadius:12,padding:13}}><small style={{color:"var(--muted)"}}>{label}</small><div style={{fontSize:21,fontWeight:750,marginTop:6}}>{value}</div></div>)}</div>
+   <div className="settings-grid"><div style={{border:"1px solid var(--line)",borderRadius:12,padding:13}}><small style={{color:"var(--muted)"}}>Market-cap change (24h)</small><div style={{fontSize:20,fontWeight:750,color:tone(globalChange)}}>{pct(globalChange)}</div><small style={{color:"var(--muted)"}}>Aggregate market direction</small></div><div style={{border:"1px solid var(--line)",borderRadius:12,padding:13}}><small style={{color:"var(--muted)"}}>Fear & Greed Index</small><div style={{fontSize:20,fontWeight:750}}>{sentimentValue??"—"} <span style={{fontSize:12,fontWeight:500,color:"var(--muted)"}}>{sentiment?.value_classification??sentiment?.classification??sentiment?.name??""}</span></div><small style={{color:"var(--muted)"}}>Sentiment is not a timing signal</small></div></div>
+   <div className="notice"><strong>Market conditions</strong><p>{data.global.btcDominance!=null&&data.global.btcDominance>55?"Bitcoin dominance is elevated. ":""}{globalChange!=null?(globalChange>0?"Aggregate market capitalization is higher over the reported 24-hour period. ":"Aggregate market capitalization is lower over the reported 24-hour period. "):"Aggregate market direction unavailable. "}Confirm any apparent opportunity with liquidity, token supply, project fundamentals, unlock schedules and valuation.</p></div>
+   <article style={{border:"1px solid var(--line)",borderRadius:12,padding:14,display:"grid",gap:12}}>
+    <div className="section-head"><div><div className="eyebrow">YOUR CRYPTO PORTFOLIO</div><h3>Holdings & performance</h3><p>Enter quantity and average purchase price. Values use current CoinMarketCap quotes.</p></div><span className="status pending">Manual holdings</span></div>
+    <div className="settings-grid" style={{marginTop:0}}>{[["Current value",money(totalValue)],["Cost basis",money(totalCost)],["Unrealized gain / loss",money(profit)],["Return",totalCost?pct(profit/totalCost*100):"—"]].map(([l,v],i)=><div key={l} style={{border:"1px solid var(--line)",borderRadius:10,padding:11}}><small style={{color:"var(--muted)"}}>{l}</small><div style={{fontWeight:750,fontSize:18,color:i===2?tone(profit):"inherit"}}>{v}</div></div>)}</div>
+    <div className="record-fields"><input list="cmc-coins" value={symbol} onChange={e=>setSymbol(e.target.value.toUpperCase())} placeholder="Coin symbol (e.g. BTC)" aria-label="Coin symbol"/><datalist id="cmc-coins">{data.coins.map(c=><option key={c.id} value={c.symbol}>{c.name}</option>)}</datalist><input value={quantity} onChange={e=>setQuantity(e.target.value)} type="number" min="0" step="any" placeholder="Quantity held" aria-label="Quantity held"/><input value={entry} onChange={e=>setEntry(e.target.value)} type="number" min="0" step="any" placeholder="Average entry price USD" aria-label="Average entry price"/><button className="button-primary" type="button" onClick={addHolding} disabled={!data.coins.some(c=>c.symbol.toUpperCase()===symbol.trim())||!quantity||!entry||!addRecord}>Add holding</button></div>
+    {enriched.length?<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:640}}><thead><tr>{["Asset","Quantity","Price","Value","Cost basis","Unrealized P/L",""].map(h=><th key={h} style={{textAlign:"left",padding:8,borderBottom:"1px solid var(--line)",color:"var(--muted)"}}>{h}</th>)}</tr></thead><tbody>{enriched.map(h=><tr key={h.id}>{[<strong>{h.coin?.name??h.symbol} ({h.symbol})</strong>,h.quantity,h.coin?money(h.coin.price):"Quote unavailable",h.coin?money(h.value):"—",money(h.cost),h.coin?money(h.value-h.cost):"—",<button type="button" className="delete-record" onClick={()=>removeRecord?.("wealth",h.id)}>Remove</button>].map((v,i)=><td key={i} style={{padding:8,borderBottom:"1px solid var(--line)",whiteSpace:"nowrap",color:i===5&&h.coin?tone(h.value-h.cost):"inherit"}}>{v}</td>)}</tr>)}</tbody></table></div>:<p className="page-subtitle">No crypto holdings entered. Add a coin above to calculate your portfolio.</p>}
+    <small style={{color:"var(--muted)"}}>Holdings are stored as Wealth Empire records and sync through your existing workspace account when cloud sync is active. Quotes are USD; foreign-currency purchases should be converted before entry.</small>
+   </article>
+   <article style={{border:"1px solid var(--line)",borderRadius:12,padding:14,display:"grid",gap:10}}>
+    <div><div className="eyebrow">RESEARCH SIGNALS</div><h3>Is this coin a good buy?</h3><p className="page-subtitle">A transparent momentum screen, not a valuation model or personalized recommendation.</p></div>
+    <div className="settings-grid" style={{marginTop:0}}>{data.coins.slice(0,6).map(c=>{const a=assessment(c);return <div key={c.id} style={{border:"1px solid var(--line)",borderRadius:10,padding:12}}><strong>{c.name} ({c.symbol})</strong><div style={{fontSize:12,fontWeight:700,color:a.tone,marginTop:7}}>{a.label}</div><p style={{fontSize:10,color:"var(--muted)",marginTop:5}}>{a.signals.join(" · ")||"Insufficient trend data"}</p><small style={{color:"var(--muted)"}}>Rank #{c.cmcRank} · {money(c.price)}</small></div>})}</div>
+    <p className="page-subtitle">Interpretation: stronger momentum means recent price and broad-market indicators are positive; mixed means signals conflict; weak means recent momentum and/or market conditions are negative. It does not assess token utility, audited reserves, token unlocks, insider concentration, smart-contract risk, fair value, or your financial circumstances. It cannot establish whether a coin is undervalued.</p>
+   </article>
+   <div className="section-head" style={{marginTop:4}}><div><h3>Top 25 by market cap</h3><p>CoinMarketCap rankings · USD quotes</p></div></div>
+   <div className="record-fields"><input aria-label="Search crypto assets" placeholder="Search name or symbol…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Sort crypto assets" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="rank">CMC rank</option><option value="marketCap">Market cap</option><option value="change24h">24h change</option></select></div>
+   <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:700}}><thead><tr>{["#","Asset","Price","Market cap","24h volume","1h","24h","7d"].map(h=><th key={h} style={{textAlign:"left",padding:"10px 7px",borderBottom:"1px solid var(--line)",color:"var(--muted)"}}>{h}</th>)}</tr></thead><tbody>{coins.map(c=><tr key={c.id}>{[c.cmcRank,<strong>{c.name} <span style={{color:"var(--muted)"}}>{c.symbol}</span></strong>,money(c.price),compact(c.marketCap),compact(c.volume24h),pct(c.change1h),pct(c.change24h),pct(c.change7d)].map((v,i)=><td key={i} style={{padding:"10px 7px",borderBottom:"1px solid var(--line)",whiteSpace:"nowrap",color:i===6?tone(c.change24h):"inherit"}}>{v}</td>)}</tr>)}</tbody></table></div>
+   {data.warnings?.map(w=><p key={w} className="page-subtitle">{w}</p>)}
+   <small style={{color:"var(--muted)"}}>Updated {new Date(data.fetchedAt).toLocaleString()} · Cached for 60 seconds · {data.source}</small>
+  </>}
+  {loading&&!data&&<p className="page-subtitle">Loading market metrics, sentiment and coin rankings…</p>}
+  <p className="page-subtitle">This is decision support, not financial advice. I’m not a financial advisor. Crypto is volatile and you can lose your entire investment. Verify quotes, fees, tax treatment and project fundamentals before acting.</p>
+  <p><a href="https://coinmarketcap.com/" target="_blank" rel="noreferrer">Open CoinMarketCap ↗</a> · <a href="https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api" target="_blank" rel="noreferrer">API details ↗</a></p>
+ </section>;
 }
