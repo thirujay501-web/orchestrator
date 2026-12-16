@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import AiAssistant from "./ai-assistant";
 import CreatorGrowthEngine from "./creator-growth-engine";
+import BusinessIntelligence from "./business-intelligence";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
@@ -65,7 +66,8 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Airbnb","Airbnb Host OS supports manual listing, reservation and turnover tracking. No Airbnb API connection or guest-data sync is active.","Tracker only · API not connected"],
         ["Turo","Turo Fleet supports manual vehicle, trip and maintenance tracking. No Turo API connection or trip-data sync is active.","Tracker only · API not connected"],
         ["Cloudflare R2","The storage bucket exists, but the app's R2 credentials, upload endpoint and access policies have not been verified. Do not upload private files until those are configured.","Bucket exists · app binding pending"],
-        ["Free Creator Research APIs","Creator Growth Engine queries Hacker News Algolia, GDELT global news, Wikipedia search and Google Trends Canada public feed. No API keys or paid subscriptions are required for these public endpoints.","Available · free public APIs · rate limits apply"],
+        ["Free Creator Research APIs","Creator Growth Engine queries Hacker News Algolia, GDELT global news, Wikipedia search and Google Trends Canada public feed. Gemini can turn the collected signals into a draft content plan through the existing Gateway route.","Available · free public APIs · rate limits apply"],
+        ["Free Business Intelligence APIs","Business Empire can query Open-Meteo weather, Frankfurter reference FX, Nager.Date Canadian holidays and public GitHub repository metadata. No API keys or subscriptions are required for these public endpoints.","Available · free public APIs · cached · rate limits apply"],
       ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className={`status ${status.startsWith("Active") ? "ready" : "pending"}`}>{status}</span></article>)}
     </div>
     <div className="notice"><strong>Security and billing</strong><p>Social publishing permissions are confirmed inside vidIQ, not inside this website. Website OAuth tokens must be stored server-side before app-side publishing or analytics can run. No brokerage upgrade, OpusClip upgrade, paid service, or external publishing action has been authorized. Keep provider secrets out of browser code and workspace notes.</p></div>
@@ -80,6 +82,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     <div className="page-heading"><div><div className="eyebrow">{module.group}</div><h1>{module.name}</h1><p>{module.desc}</p></div><span className="status ready">Workspace active</span></div>
     <div className="module-hero surface"><div className="module-icon">{module.icon}</div><div><h2>{module.name} workspace</h2><p>Add and manage your own records below. Changes save in this browser and sync after sign-in. External account data is not imported until its provider is properly connected.</p></div></div>
     {active === "creator" && <CreatorGrowthEngine />}
+    {active === "business" && <BusinessIntelligence />}
     <form className="record-form surface" onSubmit={(event) => { event.preventDefault(); if (title.trim()) { addRecord(active, title.trim(), detail.trim()); setTitle(""); setDetail(""); } }}>
       <h3>{hint.action}</h3><div className="record-fields"><input aria-label={hint.title} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={hint.title} required /><input aria-label={hint.detail} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={hint.detail} /><button className="button-primary" type="submit">{hint.action}</button></div>
     </form>
