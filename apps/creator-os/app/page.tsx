@@ -64,6 +64,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Brokerage / ValuEdge","No active synchronized brokerage accounts found.","Connect brokerage in ValuEdge"],
         ["OpusClip","Current plan is Free; API access is not included.","Unavailable on current plan"],
         ["Supabase Cloud","Private workspace database, email sign-in and file storage power cloud sync after the migrations are applied.","Sign in to enable · setup required"],
+        ["Cloudflare Workers AI","Authenticated AI assistant is implemented with a free-only model and no paid fallback.","Worker deployment required"],
         ["Airbnb","Host workspace tracker is ready; no Airbnb account API is connected.","Tracker only · API not connected"],
         ["Turo","Fleet workspace tracker is ready; no Turo account API is connected.","Tracker only · API not connected"],
         ["Cloudflare R2","A private bucket exists, but the dashboard currently uploads files through Supabase Storage.","Not connected to dashboard"],
