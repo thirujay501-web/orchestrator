@@ -21,6 +21,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Stripe billing is not configured on this deployment." }, { status: 503 });
   }
 
+  const idempotencyKey = request.headers.get("idempotency-key") || "";
+  if (!/^[a-zA-Z0-9_-]{8,255}$/.test(idempotencyKey)) {
+    return NextResponse.json({ error: "A valid checkout idempotency key is required." }, { status: 400 });
+  }
+
   const authorization = request.headers.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) return NextResponse.json({ error: "Sign in to Orchestrator before starting checkout." }, { status: 401 });
@@ -38,11 +43,12 @@ export async function POST(request: NextRequest) {
   try {
     const stripe = new Stripe(secret);
     const account = await stripe.accounts.retrieve();
-    const isLiveKey = secret.startsWith("sk_live_");
+    const isLiveKey = secret.startsWith("sk_live_") || secret.startsWith("rk_live_");
+    const isTestKey = secret.startsWith("sk_test_") || secret.startsWith("rk_test_");
     if (isLiveKey && (!account.charges_enabled || process.env.STRIPE_LIVE_CHARGES_ENABLED !== "true")) {
       return NextResponse.json({ error: "Live checkout is locked. Finish Stripe account verification and explicitly enable live billing after testing." }, { status: 403 });
     }
-    if (!isLiveKey && process.env.STRIPE_TEST_CHECKOUT_ENABLED !== "true") {
+    if (!isLiveKey && (!isTestKey || process.env.STRIPE_TEST_CHECKOUT_ENABLED !== "true")) {
       return NextResponse.json({ error: "Test checkout is disabled until STRIPE_TEST_CHECKOUT_ENABLED is enabled." }, { status: 403 });
     }
 
