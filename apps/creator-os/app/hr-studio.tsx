@@ -38,7 +38,7 @@ export default function HREssayStudio({records,addRecord,removeRecord}:Props) {
   async function askAI(task:string) {
     setBusy(true);setError("");setFeedback("");
     try {
-      const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:`You are an academic writing coach specializing in Human Resource Management. Help the student learn and produce their own original work. Do not invent sources, quotations, data, legal rules or citations. Clearly flag claims needing evidence. Task: ${task}\nCourse: ${course}\nAssignment: ${prompt}\nWorking title: ${title}\nThesis: ${thesis}\nOutline: ${outline}\nStudent draft: ${draft.slice(0,9000)}\nGive a useful structured response with headings and concrete improvements. For assignment drafting, provide an outline, feedback, or a sample paragraph rather than presenting fabricated research as fact.`} ]})});
+      const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:`You are an academic writing coach specializing in Human Resource Management. Help the student learn and produce original work. Never invent sources, quotations, data, legal rules or citations. Flag claims needing evidence. Task: ${task}\nCourse: ${course}\nAssignment: ${prompt.slice(0,350)}\nTitle: ${title}\nThesis: ${thesis.slice(0,250)}\nOutline: ${outline.slice(0,400)}\nDraft excerpt: ${draft.slice(0,450)}\nGive concise structured guidance. Do not present fabricated research as fact.`} ]})});
       const json=await res.json();
       if(!res.ok) throw new Error(json.error||"AI writing service unavailable.");
       setFeedback(json.answer||"No response received.");
