@@ -65,7 +65,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
-  if (active === "supplier") return <section className="module-page"><SupplierSourcing records={records.supplier ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
+  if (active === "supplier") return <section className="module-page"><SupplierSourcing records={records.supplier ?? []} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} /></section>;
   if (active === "guides") return <DecisionGuides />;
   if (active === "market") return <><AppSuggestions active="market" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} /></>;
   if (active === "wealth") return <section className="module-page"><AppSuggestions active="wealth" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
