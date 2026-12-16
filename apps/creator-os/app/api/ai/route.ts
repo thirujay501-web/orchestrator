@@ -39,7 +39,7 @@ function allowRequest(key: string) {
 }
 
 export async function POST(request: NextRequest) {
-  const token = process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
+  const token = request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
   if (!token) {
     return NextResponse.json(
       { error: "AI Gateway is not configured. Enable Vercel OIDC for this project or add AI_GATEWAY_API_KEY." },
