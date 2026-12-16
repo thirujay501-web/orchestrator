@@ -27,14 +27,18 @@ app.post("/api/ai",async c=>{
     .map(m=>({role:m.role as "user"|"assistant",content:m.content!.trim().slice(0,3000)}));
   const total=messages.reduce((n,m)=>n+m.content.length,0);
   if(!messages.length||messages[messages.length-1].role!=="user")return c.json({error:"Send a user message to continue."},400);
-  if(total>12000)return c.json({error:"This conversation is too long. Start a new chat or shorten the messages."},413);
+  if(total>6000)return c.json({error:"This conversation is too long. Start a new chat or shorten the messages."},413);
   try{
+    const sql=neon(c.env.DATABASE_URL);
+    await sql`CREATE TABLE IF NOT EXISTS ai_usage_daily (usage_date date PRIMARY KEY, requests integer NOT NULL DEFAULT 0)`;
+    const usage=await sql`INSERT INTO ai_usage_daily (usage_date,requests) VALUES (timezone('UTC',now())::date,1) ON CONFLICT (usage_date) DO UPDATE SET requests=ai_usage_daily.requests+1 WHERE ai_usage_daily.requests<5 RETURNING requests`;
+    if(!usage.length)return c.json({error:"The shared free AI daily request limit has been reached. It resets at 00:00 UTC; no paid fallback is enabled."},429);
     const result=await c.env.AI.run("@cf/zai-org/glm-4.7-flash",{
       messages:[
         {role:"system",content:"You are Orchestrator AI, an operations and product-building copilot. Give practical, concise advice. Do not claim external actions or integrations succeeded unless verified. Require explicit approval for consequential external actions. Never ask for passwords, API keys or banking credentials. For software improvements prioritize security, reliability, user value and low operating cost."},
         ...messages
       ],
-      max_tokens:900
+      max_tokens:300
     }) as {response?:string};
     return c.json({message:result.response||"I couldn't generate a response. Please try again."},{headers:{"Cache-Control":"no-store"}});
   }catch(error){
