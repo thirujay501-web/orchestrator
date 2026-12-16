@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import RetailArbitrage from "./retail-arbitrage";
 
 type Saved = { id: string; title: string; detail: string; status: string; createdAt: string };
-type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void; updateStatus: (module: string, id: string, status: string) => void };
+type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void; updateStatus: (module: string, id: string, status: string) => void; isPrivate: boolean };
 type Idea = { name: string; buyer: string; angle: string; caution: string };
 
 const ideas: Idea[] = [
@@ -18,7 +19,7 @@ const ideas: Idea[] = [
 const money = (n: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 2 }).format(Number.isFinite(n) ? n : 0);
 const number = (value: string, fallback = 0) => { const parsed = Number(value); return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback; };
 
-export default function SupplierSourcing({ records, addRecord, removeRecord, updateStatus }: Props) {
+export default function SupplierSourcing({ records, addRecord, removeRecord, updateStatus, isPrivate }: Props) {
   const [product, setProduct] = useState("");
   const [supplier, setSupplier] = useState("");
   const [unitCost, setUnitCost] = useState("3");
@@ -91,6 +92,8 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
   const suggestions = aiIdeas.length ? aiIdeas : ideas;
   const filtered = filter === "All" ? records : records.filter((item) => item.status === filter);
 
+  if (!isPrivate) return <section className="module-page"><div className="notice"><strong>Private Supplier Business</strong><p>Sign in to your Orchestrator account to access retail price research, saved sourcing records and purchase assessments. This module is restricted to the authenticated workspace owner.</p></div></section>;
+
   return <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
     <div className="page-heading" style={{ marginBottom: 0 }}><div><div className="eyebrow">BUSINESS EMPIRE · SOURCING & COMMERCE</div><h2>Supplier Business</h2><p>Find product hypotheses, compare supplier quotes and model realistic unit economics before committing capital.</p></div></div>
     <div className="notice"><strong>100x is a scenario target, not a promise.</strong><p>No supplier, product or market can guarantee 100x profit. This workspace separates estimated margins from verified facts. AI ideas are hypotheses, supplier pages are search links, and all pricing, demand, shipping and duty inputs must be confirmed independently.</p></div>
@@ -136,6 +139,8 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
       <label>Supplier quote, sample results and risks<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Add quote date, currency, Incoterms, MOQ, sample inspection, certifications, defects, lead time and refund terms." style={{ width: "100%", marginTop: 5 }} /></label>
       <button type="button" className="button-primary" disabled={!product.trim()} onClick={save}>Save sourcing model to Supplier Business</button>
     </article>
+
+    <RetailArbitrage addRecord={addRecord} />
 
     <article className="surface" style={{ padding: 18, display: "grid", gap: 10 }}>
       <div><div className="eyebrow">04 · SAVED SOURCING PIPELINE</div><h3>Product opportunities & supplier quotes</h3><p className="page-subtitle">{records.length} saved sourcing record{records.length === 1 ? "" : "s"} · update status as you validate each opportunity.</p></div>
