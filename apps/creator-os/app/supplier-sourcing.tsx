@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 type Saved = { id: string; title: string; detail: string; status: string; createdAt: string };
-type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void };
+type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void; updateStatus: (module: string, id: string, status: string) => void };
 type Idea = { name: string; buyer: string; angle: string; caution: string };
 
 const ideas: Idea[] = [
@@ -18,7 +18,7 @@ const ideas: Idea[] = [
 const money = (n: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 2 }).format(Number.isFinite(n) ? n : 0);
 const number = (value: string, fallback = 0) => { const parsed = Number(value); return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback; };
 
-export default function SupplierSourcing({ records, addRecord, removeRecord }: Props) {
+export default function SupplierSourcing({ records, addRecord, removeRecord, updateStatus }: Props) {
   const [product, setProduct] = useState("");
   const [supplier, setSupplier] = useState("");
   const [unitCost, setUnitCost] = useState("3");
@@ -140,7 +140,7 @@ export default function SupplierSourcing({ records, addRecord, removeRecord }: P
     <article className="surface" style={{ padding: 18, display: "grid", gap: 10 }}>
       <div><div className="eyebrow">04 · SAVED SOURCING PIPELINE</div><h3>Product opportunities & supplier quotes</h3><p className="page-subtitle">{records.length} saved sourcing record{records.length === 1 ? "" : "s"} · update status as you validate each opportunity.</p></div>
       <select aria-label="Filter sourcing records" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 220 }}><option>All</option>{Array.from(new Set(records.map((item) => item.status))).map((status) => <option key={status}>{status}</option>)}</select>
-      {filtered.length ? filtered.map((item) => <div className="record-row" key={item.id}><div className="record-main"><strong>{item.title}</strong><p>{item.detail}</p><small>{item.status} · {item.createdAt}</small></div><button className="delete-record" type="button" onClick={() => removeRecord("supplier", item.id)}>Delete</button></div>) : <p className="page-subtitle">No sourcing opportunities saved yet.</p>}
+      {filtered.length ? filtered.map((item) => <div className="record-row" key={item.id}><div className="record-main"><strong>{item.title}</strong><p>{item.detail}</p><small>{item.createdAt}</small></div><select aria-label={"Sourcing status for " + item.title} value={item.status} onChange={(event) => updateStatus("supplier", item.id, event.target.value)}>{["Researching","Sample ordered","Validated","Ready to launch","Rejected","Archived"].map((status) => <option key={status}>{status}</option>)}</select><button className="delete-record" type="button" onClick={() => removeRecord("supplier", item.id)}>Delete</button></div>) : <p className="page-subtitle">No sourcing opportunities saved yet.</p>}
     </article>
     <div className="notice"><strong>Recommended purchasing sequence</strong><p>1. Define the buyer and problem. 2. Compare at least three independent suppliers. 3. Order a sample. 4. Confirm landed costs, import rules and product liability. 5. Test demand with a small batch or preorders where lawful. 6. Reorder only after real sell-through and net margin are measured.</p></div>
   </div>;
