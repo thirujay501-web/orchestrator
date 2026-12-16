@@ -27,7 +27,7 @@ export default function AiAssistant() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI request failed.");
-      setMessages((current) => [...current, { role: "assistant", content: data.answer }].slice(-6));
+      setMessages((current) => [...current, { role: "assistant" as const, content: data.answer }].slice(-6));
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI request failed.");
     } finally {
