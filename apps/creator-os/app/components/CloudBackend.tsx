@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 
 type RecordItem = { id: string; title: string; detail: string; status: string; createdAt: string };
 type Store = Record<string, RecordItem[]>;
-type CloudRecord = { id: string; record_type: string; title: string; data: Record<string, unknown>; created_at: string };
+type CloudRecord = { id: string; record_type: string; title: string; data: Record<string, unknown>; created_at: string; updated_at: string; deleted_at: string | null };
 
 const STORAGE_KEY = "orchestrator-workspace-v1";
 const BUCKET = "orchestrator-assets";
@@ -45,7 +45,7 @@ export default function CloudBackend() {
   const [files, setFiles] = useState<{ name: string; id: string }[]>([]);
   const [fileBusy, setFileBusy] = useState(false);
   const syncing = useRef(false);
-  const bootstrapped = useRef(false);
+  const bootstrapped = useRef(false);\n  const lastSyncedIds = useRef<Set<string>>(new Set());
 
   const ensureWorkspace = useCallback(async (current: User) => {
     if (!client) throw new Error("Supabase is not configured.");
@@ -72,7 +72,7 @@ export default function CloudBackend() {
     try {
       const local = readLocal();
       if (initial) {
-        const remote = await client.from("app_records").select("id,record_type,title,data,created_at").eq("workspace_id", id);
+        const remote = await client.from("app_records").select("id,record_type,title,data,created_at,updated_at,deleted_at").eq("workspace_id", id);
         if (remote.error) throw remote.error;
         const merged: Store = { ...local };
         for (const row of (remote.data || []) as CloudRecord[]) {
