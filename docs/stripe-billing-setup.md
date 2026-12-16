@@ -22,8 +22,10 @@ Never paste secret keys into chat, source control, client-side variables or issu
 
 ## 3. Register the webhook in Stripe
 
-Production endpoint after this feature is deployed:
+Production webhook URL already registered in Stripe:
 `https://orchestrator2.vercel.app/api/stripe/webhook`
+
+The handler is not live on the production deployment until this PR is merged and deployed. Keep the new subscription events disabled until the handler is live.
 
 Subscribe to:
 - `checkout.session.completed`
@@ -31,7 +33,7 @@ Subscribe to:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-Copy the endpoint signing secret into `STRIPE_WEBHOOK_SECRET`. Until the feature is deployed, the production endpoint does not exist.
+Copy the endpoint signing secret into `STRIPE_WEBHOOK_SECRET`. The existing Stripe endpoint currently lacks the four subscription events above; add them only after the production handler is deployed.
 
 ## 4. Checkout API
 
