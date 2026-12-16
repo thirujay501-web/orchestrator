@@ -5,7 +5,7 @@ import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import "./rpg-world.css";
 
 type PlayerState = { id: string; name: string; x: number; z: number; yaw: number; updatedAt: number };
-type ThreeRuntime = { renderer: any; scene: any; camera: any; player: any; remote: Map<string, any>; resize: () => void; cleanup: () => void };
+type ThreeRuntime = { renderer: any; scene: any; camera: any; player: any; enemy: any; remote: Map<string, any>; resize: () => void; restoreDefeated: () => void; cleanup: () => void };
 
 const WORLD = "shattered-vale";
 const PLAYER_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "wanderer-" + Math.random().toString(36).slice(2);
@@ -63,6 +63,10 @@ export default function RPGWorldClient() {
   useEffect(() => {
     localStorage.setItem("shattered-vale-save", JSON.stringify({ x: position.x, z: position.z, health, level, xp, quest, playerName, inventory, stalkerDefeated }));
   }, [position, health, level, xp, quest, playerName, inventory, stalkerDefeated]);
+
+  useEffect(() => {
+    if (stalkerDefeated) runtimeRef.current?.restoreDefeated();
+  }, [stalkerDefeated]);
 
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -363,7 +367,7 @@ export default function RPGWorldClient() {
           if (now - lastUi > 180) { lastUi = now; setPosition({ x: localX, z: localZ }); }
           renderer.render(scene, camera);
         };
-        runtimeRef.current = { renderer, scene, camera, player, remote, resize, cleanup: () => { cancelAnimationFrame(frame); cleanupKeys(); window.removeEventListener("resize", resize); renderer.dispose(); } };
+        runtimeRef.current = { renderer, scene, camera, player, enemy, remote, resize, restoreDefeated: () => { enemyDefeated = true; enemy.visible = false; }, cleanup: () => { cancelAnimationFrame(frame); cleanupKeys(); window.removeEventListener("resize", resize); renderer.dispose(); } };
         setReady(true);
         frame = requestAnimationFrame(animate);
       } catch (err) {
@@ -408,7 +412,7 @@ export default function RPGWorldClient() {
 
   async function askElder(message: string) {
     const client = supabaseRef.current;
-    if (!client || !cloudUserId) return;
+    if (!client) return;
     const { data } = await client.auth.getSession();
     const accessToken = data.session?.access_token;
     if (!accessToken) return;
