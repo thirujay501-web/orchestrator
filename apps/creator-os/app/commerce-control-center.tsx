@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 type Readiness = {
   stripeSecretConfigured: boolean;
@@ -13,7 +14,7 @@ type Readiness = {
 };
 
 const money = (value: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(Number.isFinite(value) ? value : 0);
-const Flag = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "9px 0", borderBottom: "1px solid var(--line)" }}><span>{children}</span><span className={`status ${ok ? "ready" : "pending"}`}>{ok ? "Configured" : "Not verified"}</span></div>;
+const Flag = ({ ok, children }: { ok: boolean; children: ReactNode }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "9px 0", borderBottom: "1px solid var(--line)" }}><span>{children}</span><span className={`status ${ok ? "ready" : "pending"}`}>{ok ? "Configured" : "Not verified"}</span></div>;
 
 export default function CommerceControlCenter() {
   const [mode, setMode] = useState<"live" | "simulation">("live");
