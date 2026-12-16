@@ -174,11 +174,11 @@ export default function RPGWorldClient() {
         enemy.position.set(-18, 0, -68); scene.add(enemy);
 
         const remote = new Map<string, any>();
-        let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0;
+        let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0, enemyDefeated = false;
         let localX = initialX, localZ = initialZ, yaw = 0, velocityY = 0, jumpHeight = 0;
         let lastTime = performance.now();
         const keys: Record<string, boolean> = {};
-        const keyDown = (e: KeyboardEvent) => { if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE","KeyF","Escape"].includes(e.code)) e.preventDefault(); keys[e.code] = true; };
+        const keyDown = (e: KeyboardEvent) => { if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE","KeyF","Escape"].includes(e.code)) e.preventDefault(); keys[e.code] = true; if (e.code === "Escape") setMenuOpen(v => !v); };
         const keyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
         window.addEventListener("keydown", keyDown); window.addEventListener("keyup", keyUp);
         cleanupKeys = () => { window.removeEventListener("keydown", keyDown); window.removeEventListener("keyup", keyUp); };
@@ -230,7 +230,7 @@ export default function RPGWorldClient() {
           if (Math.hypot(ex, ez) < 2.6 && now - lastDamage > 1600) { lastDamage = now; setHealth(v => Math.max(0, v - 8)); setCombatText("The Vale Stalker struck you · press F to fight"); }
           if (Math.hypot(dx, dz) < 4 && keys.KeyE) {
             if (questRef.current === "available") { questRef.current = "active"; setQuest("active"); setDialogue("Elder Rowan: A Vale Stalker prowls beyond the old road. Defeat it and return to me. Press F to attack when close."); }
-            else if (questRef.current === "active" && Math.hypot(enemy.position.x + 18, enemy.position.z + 68) < 2) { questRef.current = "complete"; setQuest("complete"); setXp(v => v + 50); setDialogue("Elder Rowan: You have protected the Vale. Take this blessing, wanderer. Your legend begins."); setCombatText("Quest complete · The Stalker in the Vale · +50 XP"); }
+            else if (questRef.current === "active" && enemyDefeated) { questRef.current = "complete"; setQuest("complete"); setXp(v => v + 50); setDialogue("Elder Rowan: You have protected the Vale. Take this blessing, wanderer. Your legend begins."); setCombatText("Quest complete · The Stalker in the Vale · +50 XP"); }
             else if (questRef.current === "active") setDialogue("Elder Rowan: The Stalker still hunts near the broken road. Find it beyond the forest and defeat it.");
             else setDialogue("Elder Rowan: The Vale remembers your courage. New chapters will open as this world grows.");
           }
