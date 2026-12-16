@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";\nimport AssistantPanel from "./components/AssistantPanel";\nimport AutomationConsole from "./components/AutomationConsole";
+import { useEffect, useMemo, useState } from "react";
+import AssistantPanel from "./components/AssistantPanel";
+import AutomationConsole from "./components/AutomationConsole";
 
 type RecordItem = { id: string; title: string; detail: string; status: string; createdAt: string };
 type Store = Record<string, RecordItem[]>;
@@ -16,7 +18,8 @@ const modules = [
   { id: "airbnb", name: "Airbnb Host OS", icon: "⌂", group: "BUSINESS", desc: "Listings, guest stays and hosting tasks" },
   { id: "turo", name: "Turo Fleet", icon: "▣", group: "BUSINESS", desc: "Vehicles, trips and fleet operations" },
   { id: "factory", name: "AI App Factory", icon: "✳", group: "AUTOMATION", desc: "Plan and track app projects" },
-  { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Schedule and run AI workflows" },\n  { id: "assistant", name: "AI Assistant", icon: "✦", group: "AUTOMATION", desc: "Ask Orchestrator AI for help" },
+  { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Schedule and run AI workflows" },
+  { id: "assistant", name: "AI Assistant", icon: "✦", group: "AUTOMATION", desc: "Ask Orchestrator AI for help" },
   { id: "integrations", name: "Integrations", icon: "⌘", group: "SYSTEM", desc: "Connected services and setup status" },
   { id: "settings", name: "Settings", icon: "⚙", group: "SYSTEM", desc: "Workspace and data preferences" },
 ];
@@ -48,7 +51,9 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [detail, setDetail] = useState("");
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
-  if (active === "assistant") return <section className="module-page"><div className="eyebrow">ORCHESTRATOR AI</div><h1>AI Assistant</h1><p className="page-subtitle">Your AI operations partner. Sign in to your cloud account to chat.</p><AssistantPanel /></section>;\n  if (active === "automations") return <section className="module-page"><div className="eyebrow">AUTOMATION ENGINE</div><h1>Automations</h1><p className="page-subtitle">Queue AI tasks and let the background worker execute them.</p><AutomationConsole /></section>;\n  if (active === "integrations") return <section className="module-page">
+  if (active === "assistant") return <section className="module-page"><div className="eyebrow">ORCHESTRATOR AI</div><h1>AI Assistant</h1><p className="page-subtitle">Your AI operations partner. Sign in to your cloud account to chat.</p><AssistantPanel /></section>;
+  if (active === "automations") return <section className="module-page"><div className="eyebrow">AUTOMATION ENGINE</div><h1>Automations</h1><p className="page-subtitle">Queue AI tasks and let the background worker execute them.</p><AutomationConsole /></section>;
+  if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
       {[
@@ -97,7 +102,8 @@ export default function Home() {
     try { const raw = localStorage.getItem("orchestrator-workspace-v1"); if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) }); } catch {}
     setLoaded(true);
   }, []);
-  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); window.dispatchEvent(new Event("orchestrator-records-changed")); } catch {} } }, [records, loaded]);\n  useEffect(() => { const onCloudRecords = (event: Event) => { const detail = (event as CustomEvent<Store>).detail; if (detail) setRecords({ ...initialStore, ...detail }); }; window.addEventListener("orchestrator-cloud-records", onCloudRecords); return () => window.removeEventListener("orchestrator-cloud-records", onCloudRecords); }, []);
+  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); window.dispatchEvent(new Event("orchestrator-records-changed")); } catch {} } }, [records, loaded]);
+  useEffect(() => { const onCloudRecords = (event: Event) => { const detail = (event as CustomEvent<Store>).detail; if (detail) setRecords({ ...initialStore, ...detail }); }; window.addEventListener("orchestrator-cloud-records", onCloudRecords); return () => window.removeEventListener("orchestrator-cloud-records", onCloudRecords); }, []);
   const filtered = useMemo(() => modules.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
   const groups = ["WORKSPACE", "BUSINESS", "AUTOMATION", "SYSTEM"];
   const current = modules.find((item) => item.id === active) ?? modules[0];
