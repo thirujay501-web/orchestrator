@@ -33,3 +33,15 @@ A five-minute Cron Trigger claims up to 20 due automation_jobs using row locks. 
 
 ## Production hardening still required
 Configure verified email, password reset, OAuth, rate limiting, upload validation/scanning, organization-level authorization, monitoring, backups, webhook signature verification, retention/export/deletion and restore tests. Never expose database or auth secrets in client-side code.
+
+
+## Free AI assistant (Cloudflare Workers AI)
+
+The assistant uses the Workers AI binding and the `@cf/zai-org/glm-4.7-flash` model. There is no Vercel AI Gateway or paid-provider fallback.
+
+1. Keep the Cloudflare account on the **Workers Free** plan. Workers AI currently includes 10,000 Neurons per day on Free; requests stop when the free allocation is exhausted. Do not upgrade to Workers Paid.
+2. In the Worker settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as variables/secrets. Use the same Supabase project and publishable key configured in the web app.
+3. Deploy this Worker using the existing GitHub Actions workflow after configuring `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
+4. Set `ORCHESTRATOR_BACKEND_URL` in the Vercel project to the deployed Worker URL (for example, the Worker `.workers.dev` URL).
+
+The Worker verifies the Supabase session itself before running inference. If the daily free AI allowance is exhausted, it returns an error and does not fall back to a paid provider. Cloudflare's free allocation is documented at https://developers.cloudflare.com/workers-ai/platform/pricing/.
