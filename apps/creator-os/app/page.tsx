@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import AssistantPanel from "./components/AssistantPanel";
+import AutomationConsole from "./components/AutomationConsole";
 
 type RecordItem = { id: string; title: string; detail: string; status: string; createdAt: string };
 type Store = Record<string, RecordItem[]>;
@@ -16,7 +18,8 @@ const modules = [
   { id: "airbnb", name: "Airbnb Host OS", icon: "⌂", group: "BUSINESS", desc: "Listings, guest stays and hosting tasks" },
   { id: "turo", name: "Turo Fleet", icon: "▣", group: "BUSINESS", desc: "Vehicles, trips and fleet operations" },
   { id: "factory", name: "AI App Factory", icon: "✳", group: "AUTOMATION", desc: "Plan and track app projects" },
-  { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Workflow checklist and runbook" },
+  { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Schedule and run AI workflows" },
+  { id: "assistant", name: "AI Assistant", icon: "✦", group: "AUTOMATION", desc: "Ask Orchestrator AI for help" },
   { id: "integrations", name: "Integrations", icon: "⌘", group: "SYSTEM", desc: "Connected services and setup status" },
   { id: "settings", name: "Settings", icon: "⚙", group: "SYSTEM", desc: "Workspace and data preferences" },
 ];
@@ -48,22 +51,32 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [detail, setDetail] = useState("");
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
+  if (active === "assistant") return <section className="module-page"><div className="eyebrow">ORCHESTRATOR AI</div><h1>AI Assistant</h1><p className="page-subtitle">Your AI operations partner. Sign in to your cloud account to chat.</p><AssistantPanel /></section>;
+  if (active === "automations") return <section className="module-page"><div className="eyebrow">AUTOMATION ENGINE</div><h1>Automations</h1><p className="page-subtitle">Queue AI tasks and let the background worker execute them.</p><AutomationConsole /></section>;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
       {[
-        ["YouTube / vidIQ","HyperPwr channel found; 616 subscribers, 419 videos.","ChatGPT connected · App OAuth not configured"],
-        ["Instagram / vidIQ","PowerfulGamer30 account is connected in ChatGPT.","ChatGPT connected · App OAuth not configured"],
-        ["TikTok / vidIQ","PowerfulGamer30 account is connected in ChatGPT.","ChatGPT connected · App OAuth not configured"],
-        ["Brokerage / ValuEdge","No active synchronized brokerage accounts found.","Connect brokerage in ValuEdge"],
-        ["OpusClip","Current plan is Free; API access is not included.","Unavailable on current plan"],
+        ["YouTube / vidIQ","HyperPwr channel found; 616 subscribers, 149,634 views and 419 videos.","ChatGPT connected · Website OAuth not configured"],
+        ["Instagram / vidIQ","Social account tools are available through the connected creator plugin.","ChatGPT connector available · Website OAuth not configured"],
+        ["TikTok / vidIQ","Short-form research and creator tools are available through the connected creator plugin.","ChatGPT connector available · Website OAuth not configured"],
+        ["Apollo","AI prospect research, lead qualification and sales workflow tools are available.","ChatGPT connector active · Website OAuth/API not configured"],
+        ["Gmail","Email search, drafting and approved follow-up tools are available.","ChatGPT connector available · Website OAuth not configured"],
+        ["Canva","Design generation and brand asset workflows are available; no Brand Kit was found.","Connector available · Brand Kit not configured"],
+        ["Replit","AI app editing is available, but no matching Orchestrator app was found.","Connector available · No Orchestrator app found"],
+        ["GitHub","Orchestrator source repository is connected and code updates are available.","Connected · Repository access verified"],
+        ["Vercel","Orchestrator project is connected with deployment and runtime monitoring access.","Connected · Project access verified"],
+        ["Cloudflare Workers AI","Orchestrator AI is configured to use the Cloudflare Workers AI free allocation with no paid-provider fallback.","Code prepared · Worker deployment and account setup required"],
+        ["Automations","Task scheduling and recurring workflow tools are available in ChatGPT.","Connector available · No app schedule configured"],
+        ["OpusClip","Video repurposing tools are available through the connected plugin.","ChatGPT connector available · Website API not configured"],
+        ["Brokerage / ValuEdge","Read-only brokerage portfolio and activity tools are available.","Read-only connector available · No portfolio data accessed"],
         ["Supabase Cloud Backend","Backend code exists, but production database/auth variables are not configured here.","Sign in to enable cloud backup"],
         ["Airbnb","Host workspace tracker is ready; no Airbnb account API is connected.","Tracker only · API not connected"],
         ["Turo","Fleet workspace tracker is ready; no Turo account API is connected.","Tracker only · API not connected"],
         ["Cloudflare R2","Storage bucket exists outside this Vercel app; no app credential binding verified.","Backend setup required"],
       ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className="status pending">{status}</span></article>)}
     </div>
-    <div className="notice"><strong>Security and billing</strong><p>No credentials are exposed in the browser. This dashboard does not pretend that ChatGPT connector access automatically grants your website API access. No paid plans or upgrades have been enabled.</p></div>
+    <div className="notice"><strong>Security and billing</strong><p>No credentials are exposed in the browser. ChatGPT connector access does not automatically grant this website API access. External write actions require separate authorization and approval. Workers AI is intended for the Cloudflare Workers Free plan. Requests stop when the daily free AI allocation is exhausted; do not upgrade to a paid plan. eBay is intentionally excluded.</p></div>
   </section>;
   if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records stay available in this browser and are backed up to your private Supabase workspace when you sign in.</p><span className="status ready">Local + cloud backup</span></article><article className="surface"><h3>Backend</h3><p>Supabase sign-in, database sync and private file storage are available through the Cloud Backend panel.</p><span className="status pending">Sign in to connect</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
   if (active === "overview") return null;
@@ -97,7 +110,8 @@ export default function Home() {
     try { const raw = localStorage.getItem("orchestrator-workspace-v1"); if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) }); } catch {}
     setLoaded(true);
   }, []);
-  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); } catch {} } }, [records, loaded]);
+  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); window.dispatchEvent(new Event("orchestrator-records-changed")); } catch {} } }, [records, loaded]);
+  useEffect(() => { const onCloudRecords = (event: Event) => { const detail = (event as CustomEvent<Store>).detail; if (detail) setRecords({ ...initialStore, ...detail }); }; window.addEventListener("orchestrator-cloud-records", onCloudRecords); return () => window.removeEventListener("orchestrator-cloud-records", onCloudRecords); }, []);
   const filtered = useMemo(() => modules.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
   const groups = ["WORKSPACE", "BUSINESS", "AUTOMATION", "SYSTEM"];
   const current = modules.find((item) => item.id === active) ?? modules[0];

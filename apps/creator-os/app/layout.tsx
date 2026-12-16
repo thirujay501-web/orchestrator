@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./cloud-backend.css";
+import "./phase3.css";
 import CloudBackend from "./components/CloudBackend";
 
 export const metadata: Metadata = {
