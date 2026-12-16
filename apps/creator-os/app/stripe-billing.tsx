@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 type Readiness = {
   stripeSecretConfigured: boolean;
   stripeWebhookConfigured: boolean;
+  stripeWebhookEventsConfigured: boolean;
   supabaseServiceRoleConfigured: boolean;
   canadianPricesConfigured: boolean;
   stripeAccount: { chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean } | null;
@@ -94,6 +95,14 @@ export default function StripeBilling() {
       <div className="stat-card">
         <div className="stat-top"><span>Account payouts</span></div>
         <div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.payoutsEnabled ? "Yes" : "No") : "Unverified"}</div>
+      </div>
+      <div className="stat-card">
+        <div className="stat-top"><span>Webhook events</span></div>
+        <div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeWebhookEventsConfigured ? "Configured" : "Not ready"}</div>
+      </div>
+      <div className="stat-card">
+        <div className="stat-top"><span>Supabase server key</span></div>
+        <div className="stat-value" style={{ fontSize: 16 }}>{readiness?.supabaseServiceRoleConfigured ? "Configured" : "Missing"}</div>
       </div>
     </div>
 
