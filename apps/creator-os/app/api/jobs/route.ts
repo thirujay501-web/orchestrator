@@ -19,19 +19,10 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ jobs: data });
 }
 export async function POST(request: NextRequest) {
-  const { client, user, error } = await getUserClient(request);
-  if (error || !client || !user) return fail(error || "Unauthorized", 401);
-  let body: { app_key?: string; job_type?: string; payload?: Record<string, unknown>; run_at?: string };
-  try { body = await request.json(); } catch { return fail("Invalid JSON body.", 400); }
-  if (!body.app_key || !["creator","business","factory","wealth","property"].includes(body.app_key)) return fail("Invalid app_key.", 400);
-  if (body.job_type !== "ai_task") return fail("Supported job_type: ai_task.", 400);
-  const prompt = body.payload?.prompt;
-  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 5000) return fail("payload.prompt is required (maximum 5,000 characters).", 400);
-  const runAt = body.run_at ? new Date(body.run_at) : new Date();
-  if (Number.isNaN(runAt.getTime()) || runAt.getTime() < Date.now() - 60000) return fail("run_at must be a valid future time.", 400);
-  const { data: workspace, error: workspaceError } = await client.from("workspaces").select("id").eq("owner_id", user.id).limit(1).single();
-  if (workspaceError || !workspace) return fail("Create or sign in to your cloud workspace first.", 400);
-  const { data, error: insertError } = await client.from("automation_jobs").insert({ workspace_id: workspace.id, app_key: body.app_key, job_type: body.job_type, payload: { prompt: prompt.trim() }, run_at: runAt.toISOString(), created_by: user.id }).select("id,app_key,job_type,payload,status,run_at,created_at").single();
-  if (insertError) return fail(insertError.message, 400);
-  return NextResponse.json({ job: data }, { status: 201 });
+  const { error } = await getUserClient(request);
+  if (error) return fail(error, 401);
+  return fail(
+    "Background AI jobs are disabled until a tested worker handler and provider credentials are configured. Use the interactive AI Assistant instead.",
+    503
+  );
 }
