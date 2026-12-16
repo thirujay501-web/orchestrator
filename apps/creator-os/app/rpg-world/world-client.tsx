@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { type RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "../supabase-client";
+import type { GamePlayerPresence } from "../game-platform/types";
 import "./rpg-world.css";
 
-type PlayerState = { id: string; name: string; x: number; z: number; yaw: number; updatedAt: number };
+type PlayerState = GamePlayerPresence;
 type ThreeRuntime = { renderer: any; scene: any; camera: any; player: any; enemy: any; remote: Map<string, any>; resize: () => void; restoreDefeated: () => void; cleanup: () => void };
 
 const PLAYER_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "wanderer-" + Math.random().toString(36).slice(2);
