@@ -29,10 +29,19 @@ export default function RPGWorldClient() {
   const [playerName, setPlayerName] = useState("Wanderer");
   const [combatText, setCombatText] = useState("Explore the Vale · Find Elder Rowan");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudSave, setCloudSave] = useState("Checking account…");
+  const [inventory, setInventory] = useState({ potion: 3, fang: 0 });
+  const [stalkerDefeated, setStalkerDefeated] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
+  const saveSnapshotRef = useRef<any>(null);
   const questRef = useRef(quest);
   questRef.current = quest;
   const playerNameRef = useRef(playerName);
   playerNameRef.current = playerName;
+  saveSnapshotRef.current = { position, health, level, xp, quest, playerName, inventory, stalkerDefeated };
 
   useEffect(() => {
     const saved = localStorage.getItem("shattered-vale-save");
@@ -45,13 +54,117 @@ export default function RPGWorldClient() {
         if (typeof data.xp === "number") setXp(data.xp);
         if (["available", "active", "complete"].includes(data.quest)) setQuest(data.quest);
         if (typeof data.playerName === "string") setPlayerName(data.playerName.slice(0, 18));
+        if (typeof data.stalkerDefeated === "boolean") setStalkerDefeated(data.stalkerDefeated);
+        if (data.inventory && typeof data.inventory.potion === "number" && typeof data.inventory.fang === "number") setInventory({ potion: data.inventory.potion, fang: data.inventory.fang });
       } catch { /* Ignore invalid local save and start a fresh character. */ }
     }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("shattered-vale-save", JSON.stringify({ x: position.x, z: position.z, health, level, xp, quest, playerName }));
-  }, [position, health, level, xp, quest, playerName]);
+    localStorage.setItem("shattered-vale-save", JSON.stringify({ x: position.x, z: position.z, health, level, xp, quest, playerName, inventory, stalkerDefeated }));
+  }, [position, health, level, xp, quest, playerName, inventory, stalkerDefeated]);
+
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) {
+      setCloudSave("Local save only · database connection not configured");
+      setCloudReady(true);
+      return;
+    }
+    const client = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    supabaseRef.current = client;
+    let active = true;
+    const loadPlayer = async (session: any) => {
+      if (!session?.user?.id) {
+        setCloudUserId(null);
+        setCloudSave("Sign in for cloud saves and multiplayer");
+        setCloudReady(true);
+        return;
+      }
+      setCloudReady(false);
+      setCloudUserId(session.user.id);
+      setCloudSave("Loading your character…");
+      try {
+        const { data: character, error } = await client.from("rpg_characters").select("*").eq("user_id", session.user.id).maybeSingle();
+        if (error) throw error;
+        if (!active) return;
+        if (character) {
+          setPlayerName(character.name);
+          setLevel(character.level);
+          setXp(character.xp);
+          setHealth(character.health);
+          setPosition({ x: character.position_x, z: character.position_z });
+          setQuest(character.quest_state);
+          setStalkerDefeated(character.stalker_defeated);
+        }
+        const { data: items, error: inventoryError } = await client.from("rpg_inventory").select("item_key,quantity").eq("user_id", session.user.id);
+        if (inventoryError) throw inventoryError;
+        if (!active) return;
+        if (items?.length) {
+          const savedInventory = { potion: 0, fang: 0 };
+          for (const item of items) {
+            if (item.item_key === "healing-potion") savedInventory.potion = item.quantity;
+            if (item.item_key === "stalker-fang") savedInventory.fang = item.quantity;
+          }
+          setInventory(savedInventory);
+        }
+        setCloudSave("Cloud character connected · autosaving");
+      } catch (error) {
+        if (active) setCloudSave("Cloud save error · " + (error instanceof Error ? error.message : "unavailable"));
+      } finally {
+        if (active) setCloudReady(true);
+      }
+    };
+    client.auth.getSession().then(({ data, error }) => {
+      if (error) setCloudSave("Sign-in check failed");
+      void loadPlayer(data.session);
+    });
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => { void loadPlayer(session); });
+    return () => { active = false; subscription.unsubscribe(); void client.removeAllChannels(); supabaseRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    if (!cloudReady || !cloudUserId) return;
+    const save = async () => {
+      const client = supabaseRef.current;
+      if (!client) return;
+      const snapshot = saveSnapshotRef.current;
+      if (!snapshot) return;
+      const userId = cloudUserId;
+      const now = new Date().toISOString();
+      const { error } = await client.from("rpg_characters").upsert({
+        user_id: userId,
+        name: snapshot.playerName,
+        level: snapshot.level,
+        xp: snapshot.xp,
+        health: snapshot.health,
+        position_x: snapshot.position.x,
+        position_z: snapshot.position.z,
+        quest_state: snapshot.quest,
+        stalker_defeated: snapshot.stalkerDefeated,
+        updated_at: now,
+      }, { onConflict: "user_id" });
+      if (error) { setCloudSave("Cloud save retrying…"); return; }
+      const inventoryRows = [
+        { user_id: userId, item_key: "healing-potion", quantity: snapshot.inventory.potion, updated_at: now },
+        { user_id: userId, item_key: "stalker-fang", quantity: snapshot.inventory.fang, updated_at: now },
+      ];
+      const inventoryResult = await client.from("rpg_inventory").upsert(inventoryRows, { onConflict: "user_id,item_key" });
+      const questResult = await client.from("rpg_quest_progress").upsert({
+        user_id: userId,
+        quest_key: "stalker-in-the-vale",
+        status: snapshot.quest,
+        progress: { stalkerDefeated: snapshot.stalkerDefeated },
+        updated_at: now,
+      }, { onConflict: "user_id,quest_key" });
+      if (inventoryResult.error || questResult.error) setCloudSave("Character saved · some progression sync is pending");
+      else setCloudSave("Cloud save synced · " + new Date().toLocaleTimeString());
+    };
+    void save();
+    const interval = window.setInterval(() => { void save(); }, 5000);
+    return () => window.clearInterval(interval);
+  }, [cloudReady, cloudUserId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,8 +177,8 @@ export default function RPGWorldClient() {
       try {
         const moduleUrl = new URL("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js");
         const THREE: any = await import(/* webpackIgnore: true */ moduleUrl.href);
-        let initialX = 0, initialZ = 0;
-        try { const saved = JSON.parse(localStorage.getItem("shattered-vale-save") || "{}"); if (typeof saved.x === "number") initialX = saved.x; if (typeof saved.z === "number") initialZ = saved.z; } catch { /* fresh character */ }
+        let initialX = 0, initialZ = 0, initialStalkerDefeated = false;
+        try { const saved = JSON.parse(localStorage.getItem("shattered-vale-save") || "{}"); if (typeof saved.x === "number") initialX = saved.x; if (typeof saved.z === "number") initialZ = saved.z; initialStalkerDefeated = saved.stalkerDefeated === true; } catch { /* fresh character */ }
         if (cancelled || !mount) return;
 
         const scene = new THREE.Scene();
@@ -167,10 +280,10 @@ export default function RPGWorldClient() {
         wolf.rotation.z = Math.PI / 2; wolf.position.y = 0.65; enemy.add(wolf);
         const wolfHead = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 5), enemyMat);
         wolfHead.rotation.z = -Math.PI / 2; wolfHead.position.set(0.7, 0.78, 0); enemy.add(wolfHead);
-        enemy.position.set(-18, 0, -68); scene.add(enemy);
+        enemy.position.set(-18, 0, -68); enemy.visible = !initialStalkerDefeated; scene.add(enemy);
 
         const remote = new Map<string, any>();
-        let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0, enemyDefeated = false;
+        let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0, enemyDefeated = initialStalkerDefeated;
         let localX = initialX, localZ = initialZ, yaw = 0, velocityY = 0, jumpHeight = 0;
         let lastTime = performance.now();
         const keys: Record<string, boolean> = {};
@@ -210,26 +323,28 @@ export default function RPGWorldClient() {
           const dx = localX - 13, dz = localZ + 19;
           marker.rotation.y += dt * 1.4; marker.position.y = 3.35 + Math.sin(now * 0.002) * 0.2;
           const ex = localX - enemy.position.x, ez = localZ - enemy.position.z;
-          if (Math.hypot(ex, ez) < 19 && Math.hypot(ex, ez) > 2.2) {
+          if (!enemyDefeated && Math.hypot(ex, ez) < 19 && Math.hypot(ex, ez) > 2.2) {
             enemy.position.x += (ex / Math.hypot(ex, ez)) * 1.8 * dt;
             enemy.position.z += (ez / Math.hypot(ex, ez)) * 1.8 * dt;
             enemy.rotation.y = Math.atan2(ex, ez);
           }
-          if (keys.KeyF && now > attackingUntil) {
+          if (!enemyDefeated && keys.KeyF && now > attackingUntil) {
             attackingUntil = now + 500;
             if (Math.hypot(ex, ez) < 4.5) {
               enemyDefeated = true;
-              enemy.position.set(-18, 0, -68);
+              enemy.visible = false;
+              setStalkerDefeated(true);
+              setInventory(v => ({ ...v, fang: v.fang + 1 }));
               setXp(v => { const n = v + 35; if (n >= 100) setLevel(l => l + 1); return n % 100; });
               setCombatText("The Vale Stalker is defeated · +35 XP");
             } else setCombatText("Your blade cuts through the air");
           }
-          if (Math.hypot(ex, ez) < 2.6 && now - lastDamage > 1600) { lastDamage = now; setHealth(v => Math.max(0, v - 8)); setCombatText("The Vale Stalker struck you · press F to fight"); }
+          if (!enemyDefeated && Math.hypot(ex, ez) < 2.6 && now - lastDamage > 1600) { lastDamage = now; setHealth(v => Math.max(0, v - 8)); setCombatText("The Vale Stalker struck you · press F to fight"); }
           if (Math.hypot(dx, dz) < 4 && keys.KeyE) {
-            if (questRef.current === "available") { questRef.current = "active"; setQuest("active"); setDialogue("Elder Rowan: A Vale Stalker prowls beyond the old road. Defeat it and return to me. Press F to attack when close."); }
-            else if (questRef.current === "active" && enemyDefeated) { questRef.current = "complete"; setQuest("complete"); setXp(v => v + 50); setDialogue("Elder Rowan: You have protected the Vale. Take this blessing, wanderer. Your legend begins."); setCombatText("Quest complete · The Stalker in the Vale · +50 XP"); }
-            else if (questRef.current === "active") setDialogue("Elder Rowan: The Stalker still hunts near the broken road. Find it beyond the forest and defeat it.");
-            else setDialogue("Elder Rowan: The Vale remembers your courage. New chapters will open as this world grows.");
+            if (questRef.current === "available") { questRef.current = "active"; setQuest("active"); setDialogue("Elder Rowan: A Vale Stalker prowls beyond the old road. Defeat it and return to me. Press F to attack when close."); void askElder("I am new to the Vale. What is happening here, and what should I do?"); }
+            else if (questRef.current === "active" && enemyDefeated) { questRef.current = "complete"; setQuest("complete"); setXp(v => v + 50); setDialogue("Elder Rowan: You have protected the Vale. Take this blessing, wanderer. Your legend begins."); setCombatText("Quest complete · The Stalker in the Vale · +50 XP"); void askElder("I defeated the Stalker. What can you tell me about the Vale now?"); }
+            else if (questRef.current === "active") { setDialogue("Elder Rowan: The Stalker still hunts near the broken road. Find it beyond the forest and defeat it."); void askElder("Give me a hint about where to find the Stalker and how to prepare."); }
+            else { setDialogue("Elder Rowan: The Vale remembers your courage. New chapters will open as this world grows."); void askElder("Tell me a little more about the history and secrets of this village."); }
           }
           for (const [id, state] of remoteRef.current) {
             let avatar = remote.get(id);
@@ -261,13 +376,20 @@ export default function RPGWorldClient() {
   }, []);
 
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) { setMultiplayer("Solo mode · realtime credentials not configured"); return; }
-    const client = createClient(url, key);
-    const channel = client.channel("rpg:" + WORLD, { config: { broadcast: { self: false }, presence: { key: PLAYER_ID } } });
+    if (!cloudReady) return;
+    const client = supabaseRef.current;
+    if (!client || !cloudUserId) {
+      setMultiplayer("Sign in to join secure multiplayer");
+      setOnline(1);
+      return;
+    }
+    const channel = client.channel("rpg:world:shattered-vale", {
+      config: { private: true, broadcast: { self: false }, presence: { key: PLAYER_ID } },
+    });
     channel.on("broadcast", { event: "player-state" }, ({ payload }) => {
-      if (!payload || payload.id === PLAYER_ID) return;
+      if (!payload || payload.id === PLAYER_ID || typeof payload.id !== "string" ||
+          typeof payload.name !== "string" || !Number.isFinite(payload.x) ||
+          !Number.isFinite(payload.z) || !Number.isFinite(payload.yaw)) return;
       remoteRef.current.set(payload.id, payload as PlayerState);
     });
     channel.on("presence", { event: "sync" }, () => {
@@ -276,13 +398,49 @@ export default function RPGWorldClient() {
     });
     channel.subscribe(async status => {
       if (status === "SUBSCRIBED") {
-        setMultiplayer("Connected · shared world");
-        await channel.track({ id: PLAYER_ID, name: playerName, online_at: new Date().toISOString() });
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setMultiplayer("Offline · solo adventure");
+        setMultiplayer("Secure shared world · authenticated");
+        await channel.track({ id: PLAYER_ID, userId: cloudUserId, name: playerNameRef.current, online_at: new Date().toISOString() });
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setMultiplayer("Multiplayer connection unavailable · solo mode");
     });
     channelRef.current = channel;
-    return () => { channelRef.current = null; void client.removeChannel(channel); };
-  }, [playerName]);
+    return () => { channelRef.current = null; void client.removeChannel(channel); remoteRef.current.clear(); };
+  }, [cloudReady, cloudUserId]);
+
+  async function askElder(message: string) {
+    const client = supabaseRef.current;
+    if (!client || !cloudUserId) return;
+    const { data } = await client.auth.getSession();
+    const accessToken = data.session?.access_token;
+    if (!accessToken) return;
+    setAiBusy(true);
+    try {
+      const response = await fetch("/api/game-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ npc: "Elder Rowan", playerName: playerNameRef.current, quest: questRef.current, message }),
+      });
+      const result = await response.json();
+      if (response.ok && typeof result.answer === "string") setDialogue("Elder Rowan: " + result.answer);
+    } catch {
+      // The scripted quest dialogue remains available if AI is offline.
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  function holdKey(code: string, pressed: boolean) {
+    window.dispatchEvent(new KeyboardEvent(pressed ? "keydown" : "keyup", { code, bubbles: true }));
+  }
+
+  function usePotion() {
+    if (inventory.potion <= 0 || health >= 100) {
+      setCombatText(inventory.potion <= 0 ? "No healing potions remain" : "Your vitality is already full");
+      return;
+    }
+    setInventory(v => ({ ...v, potion: v.potion - 1 }));
+    setHealth(v => Math.min(100, v + 40));
+    setCombatText("Healing potion used · +40 vitality");
+  }
 
   function interact() {
     keysRef.current.KeyE = true;
@@ -311,13 +469,13 @@ export default function RPGWorldClient() {
         <div className="quest-card"><span className="quest-kicker">CURRENT OBJECTIVE</span><strong>{quest === "available" ? "A Stranger's Welcome" : quest === "active" ? "The Stalker in the Vale" : "The Vale Remembers"}</strong><p>{quest === "available" ? "Find Elder Rowan near the lantern in the village." : quest === "active" ? "Defeat the Vale Stalker beyond the old road, then return to Rowan." : "Your first chapter is complete. More adventures await."}</p></div>
       </div>
       <div className="world-toast">{combatText}</div>
-      <div className="world-footer"><div className="multiplayer-pill"><span className="online-dot"/> {online} {online === 1 ? "adventurer" : "adventurers"} · {multiplayer}</div><div className="coords">X {position.x.toFixed(0)} · Z {position.z.toFixed(0)}</div></div>
-      {menuOpen && <div className="rpg-menu"><button onClick={saveAndExit}>Save & return to Orchestrator</button><button onClick={() => { setHealth(100); setCombatText("Restored at the village lantern"); }}>Rest · Restore vitality</button><button onClick={() => setMenuOpen(false)}>Close menu</button></div>}
+      <div className="world-footer"><div className="multiplayer-pill"><span className="online-dot"/> {online} {online === 1 ? "adventurer" : "adventurers"} · {multiplayer} · {cloudSave}</div><div className="coords">X {position.x.toFixed(0)} · Z {position.z.toFixed(0)}</div></div>
+      {menuOpen && <div className="rpg-menu"><button onClick={saveAndExit}>Save & return to Orchestrator</button><button onClick={usePotion}>Use healing potion · {inventory.potion}</button><button onClick={() => { setHealth(100); setCombatText("Restored at the village lantern"); }}>Rest · Restore vitality</button><button onClick={() => setMenuOpen(false)}>Close menu</button></div>}
       <div className="interaction-hint"><span>E</span> Speak / interact <span>F</span> Attack <span>SPACE</span> Jump</div>
-      <div className="touch-controls"><button onClick={interact}>INTERACT</button><button onClick={attack}>ATTACK</button></div>
+      <div className="touch-controls"><div className="move-pad"><span/><button onPointerDown={() => holdKey("KeyW", true)} onPointerUp={() => holdKey("KeyW", false)} onPointerLeave={() => holdKey("KeyW", false)} onPointerCancel={() => holdKey("KeyW", false)}>▲</button><span/><button onPointerDown={() => holdKey("KeyA", true)} onPointerUp={() => holdKey("KeyA", false)} onPointerLeave={() => holdKey("KeyA", false)} onPointerCancel={() => holdKey("KeyA", false)}>◀</button><button onPointerDown={() => holdKey("KeyS", true)} onPointerUp={() => holdKey("KeyS", false)} onPointerLeave={() => holdKey("KeyS", false)} onPointerCancel={() => holdKey("KeyS", false)}>▼</button><button onPointerDown={() => holdKey("KeyD", true)} onPointerUp={() => holdKey("KeyD", false)} onPointerLeave={() => holdKey("KeyD", false)} onPointerCancel={() => holdKey("KeyD", false)}>▶</button></div><div className="action-pad"><button onClick={interact}>INTERACT</button><button onClick={attack}>ATTACK</button><button onClick={() => holdKey("Space", true)} onPointerUp={() => holdKey("Space", false)} onPointerLeave={() => holdKey("Space", false)} onPointerCancel={() => holdKey("Space", false)}>JUMP</button></div></div>
     </section>
     <section className="rpg-bottom">
-      <div className="story-panel"><span className="story-mark">✧</span><div><b>THE SHATTERED VALE</b><p>{dialogue}</p></div></div>
+      <div className="story-panel"><span className="story-mark">✧</span><div><b>THE SHATTERED VALE {aiBusy ? "· ELDER ROWAN IS SPEAKING" : ""}</b><p>{dialogue}</p></div></div>
       <div className="controls-panel"><b>CONTROLS</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move <kbd>SPACE</kbd> Jump</p><p><kbd>E</kbd> Interact <kbd>F</kbd> Attack <kbd>ESC</kbd> Menu</p></div>
     </section>
     <div className="rpg-disclaimer">EARLY ACCESS PROTOTYPE · Local character save · Realtime presence when connected · Game progress is not yet stored server-side</div>
