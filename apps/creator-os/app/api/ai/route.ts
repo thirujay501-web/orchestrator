@@ -3,12 +3,16 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Fixed to a model currently listed at $0 input and output on Vercel AI Gateway.
-// No client-supplied model and no paid-model fallback are permitted.
-const FREE_MODEL = "nvidia/nemotron-3.5-lightning-free";
+const MODELS = {
+  "nvidia/nemotron-3.5-lightning-free": { label: "Nemotron 3.5 Lightning (Free)", paid: false },
+  "anthropic/claude-haiku-4.5": { label: "Claude Haiku 4.5", paid: true },
+  "deepseek/deepseek-v3.2": { label: "DeepSeek V3.2", paid: true },
+} as const;
+type ModelId = keyof typeof MODELS;
+
 const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 8;
-const MAX_PER_DAY = 40;
+const MAX_PER_WINDOW = 6;
+const MAX_PER_DAY = 20;
 const usage = new Map<string, { minuteStart: number; minuteCount: number; dayStart: number; dayCount: number }>();
 
 function getClientKey(request: NextRequest) {
@@ -49,21 +53,25 @@ export async function POST(request: NextRequest) {
 
   if (!allowRequest(getClientKey(request))) {
     return NextResponse.json(
-      { error: "Free AI request limit reached for now. Please try again later." },
+      { error: "AI request limit reached. Please try again later." },
       { status: 429, headers: { "Cache-Control": "no-store" } }
     );
   }
 
-  let body: { messages?: Array<{ role?: string; content?: string }> };
+  let body: { model?: string; messages?: Array<{ role?: string; content?: string }> };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  const model = body.model && Object.prototype.hasOwnProperty.call(MODELS, body.model)
+    ? body.model as ModelId
+    : "nvidia/nemotron-3.5-lightning-free";
+  const selected = MODELS[model];
   const messages = Array.isArray(body.messages) ? body.messages.slice(-6) : [];
-  if (!messages.length || messages.length > 6) {
-    return NextResponse.json({ error: "Send between 1 and 6 recent messages." }, { status: 400 });
+  if (!messages.length) {
+    return NextResponse.json({ error: "Send at least one message." }, { status: 400 });
   }
   if (messages.some((message) =>
     !["user", "assistant"].includes(message.role || "") ||
@@ -74,25 +82,30 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const requestBody: Record<string, unknown> = {
+      model,
+      messages: [
+        {
+          role: "system",
+          content: "You are Orchestrator's practical business operations copilot. Help with planning, writing, analysis, and workflow design. You cannot see the user's private workspace records or connected accounts, and you cannot execute external actions. Never claim an action was completed. Ask for approval before recommending consequential external actions. Be concise, specific, and honest. Do not ask for passwords, API keys, payment details, or sensitive personal information. Return the user-facing answer directly; do not output private reasoning.",
+        },
+        ...messages,
+      ],
+      max_tokens: 900,
+      temperature: 0.2,
+      stream: false,
+    };
+    if (model === "nvidia/nemotron-3.5-lightning-free") {
+      requestBody.chat_template_kwargs = { enable_thinking: false };
+    }
+
     const upstream = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: FREE_MODEL,
-        messages: [
-          {
-            role: "system",
-            content: "You are Orchestrator's practical business operations copilot. Help with planning, writing, analysis, and workflow design. You cannot see the user's private workspace records or connected accounts, and you cannot execute external actions. Never claim an action was completed. Ask for approval before recommending consequential external actions. Be concise, specific, and honest. Do not ask for passwords, API keys, payment details, or sensitive personal information.",
-          },
-          ...messages,
-        ],
-        max_tokens: 500,
-        temperature: 0.3,
-        stream: false,
-      }),
+      body: JSON.stringify(requestBody),
       cache: "no-store",
     });
 
@@ -100,11 +113,12 @@ export async function POST(request: NextRequest) {
       const detail = await upstream.text().catch(() => "");
       const status = upstream.status === 429 ? 429 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
       return NextResponse.json(
-        { error: status === 429
-          ? "The free model is temporarily rate-limited. Try again later."
-          : status === 503
-            ? "Vercel AI Gateway authentication or free-model access is unavailable. No paid fallback was attempted."
-            : "The free AI model is temporarily unavailable. No paid fallback was attempted.",
+        {
+          error: status === 429
+            ? "This model is temporarily rate-limited. Try again later."
+            : status === 503
+              ? "Vercel AI Gateway denied access to this model. Check your Vercel plan and AI Gateway credits; no fallback model was used."
+              : "The selected AI model is temporarily unavailable. No fallback model was used.",
           providerStatus: upstream.status,
           detail: detail.slice(0, 300),
         },
@@ -113,23 +127,27 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await upstream.json();
-    const content = data?.choices?.[0]?.message?.content;
+    const message = data?.choices?.[0]?.message;
+    const content = message?.content ?? message?.output_text;
     const answer = typeof content === "string"
       ? content
       : Array.isArray(content)
         ? content.map((part: { text?: string }) => part?.text || "").join("")
         : "";
-    if (!answer) {
-      return NextResponse.json({ error: "The free model returned an empty response." }, { status: 502 });
+    if (!answer.trim()) {
+      return NextResponse.json(
+        { error: "The selected model returned no visible answer. Try another model or a shorter prompt.", finishReason: data?.choices?.[0]?.finish_reason ?? null },
+        { status: 502, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
     return NextResponse.json(
-      { answer, model: FREE_MODEL, paidFallback: false },
+      { answer: answer.trim(), model, modelLabel: selected.label, paid: selected.paid, paidFallback: false },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch {
     return NextResponse.json(
-      { error: "Could not reach Vercel AI Gateway. No paid fallback was attempted." },
+      { error: "Could not reach Vercel AI Gateway. No fallback model was used." },
       { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
