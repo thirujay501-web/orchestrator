@@ -40,6 +40,8 @@ export default function RPGWorldClient() {
   const saveSnapshotRef = useRef<any>(null);
   const stalkerDefeatedRef = useRef(stalkerDefeated);
   stalkerDefeatedRef.current = stalkerDefeated;
+  const xpRef = useRef(xp);
+  xpRef.current = xp;
   const questRef = useRef(quest);
   questRef.current = quest;
   const playerNameRef = useRef(playerName);
@@ -345,14 +347,14 @@ export default function RPGWorldClient() {
               enemy.visible = false;
               setStalkerDefeated(true);
               setInventory(v => ({ ...v, fang: v.fang + 1 }));
-              setXp(v => { const n = v + 35; if (n >= 100) setLevel(l => l + 1); return n % 100; });
+              awardXp(35);
               setCombatText("The Vale Stalker is defeated · +35 XP");
             } else setCombatText("Your blade cuts through the air");
           }
           if (!enemyDefeated && Math.hypot(ex, ez) < 2.6 && now - lastDamage > 1600) { lastDamage = now; setHealth(v => Math.max(0, v - 8)); setCombatText("The Vale Stalker struck you · press F to fight"); }
           if (Math.hypot(dx, dz) < 4 && keys.KeyE) {
             if (questRef.current === "available") { questRef.current = "active"; setQuest("active"); setDialogue("Elder Rowan: A Vale Stalker prowls beyond the old road. Defeat it and return to me. Press F to attack when close."); void askElder("I am new to the Vale. What is happening here, and what should I do?"); }
-            else if (questRef.current === "active" && enemyDefeated) { questRef.current = "complete"; setQuest("complete"); setXp(v => v + 50); setDialogue("Elder Rowan: You have protected the Vale. Take this blessing, wanderer. Your legend begins."); setCombatText("Quest complete · The Stalker in the Vale · +50 XP"); void askElder("I defeated the Stalker. What can you tell me about the Vale now?"); }
+            else if (questRef.current === "active" && enemyDefeated) { questRef.current = "complete"; setQuest("complete"); awardXp(50); setDialogue("Elder Rowan: You have protected the Vale. Take this blessing, wanderer. Your legend begins."); setCombatText("Quest complete · The Stalker in the Vale · +50 XP"); void askElder("I defeated the Stalker. What can you tell me about the Vale now?"); }
             else if (questRef.current === "active") { setDialogue("Elder Rowan: The Stalker still hunts near the broken road. Find it beyond the forest and defeat it."); void askElder("Give me a hint about where to find the Stalker and how to prepare."); }
             else { setDialogue("Elder Rowan: The Vale remembers your courage. New chapters will open as this world grows."); void askElder("Tell me a little more about the history and secrets of this village."); }
           }
@@ -440,6 +442,14 @@ export default function RPGWorldClient() {
 
   function holdKey(code: string, pressed: boolean) {
     window.dispatchEvent(new KeyboardEvent(pressed ? "keydown" : "keyup", { code, bubbles: true }));
+  }
+
+  function awardXp(amount: number) {
+    const total = xpRef.current + amount;
+    const levelsGained = Math.floor(total / 100);
+    xpRef.current = total % 100;
+    setXp(total % 100);
+    if (levelsGained > 0) setLevel(current => Math.min(1000, current + levelsGained));
   }
 
   function usePotion() {
