@@ -11,6 +11,7 @@ import BusinessJourney from "./business-journey";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
+import { GAME_CATALOG } from "./game-platform/catalog";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
@@ -62,8 +63,8 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "rpg") return <section className="module-page">
-    <div className="page-heading"><div><div className="eyebrow">GAME STUDIO · REUSABLE GAME PLATFORM</div><h1>The Shattered Vale</h1><p>Third-person 3D fantasy RPG with authenticated multiplayer, AI dialogue and cloud-backed character progression.</p></div><span className="status ready">Playable prototype</span></div>
-    <div className="module-hero surface"><div className="module-icon">⚔</div><div><h2>Enter the open world</h2><p>Explore the village, meet Elder Rowan, defeat the Vale Stalker, collect its fang and earn experience. Signed-in players get private multiplayer rooms and cross-device character saves; local saves remain available as a fallback.</p><a className="button-primary" href="/rpg-world" style={{display:"inline-flex",marginTop:12,textDecoration:"none"}}>Launch The Shattered Vale ↗</a></div></div>
+    <div className="page-heading"><div><div className="eyebrow">GAME STUDIO · REUSABLE GAME PLATFORM</div><h1>The Shattered Vale</h1><p>Third-person 3D fantasy RPG with authenticated multiplayer, AI dialogue and cloud-backed character progression.</p></div><span className="status ready">{GAME_CATALOG.length} game in catalog</span></div>
+    <div className="module-hero surface"><div className="module-icon">⚔</div><div><h2>Enter the open world</h2><p>Explore the village, meet Elder Rowan, defeat the Vale Stalker, collect its fang and earn experience. Signed-in players get private multiplayer rooms and cross-device character saves; local saves remain available as a fallback.</p><a className="button-primary" href={GAME_CATALOG[0].route} style={{display:"inline-flex",marginTop:12,textDecoration:"none"}}>Launch The Shattered Vale ↗</a></div></div>
     <div className="settings-grid"><article className="surface"><h3>3D world</h3><p>Procedural terrain, village, forest, mountains, third-person movement and mobile touch controls.</p><span className="status ready">Playable</span></article><article className="surface"><h3>AI characters</h3><p>Gemini-powered Elder Rowan dialogue with scripted fallback and request limits.</p><span className="status ready">Integrated</span></article><article className="surface"><h3>Multiplayer</h3><p>Authenticated private Supabase Realtime room, player presence and position broadcasts.</p><span className="status ready">Integrated</span></article><article className="surface"><h3>Persistent progression</h3><p>RLS-protected cloud character, quest and inventory records with local backup and autosave.</p><span className="status ready">Integrated</span></article></div>
     <div className="notice"><strong>Reusable platform foundation</strong><p>Game Studio separates world routes, AI NPC services, player persistence and realtime networking so additional game worlds can reuse the same account and service layers. Production-grade authoritative combat, matchmaking, realistic asset packs and payments remain future milestones.</p></div>
   </section>;
