@@ -37,6 +37,13 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
   const [aiError, setAiError] = useState("");
   const [filter, setFilter] = useState("All");
   const [saved, setSaved] = useState<string[]>([]);
+  const [retailReference, setRetailReference] = useState("24.99");
+  const [retailSource, setRetailSource] = useState("Manual retailer observation");
+  const [marketplaceChannel, setMarketplaceChannel] = useState("Orchestrator Marketplace");
+  const [listingDescription, setListingDescription] = useState("");
+  const [listingCondition, setListingCondition] = useState("New");
+  const [orderTitle, setOrderTitle] = useState("");
+  const [orderDetail, setOrderDetail] = useState("");
 
   const costs = useMemo(() => {
     const landed = number(unitCost) + number(inbound) + number(duty) + number(packaging);
@@ -52,6 +59,22 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
   }, [unitCost, inbound, duty, packaging, sale, feeRate, fulfil, ads, moq]);
 
   const searchTerm = product.trim() || "product sourcing";
+  const retailPrice = number(retailReference);
+  const markupPrice = Math.round(retailPrice * 1.1 * 100) / 100;
+  const markupNet = markupPrice * (1 - Math.min(90, number(feeRate)) / 100) - costs.landed - number(fulfil) - number(ads);
+  const markupVerdict = markupNet > 0 ? "Potentially worth testing" : "Not worth buying at these costs";
+  const retailerSearches = [
+    { label: "Amazon Canada", url: "https://www.amazon.ca/s?k=" + encodeURIComponent(searchTerm) },
+    { label: "Walmart Canada", url: "https://www.walmart.ca/search?q=" + encodeURIComponent(searchTerm) },
+    { label: "Canadian Tire", url: "https://www.canadiantire.ca/en/search-results.html?q=" + encodeURIComponent(searchTerm) },
+    { label: "Best Buy Canada", url: "https://www.bestbuy.ca/en-ca/search?search=" + encodeURIComponent(searchTerm) },
+    { label: "Costco Canada", url: "https://www.costco.ca/CatalogSearch?keyword=" + encodeURIComponent(searchTerm) },
+    { label: "Home Depot Canada", url: "https://www.homedepot.ca/search?q=" + encodeURIComponent(searchTerm) },
+    { label: "Staples Canada", url: "https://www.staples.ca/search?query=" + encodeURIComponent(searchTerm) },
+    { label: "IKEA Canada", url: "https://www.ikea.com/ca/en/search/?q=" + encodeURIComponent(searchTerm) },
+    { label: "Indigo", url: "https://www.indigo.ca/en-ca/search?q=" + encodeURIComponent(searchTerm) },
+    { label: "London Drugs", url: "https://www.londondrugs.com/search?q=" + encodeURIComponent(searchTerm) }
+  ];
   const supplierLinks = [
     { label: "Alibaba", url: "https://www.alibaba.com/trade/search?SearchText=" + encodeURIComponent(searchTerm) },
     { label: "Global Sources", url: "https://www.globalsources.com/searchList?query=" + encodeURIComponent(searchTerm) },
@@ -138,7 +161,7 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
     </article>
 
     <article className="surface" style={{ padding: 18, display: "grid", gap: 10 }}>
-      <div><div className="eyebrow">04 · SAVED SOURCING PIPELINE</div><h3>Product opportunities & supplier quotes</h3><p className="page-subtitle">{records.length} saved sourcing record{records.length === 1 ? "" : "s"} · update status as you validate each opportunity.</p></div>
+      <div><div className="eyebrow">05 · SAVED SOURCING PIPELINE</div><h3>Product opportunities & supplier quotes</h3><p className="page-subtitle">{records.length} saved sourcing record{records.length === 1 ? "" : "s"} · update status as you validate each opportunity.</p></div>
       <select aria-label="Filter sourcing records" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 220 }}><option>All</option>{Array.from(new Set(records.map((item) => item.status))).map((status) => <option key={status}>{status}</option>)}</select>
       {filtered.length ? filtered.map((item) => <div className="record-row" key={item.id}><div className="record-main"><strong>{item.title}</strong><p>{item.detail}</p><small>{item.createdAt}</small></div><select aria-label={"Sourcing status for " + item.title} value={item.status} onChange={(event) => updateStatus("supplier", item.id, event.target.value)}>{["Researching","Sample ordered","Validated","Ready to launch","Rejected","Archived"].map((status) => <option key={status}>{status}</option>)}</select><button className="delete-record" type="button" onClick={() => removeRecord("supplier", item.id)}>Delete</button></div>) : <p className="page-subtitle">No sourcing opportunities saved yet.</p>}
     </article>
