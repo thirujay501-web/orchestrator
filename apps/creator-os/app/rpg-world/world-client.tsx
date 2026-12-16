@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
+import { type RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "../supabase-client";
 import "./rpg-world.css";
 
 type PlayerState = { id: string; name: string; x: number; z: number; yaw: number; updatedAt: number };
@@ -35,7 +36,7 @@ export default function RPGWorldClient() {
   const [inventory, setInventory] = useState({ potion: 3, fang: 0 });
   const [stalkerDefeated, setStalkerDefeated] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
+  const supabaseRef = useRef<any>(null);
   const saveSnapshotRef = useRef<any>(null);
   const stalkerDefeatedRef = useRef(stalkerDefeated);
   stalkerDefeatedRef.current = stalkerDefeated;
@@ -78,7 +79,8 @@ export default function RPGWorldClient() {
       setCloudReady(true);
       return;
     }
-    const client = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    const client = getSupabaseBrowserClient();
+    if (!client) { setCloudSave("Local save only · database connection not configured"); setCloudReady(true); return; }
     supabaseRef.current = client;
     let active = true;
     const loadPlayer = async (session: any) => {
