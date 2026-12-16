@@ -1,1 +1,1 @@
-export interface Env { DATABASE_URL:string; BETTER_AUTH_SECRET:string; BETTER_AUTH_URL:string; ALLOWED_ORIGINS:string; APP_ENV:string; ASSETS:R2Bucket; }
+export interface Env { DATABASE_URL:string; BETTER_AUTH_SECRET:string; BETTER_AUTH_URL:string; ALLOWED_ORIGINS:string; APP_ENV:string; ASSETS:R2Bucket; AI:{run(model:string,input:Record<string,unknown>):Promise<unknown>}; SUPABASE_URL:string; SUPABASE_PUBLISHABLE_KEY:string; }
