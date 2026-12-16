@@ -35,11 +35,13 @@ export default function BusinessJourney({records,addRecord,onNavigate}:Props) {
  return <section style={{margin:"0 0 18px",display:"grid",gap:14}}>
   <article className="surface" style={{padding:18}}>
    <div className="section-head"><div><div className="eyebrow">THE BUSINESS JOURNEY</div><h2 style={{font:"600 18px 'Space Grotesk'",margin:"6px 0"}}>From objective to profit</h2><p>A practical sequence that connects your existing modules into one operating system.</p></div><span className="muted-tag">11 stages</span></div>
-   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,210px),1fr))",gap:9}}>
+   <div className="business-stage-track">
     {stages.map((s,i)=><button key={s.n} type="button" onClick={()=>onNavigate(s.modules[0])} style={{textAlign:"left",padding:13,border:"1px solid var(--line)",borderRadius:10,background:i===9?"#1d2b29":"#171f2c",minWidth:0}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><span className="eyebrow">{s.n} / 11</span><small style={{color:"var(--muted)"}}>{counts[s.n]||0} related records</small></div>
-      <strong style={{display:"block",fontSize:14,margin:"7px 0 4px"}}>{s.name}</strong><span style={{display:"block",fontSize:10,color:"var(--muted)",lineHeight:1.5}}>{s.outcome}</span>
-      <span style={{display:"block",fontSize:10,color:"#c4adff",marginTop:9}}>Open {s.modules[0]} ↗</span>
+      <strong style={{display:"block",fontSize:14,margin:"7px 0 4px"}}>{s.name}</strong><span style={{display:"block",fontSize:10,color:"var(--muted)",lineHeight:1.5,marginTop:5}}>{s.outcome}</span>
+      <span style={{display:"block",fontSize:10,color:"var(--muted)",lineHeight:1.5,marginTop:7}}>{s.action}</span>
+      <span style={{display:"block",fontSize:10,color:"#c4adff",marginTop:9}}>Next: {s.next}</span>
+      <span style={{display:"block",fontSize:10,color:"#c4adff",marginTop:6}}>Open {s.modules[0]} →</span>
     </button>)}
    </div>
    <p style={{fontSize:10,color:"var(--muted)",margin:"12px 0 0"}}>Related record counts show activity in connected modules, not verified completion or revenue. Use each stage as a guide; progress is not automatically inferred.</p>
