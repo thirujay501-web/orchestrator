@@ -52,14 +52,16 @@ export async function POST(request: NextRequest) {
 
     if (subscription && userId) {
       const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-      const priceId = subscription.items.data[0]?.price.id || null;
+      const subscriptionItem = subscription.items.data[0];
+      const priceId = subscriptionItem?.price.id || null;
+      const currentPeriodEnd = subscriptionItem?.current_period_end;
       const saved = await admin.from("billing_subscriptions").upsert({
         user_id: userId,
         stripe_customer_id: customerId,
         stripe_subscription_id: subscription.id,
         status: subscription.status,
         price_id: priceId,
-        current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+        current_period_end: currentPeriodEnd ? new Date(currentPeriodEnd * 1000).toISOString() : null,
         cancel_at_period_end: subscription.cancel_at_period_end,
         updated_at: new Date().toISOString(),
       }, { onConflict: "user_id" });
