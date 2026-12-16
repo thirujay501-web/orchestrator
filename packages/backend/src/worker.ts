@@ -5,7 +5,7 @@ import { createAuth } from "./auth";
 import type { Env } from "./env";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
-app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&origins.includes(o)?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
+app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&(origins.includes(o)||(o.endsWith(".vercel.app")&&/^https:\/\/orchestrator2(?:-|\.|$)/.test(o)))?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
 app.get("/health",c=>c.json({ok:true,service:"orchestrator-backend",environment:c.env.APP_ENV,ai:"cloudflare-workers-ai"}));
 app.on(["GET","POST"],"/api/auth/*",c=>createAuth(c.env).handler(c.req.raw));
 
