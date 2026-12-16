@@ -406,6 +406,8 @@ export default function RPGWorldClient() {
     });
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState();
+      const activeIds = new Set(Object.values(state).flatMap(entries => entries.map((entry: any) => entry.id).filter((id: unknown): id is string => typeof id === "string")));
+      for (const id of remoteRef.current.keys()) if (!activeIds.has(id)) remoteRef.current.delete(id);
       setOnline(Object.keys(state).length || 1);
     });
     channel.subscribe(async status => {
