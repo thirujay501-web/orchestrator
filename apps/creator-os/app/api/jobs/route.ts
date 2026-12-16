@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
-async function getUserClient(request: NextRequest) {
+async function getUserClient(request: NextRequest): Promise<{ client?: ReturnType<typeof createClient>; user?: import("@supabase/supabase-js").User; error?: string }> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!url || !key || !token) return { error: "Sign in to manage automation jobs." };
