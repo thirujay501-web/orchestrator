@@ -37,6 +37,8 @@ export default function RPGWorldClient() {
   const [aiBusy, setAiBusy] = useState(false);
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
   const saveSnapshotRef = useRef<any>(null);
+  const stalkerDefeatedRef = useRef(stalkerDefeated);
+  stalkerDefeatedRef.current = stalkerDefeated;
   const questRef = useRef(quest);
   questRef.current = quest;
   const playerNameRef = useRef(playerName);
@@ -284,10 +286,10 @@ export default function RPGWorldClient() {
         wolf.rotation.z = Math.PI / 2; wolf.position.y = 0.65; enemy.add(wolf);
         const wolfHead = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 5), enemyMat);
         wolfHead.rotation.z = -Math.PI / 2; wolfHead.position.set(0.7, 0.78, 0); enemy.add(wolfHead);
-        enemy.position.set(-18, 0, -68); enemy.visible = !initialStalkerDefeated; scene.add(enemy);
+        enemy.position.set(-18, 0, -68); enemy.visible = !(initialStalkerDefeated || stalkerDefeatedRef.current); scene.add(enemy);
 
         const remote = new Map<string, any>();
-        let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0, enemyDefeated = initialStalkerDefeated;
+        let lastBroadcast = 0, lastDamage = 0, lastUi = 0, attackingUntil = 0, enemyDefeated = initialStalkerDefeated || stalkerDefeatedRef.current;
         let localX = initialX, localZ = initialZ, yaw = 0, velocityY = 0, jumpHeight = 0;
         let lastTime = performance.now();
         const keys: Record<string, boolean> = {};
@@ -455,8 +457,22 @@ export default function RPGWorldClient() {
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF", bubbles: true }));
     window.setTimeout(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyF", bubbles: true })), 100);
   }
-  function saveAndExit() {
-    localStorage.setItem("shattered-vale-save", JSON.stringify({ x: position.x, z: position.z, health, level, xp, quest, playerName }));
+  async function saveAndExit() {
+    const snapshot = { x: position.x, z: position.z, health, level, xp, quest, playerName, inventory, stalkerDefeated };
+    localStorage.setItem("shattered-vale-save", JSON.stringify(snapshot));
+    if (cloudUserId && supabaseRef.current) {
+      setCloudSave("Saving your character…");
+      const now = new Date().toISOString();
+      const client = supabaseRef.current;
+      const character = await client.from("rpg_characters").upsert({ user_id: cloudUserId, name: playerName, level, xp, health, position_x: position.x, position_z: position.z, quest_state: quest, stalker_defeated: stalkerDefeated, updated_at: now }, { onConflict: "user_id" });
+      if (!character.error) {
+        await client.from("rpg_inventory").upsert([
+          { user_id: cloudUserId, item_key: "healing-potion", quantity: inventory.potion, updated_at: now },
+          { user_id: cloudUserId, item_key: "stalker-fang", quantity: inventory.fang, updated_at: now },
+        ], { onConflict: "user_id,item_key" });
+        await client.from("rpg_quest_progress").upsert({ user_id: cloudUserId, quest_key: "stalker-in-the-vale", status: quest, progress: { stalkerDefeated }, updated_at: now }, { onConflict: "user_id,quest_key" });
+      }
+    }
     window.location.href = "/";
   }
 
