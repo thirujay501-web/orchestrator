@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import CommerceControlCenter from "./commerce-control-center";
 
 type Saved = { id: string; title: string; detail: string; status: string; createdAt: string };
 type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void; updateStatus: (module: string, id: string, status: string) => void };
@@ -117,6 +118,8 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
   return <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
     <div className="page-heading" style={{ marginBottom: 0 }}><div><div className="eyebrow">BUSINESS EMPIRE · SOURCING & COMMERCE</div><h2>Supplier Business</h2><p>Find product hypotheses, compare supplier quotes and model realistic unit economics before committing capital.</p></div></div>
     <div className="notice"><strong>100x is a scenario target, not a promise.</strong><p>No supplier, product or market can guarantee 100x profit. This workspace separates estimated margins from verified facts. AI ideas are hypotheses, supplier pages are search links, and all pricing, demand, shipping and duty inputs must be confirmed independently.</p></div>
+
+    <CommerceControlCenter />
 
     <article className="surface" style={{ padding: 18, display: "grid", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><div><div className="eyebrow">01 · PRODUCT OPPORTUNITY FINDER</div><h3 style={{ margin: "5px 0" }}>What could be worth sourcing?</h3><p className="page-subtitle">Generate low-capital product hypotheses. Validate real demand before placing an order.</p></div><button type="button" className="button-primary" onClick={() => void generateIdeas()} disabled={loading}>{loading ? "Researching ideas…" : "✦ Generate AI product ideas"}</button></div>
