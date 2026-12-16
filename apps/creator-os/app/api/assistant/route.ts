@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return fail("Cloud authentication is not configured.", 503);
 
-  const sessionToken = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const sessionToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!sessionToken) return fail("Sign in to use the assistant.", 401);
 
   const supabase = createClient(url, key, {
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
     .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content || [])
     .filter((part: { type?: string }) => part.type === "output_text")
     .map((part: { text?: string }) => part.text || "")
-    .join("\\n");
+    .join("\n");
 
   return NextResponse.json(
     { message: message || "I couldn't generate a response. Please try again." },
