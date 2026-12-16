@@ -35,7 +35,7 @@ Production currently has:
 - `NEXT_PUBLIC_APP_URL=https://orchestrator2.vercel.app`
 - `STRIPE_LIVE_CHARGES_ENABLED=false`
 
-Preview currently has the Supabase public URL/key and canonical app URL, but still needs dedicated Stripe test-mode configuration.
+Preview currently has the Supabase public URL/key and needs dedicated Stripe test-mode configuration. Checkout and readiness use Vercel's deployment-specific `VERCEL_URL` for Preview, so the test webhook endpoint must target that exact Preview deployment URL rather than the Production domain.
 
 Required server-only variable still missing in Vercel:
 - `SUPABASE_SERVICE_ROLE_KEY`: copy the service-role secret from Supabase Project Settings → API Keys into Vercel as an encrypted variable for Production and Preview. Never use a `NEXT_PUBLIC_` prefix and never paste the value into chat or source control.
@@ -69,7 +69,8 @@ Authenticated browser requests POST `/api/stripe/checkout` with a Supabase acces
 ## 5. Release checklist
 
 - [ ] Add the server-only Supabase service-role key to Vercel Production and Preview.
-- [ ] Configure dedicated Stripe test-mode keys, test prices and a Preview webhook secret.
+- [ ] Configure dedicated Stripe test-mode keys and test prices.
+- [ ] Create a test-mode webhook endpoint for the current Preview deployment URL and configure its signing secret.
 - [ ] Deploy the branch and verify the build.
 - [ ] Complete a test checkout and verify the subscription row is written to Supabase.
 - [ ] Verify duplicate webhook delivery is idempotent and retry of a pending event succeeds.
