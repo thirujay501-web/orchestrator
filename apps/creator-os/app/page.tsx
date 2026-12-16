@@ -64,7 +64,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Airbnb","Airbnb Host OS supports manual listing, reservation and turnover tracking. No Airbnb API connection or guest-data sync is active.","Tracker only · API not connected"],
         ["Turo","Turo Fleet supports manual vehicle, trip and maintenance tracking. No Turo API connection or trip-data sync is active.","Tracker only · API not connected"],
         ["Cloudflare R2","The storage bucket exists, but the app's R2 credentials, upload endpoint and access policies have not been verified. Do not upload private files until those are configured.","Bucket exists · app binding pending"],
-      ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className="status pending">{status}</span></article>)}
+      ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className={`status ${status.startsWith("Active") ? "ready" : "pending"}`}>{status}</span></article>)}
     </div>
     <div className="notice"><strong>Security and billing</strong><p>Social publishing permissions are confirmed inside vidIQ, not inside this website. Website OAuth tokens must be stored server-side before app-side publishing or analytics can run. No brokerage upgrade, OpusClip upgrade, paid service, or external publishing action has been authorized. Keep provider secrets out of browser code and workspace notes.</p></div>
   </section>;
