@@ -2,6 +2,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 type Message = { role: "user" | "assistant"; content: string };
+const suggestions = [
+  { label: "Improve Orchestrator", prompt: "Review Orchestrator as a SaaS product. Identify the five highest-impact improvements for customer value, activation, retention, security and revenue. Separate quick wins from work that requires integrations." },
+  { label: "Build a sales engine", prompt: "Design a practical sales pipeline for Orchestrator. Define the ideal first customer, qualification questions, follow-up stages, pricing experiments and weekly KPIs." },
+  { label: "Grow my creator channel", prompt: "Create a data-aware YouTube growth plan for my connected creator workflow. Suggest content experiments, repeatable production steps and measurable outcomes. Do not claim live analytics unless supplied." },
+  { label: "Automate operations", prompt: "Find repetitive Orchestrator operations that can be safely automated. For each, define trigger, inputs, approval checkpoint, failure handling and measurable benefit." },
+];
 const supabase = () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   return url && key ? createClient(url, key) : null;
@@ -29,8 +35,11 @@ export default function AssistantPanel() {
   return <div className="phase3-card ai-assistant">
     <div className="phase3-card-head"><strong>Orchestrator AI</strong><span>{signedIn?"Account connected":"Sign-in required"}</span></div>
     <div className="ai-chat-log">{messages.length?messages.map((m,i)=><div className={`ai-message ${m.role}`} key={i}><b>{m.role==="user"?"You":"Orchestrator"}</b><p>{m.content}</p></div>):<div className="ai-empty">Ask for help planning content, organizing operations, analyzing a workflow or building an app.</div>}</div>
+    <div className="ai-prompt-suggestions" aria-label="Suggested prompts">
+      {suggestions.map((suggestion) => <button key={suggestion.label} type="button" className="button-secondary" disabled={busy} onClick={() => setPrompt(suggestion.prompt)}>{suggestion.label}</button>)}
+    </div>
     <form className="phase3-form" onSubmit={send}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="What would you like Orchestrator to help with?" rows={3} maxLength={6000}/><button disabled={busy||!signedIn||!prompt.trim()}>{busy?"Thinking…":"Send message"}</button></form>
     {error&&<p className="cloud-error">{error}</p>}
-    <small>AI usage is billed separately by OpenAI. Never enter passwords or API keys here.</small>
+    <small>AI requests use Vercel AI Gateway and may incur usage charges on the connected Vercel team. Never enter passwords or API keys here.</small>
   </div>;
 }
