@@ -36,7 +36,7 @@ export function useCloudSync(initialStore: Store) {
   const [user, setUser] = useState<User | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState(supabase ? "Checking sign-in…" : "Supabase environment variables missing");
+  const [status, setStatus] = useState("Checking sign-in…");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function useCloudSync(initialStore: Store) {
   }, [initialStore]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setStatus("Supabase environment variables missing"); return; }
     let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
