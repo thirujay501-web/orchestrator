@@ -77,7 +77,7 @@ function AssistantPanel() {
       </div>
       {error && <p className="assistant-error" role="alert">{error}</p>}
       <form className="assistant-compose" onSubmit={sendMessage}><textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="Message your Orchestrator AI assistant…" rows={2} maxLength={8000} /><button className="button-primary" type="submit" disabled={busy || !input.trim()}>{busy ? "Thinking…" : "Send ↑"}</button></form>
-      <p className="assistant-footnote">AI responses use the OpenAI API. API usage is billed separately from a ChatGPT subscription. Your API key stays on the server.</p>
+      <p className="assistant-footnote">AI is paused on this deployment to prevent unexpected API charges. Connect an authenticated Cloudflare Workers AI backend on the free plan to enable it. No paid AI provider is called.</p>
     </div>
   </section>;
 }
