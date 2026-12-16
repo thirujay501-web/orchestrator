@@ -43,7 +43,7 @@ export default function StripeBilling() {
       if (error || !session?.access_token) throw new Error("Sign in to Orchestrator before starting checkout.");
       const response = await fetch("/api/stripe/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify({ plan: "creator_pro" }),
       });
       const data = await response.json();
