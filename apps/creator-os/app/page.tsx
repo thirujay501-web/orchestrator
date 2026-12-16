@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import AssistantPanel from "./components/AssistantPanel";
 
 type RecordItem = { id: string; title: string; detail: string; status: string; createdAt: string };
 type Store = Record<string, RecordItem[]>;
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
+  { id: "assistant", name: "ChatGPT Assistant", icon: "✦", group: "WORKSPACE", desc: "Ask AI to help across all your workspaces" },
   { id: "creator", name: "Creator OS", icon: "◈", group: "WORKSPACE", desc: "Content, sponsorships and creator growth" },
   { id: "video", name: "Video Studio", icon: "▶", group: "WORKSPACE", desc: "Video ideas, clips and production queue" },
   { id: "social", name: "Social Manager", icon: "◎", group: "WORKSPACE", desc: "Plan and draft social posts" },
@@ -36,18 +38,22 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
 
 const initialStore: Store = Object.fromEntries(Object.keys(fieldHints).map((key) => [key, []]));
 
-function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate }: {
+function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate, onExportBackup, onImportBackup, backupStatus }: {
   active: string; records: Store;
   addRecord: (module: string, title: string, detail: string) => void;
   removeRecord: (module: string, id: string) => void;
   updateStatus: (module: string, id: string, status: string) => void;
   onNavigate: (id: string) => void;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => void;
+  backupStatus: string;
 }) {
   const module = modules.find((item) => item.id === active) ?? modules[0];
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
+  if (active === "assistant") return <AssistantPanel />;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
@@ -57,15 +63,16 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["TikTok / vidIQ","PowerfulGamer30 account is connected in ChatGPT.","ChatGPT connected · App OAuth not configured"],
         ["Brokerage / ValuEdge","No active synchronized brokerage accounts found.","Connect brokerage in ValuEdge"],
         ["OpusClip","Current plan is Free; API access is not included.","Unavailable on current plan"],
-        ["Neon / Better Auth","Backend code exists, but production database/auth variables are not configured here.","Backend setup required"],
+        ["Supabase Cloud","Private workspace database, email sign-in and file storage power cloud sync after the migrations are applied.","Sign in to enable · setup required"],
+        ["Cloudflare Workers AI","Authenticated AI assistant is implemented with a free-only model and no paid fallback.","Worker deployment required"],
         ["Airbnb","Host workspace tracker is ready; no Airbnb account API is connected.","Tracker only · API not connected"],
         ["Turo","Fleet workspace tracker is ready; no Turo account API is connected.","Tracker only · API not connected"],
-        ["Cloudflare R2","Storage bucket exists outside this Vercel app; no app credential binding verified.","Backend setup required"],
+        ["Cloudflare R2","A private bucket exists, but the dashboard currently uploads files through Supabase Storage.","Not connected to dashboard"],
       ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className="status pending">{status}</span></article>)}
     </div>
     <div className="notice"><strong>Security and billing</strong><p>No credentials are exposed in the browser. This dashboard does not pretend that ChatGPT connector access automatically grants your website API access. No paid plans or upgrades have been enabled.</p></div>
   </section>;
-  if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved in this browser on this device. Cloud sync is not active yet.</p><span className="status pending">Local storage</span></article><article className="surface"><h3>Backend</h3><p>Neon and Better Auth code exists in GitHub, but production database secrets and migrations still need secure setup.</p><span className="status pending">Not connected</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
+  if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="surface backup-panel"><div><h3>Workspace backup</h3><p>Export a copy of your records or restore a previous Orchestrator JSON backup. Restoring replaces the records currently in this browser.</p></div><div className="backup-actions"><button className="button-primary" type="button" onClick={onExportBackup}>Download backup</button><label className="button-secondary backup-upload">Restore backup<input type="file" accept="application/json,.json" onChange={(event) => { const file = event.target.files?.[0]; if (file) onImportBackup(file); event.currentTarget.value = ""; }} /></label></div>{backupStatus && <p className="backup-status" role="status">{backupStatus}</p>}</div><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved in this browser. Sign in with the Cloud Account panel to enable private cloud sync.</p><span className="status pending">Local storage</span></article><article className="surface"><h3>Backend</h3><p>Supabase sign-in, private database sync and file storage are available after the project migrations are applied and you sign in.</p><span className="status pending">Not connected</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
   if (active === "overview") return null;
   const hint = fieldHints[active];
   const items = records[active] ?? [];
@@ -93,38 +100,80 @@ export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [records, setRecords] = useState<Store>(initialStore);
   const [loaded, setLoaded] = useState(false);
+  const [backupStatus, setBackupStatus] = useState("");
   useEffect(() => {
     try { const raw = localStorage.getItem("orchestrator-workspace-v1"); if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) }); } catch {}
     setLoaded(true);
   }, []);
-  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); } catch {} } }, [records, loaded]);
+  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); window.dispatchEvent(new Event("orchestrator-records-changed")); } catch {} } }, [records, loaded]);
+  useEffect(() => { const onCloudRecords = (event: Event) => { const detail = (event as CustomEvent<Store>).detail; if (detail) setRecords({ ...initialStore, ...detail }); }; window.addEventListener("orchestrator-cloud-records", onCloudRecords); return () => window.removeEventListener("orchestrator-cloud-records", onCloudRecords); }, []);
   const filtered = useMemo(() => modules.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
   const groups = ["WORKSPACE", "BUSINESS", "AUTOMATION", "SYSTEM"];
   const current = modules.find((item) => item.id === active) ?? modules[0];
   const navigate = (id: string) => { setActive(id); setMobileOpen(false); };
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileOpen]);
   const addRecord = (key: string, title: string, detail: string) => setRecords((prev) => ({...prev,[key]:[...(prev[key]??[]),{id:crypto.randomUUID(),title,detail,status:fieldHints[key].status,createdAt:new Date().toLocaleDateString()}]}));
   const removeRecord = (key: string,id: string) => setRecords((prev) => ({...prev,[key]:(prev[key]??[]).filter((x) => x.id !== id)}));
   const updateStatus = (key: string,id: string,status: string) => setRecords((prev) => ({...prev,[key]:(prev[key]??[]).map((x) => x.id===id?{...x,status}:x)}));
+  const exportBackup = () => {
+    const payload = { format: "orchestrator-workspace-backup", version: 1, exportedAt: new Date().toISOString(), records };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = `orchestrator-backup-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    setBackupStatus("Backup downloaded. Store it somewhere private and secure.");
+  };
+  const importBackup = async (file: File) => {
+    try {
+      if (file.size > 5_000_000) throw new Error("Backup must be smaller than 5 MB.");
+      const parsed = JSON.parse(await file.text());
+      const source = parsed?.records;
+      if (parsed?.format !== "orchestrator-workspace-backup" || parsed?.version !== 1 || !source || typeof source !== "object" || Array.isArray(source)) throw new Error("This is not a supported Orchestrator backup.");
+      const allowed = Object.keys(fieldHints);
+      const restored: Store = { ...initialStore };
+      for (const key of allowed) {
+        const list = source[key];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || list.length > 10000) throw new Error(`Invalid records in ${key}.`);
+        restored[key] = list.map((item: unknown) => {
+          if (!item || typeof item !== "object") throw new Error(`Invalid record in ${key}.`);
+          const row = item as Record<string, unknown>;
+          if (typeof row.id !== "string" || typeof row.title !== "string" || typeof row.detail !== "string" || typeof row.status !== "string" || typeof row.createdAt !== "string") throw new Error(`Invalid record fields in ${key}.`);
+          return { id: row.id.slice(0, 120), title: row.title.slice(0, 500), detail: row.detail.slice(0, 5000), status: row.status.slice(0, 80), createdAt: row.createdAt.slice(0, 80) };
+        });
+      }
+      if (Object.keys(source).some((key) => !allowed.includes(key))) throw new Error("Backup contains unknown workspace sections.");
+      setRecords(restored);
+      setBackupStatus("Backup restored in this browser. Your previous local records were replaced.");
+    } catch (error) { setBackupStatus(error instanceof Error ? error.message : "Could not restore this backup."); }
+  };
   const total = Object.values(records).reduce((sum,items) => sum+items.length,0);
   const activeWorkflows = (records.automations??[]).filter((x) => x.status!=="Done" && x.status!=="Archived").length;
-  const statValues = [{label:"Workspace records",value:String(total),note:"Saved in this browser",icon:"▦"},{label:"Workflow plans",value:String(activeWorkflows),note:"Not yet auto-running",icon:"⟳"},{label:"Connected social accounts",value:"3",note:"Connected in ChatGPT / vidIQ",icon:"◎"},{label:"Workspace health",value:"Ready",note:"Cloud sync still needs setup",icon:"◉"}];
+  const appModules = modules.filter((m) => !["overview","integrations","settings"].includes(m.id));
+  const statValues = [{label:"Workspace records",value:String(total),note:"Saved in this browser",icon:"▦"},{label:"Workflow plans",value:String(activeWorkflows),note:"Manual plans · not auto-running",icon:"⟳"},{label:"App-connected services",value:"0",note:"Provider connections not configured",icon:"◎"},{label:"Storage mode",value:"Local / Cloud",note:"Sign in to enable cloud sync",icon:"◉"}];
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-      <div className="brand-row"><div className="brand-symbol">O</div><div><div className="brand-name">ORCHESTRATOR</div><div className="brand-caption">AI BUSINESS SUITE</div></div><button className="mobile-close" onClick={() => setMobileOpen(false)}>×</button></div>
+      <div className="brand-row"><div className="brand-symbol">O</div><div><div className="brand-name">ORCHESTRATOR</div><div className="brand-caption">AI BUSINESS SUITE</div></div><button className="mobile-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}>×</button></div>
       <div className="workspace-switch"><div className="workspace-avatar">A</div><div className="workspace-label"><strong>Personal workspace</strong><span>Free plan</span></div><span className="chevron">⌄</span></div>
       <label className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search modules..." /></label>
-      <nav className="side-nav">{groups.map((group) => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{filtered.filter((item) => item.group === group).map((item) => <button key={item.id} onClick={() => navigate(item.id)} className={`nav-item ${active === item.id ? "active" : ""}`}><span className="nav-icon">{item.icon}</span><span>{item.name}</span>{item.id === "integrations" && <i className="nav-dot" />}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">✦</div><strong>Build something great</strong><p>Your workspaces are ready. Connect live data sources when provider access is available.</p><button onClick={() => navigate("integrations")}>View integrations ↗</button></div><div className="profile-row"><div className="profile-avatar">A</div><div><strong>Workspace owner</strong><span>Administrator</span></div><button onClick={() => navigate("settings")}>···</button></div></div>
+      <nav className="side-nav">{groups.map((group) => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{filtered.filter((item) => item.group === group).map((item) => <button key={item.id} aria-current={active === item.id ? "page" : undefined} onClick={() => navigate(item.id)} className={`nav-item ${active === item.id ? "active" : ""}`}><span className="nav-icon">{item.icon}</span><span>{item.name}</span>{item.id === "integrations" && <i className="nav-dot" />}</button>)}</div>)}</nav>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">✦</div><strong>Build something great</strong><p>Your workspaces are ready for manual tracking. Connect providers to enable live data.</p><button onClick={() => navigate("integrations")}>View integrations ↗</button></div><div className="profile-row"><div className="profile-avatar">A</div><div><strong>Workspace owner</strong><span>Administrator</span></div><button onClick={() => navigate("settings")}>···</button></div></div>
     </aside>
     {mobileOpen && <button className="scrim" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
-    <section className="main-area"><header className="topbar"><button className="mobile-menu" onClick={() => setMobileOpen(true)}>☰</button><div className="breadcrumbs">Workspace <span>/</span> <strong>{current.name}</strong></div><div className="top-actions"><span className="live-indicator"><i /> Workspace ready</span><button className="top-avatar" onClick={() => navigate("settings")}>A</button></div></header>
-      {active === "overview" ? <div className="dashboard-content"><div className="welcome-row"><div><div className="eyebrow">YOUR COMMAND CENTRE</div><h1>Orchestrator is ready.</h1><p>Manage your projects, content, business operations and workflows from one workspace.</p></div><button className="button-primary" onClick={() => navigate("integrations")}>＋ View connections</button></div>
+    <section className="main-area"><header className="topbar"><button className="mobile-menu" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}>☰</button><div className="breadcrumbs">Workspace <span>/</span> <strong>{current.name}</strong></div><div className="top-actions"><span className="live-indicator"><i /> Local workspace</span><button className="top-avatar" onClick={() => navigate("settings")}>A</button></div></header>
+      {active === "overview" ? <div className="dashboard-content"><div className="welcome-row"><div><div className="eyebrow">YOUR COMMAND CENTRE</div><h1>Orchestrator is ready.</h1><p>Manage your projects, content, business operations and workflows in one place.</p></div><button className="button-primary" onClick={() => navigate("integrations")}>＋ View connections</button></div>
         <div className="stat-grid">{statValues.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className="stat-icon">{stat.icon}</span></div><div className="stat-value">{stat.value}</div><div className="stat-note">{stat.note}</div></article>)}</div>
-        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">10 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
-        <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>HyperPwr, PowerfulGamer30 Instagram and TikTok are linked in ChatGPT.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
-        <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>Your records stay on this device for now.</strong><p>Cloud database sync and sign-in are the next backend milestone.</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
-      </div> : <div className="dashboard-content"><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
-      <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified AI workspace</span><span>Free-first infrastructure <i>·</i> Browser storage MVP</span></footer>
+        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">{appModules.length} modules</span></div><div className="app-grid">{appModules.map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
+        <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>Channel details were found through ChatGPT connectors. They are not connected to this website.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
+        <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>Your records are stored locally and can sync to your private cloud.</strong><p>Sign in with the Cloud Account panel to back up records and files to your private Supabase workspace.</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
+      </div> : <div className="dashboard-content"><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} onExportBackup={exportBackup} onImportBackup={importBackup} backupStatus={backupStatus} /></div>}
+      <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified workspace</span><span>Local storage <i>·</i> Cloud sync available after sign-in</span></footer>
     </section>
   </main>;
 }
