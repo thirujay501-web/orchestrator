@@ -6,6 +6,7 @@ import CreatorGrowthEngine from "./creator-growth-engine";
 import BusinessIntelligence from "./business-intelligence";
 import DecisionGuides from "./decision-guides";
 import StockResearch from "./stock-research";
+import HREssayStudio from "./hr-studio";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
@@ -16,6 +17,7 @@ const modules = [
   { id: "social", name: "Social Manager", icon: "◎", group: "WORKSPACE", desc: "Plan and draft social posts" },
   { id: "business", name: "Business Empire", icon: "▦", group: "BUSINESS", desc: "Leads, customers and operations" },
   { id: "wealth", name: "Wealth Empire", icon: "↗", group: "BUSINESS", desc: "Portfolio watchlist and research notes" },
+  { id: "hr", name: "HR Essay Studio", icon: "✎", group: "WORKSPACE", desc: "Essay writing, research and citations" },
   { id: "property", name: "Property Empire", icon: "⌂", group: "BUSINESS", desc: "Properties, tenants and rent tracking" },
   { id: "airbnb", name: "Airbnb Host OS", icon: "⌂", group: "BUSINESS", desc: "Listings, guest stays and hosting tasks" },
   { id: "turo", name: "Turo Fleet", icon: "▣", group: "BUSINESS", desc: "Vehicles, trips and fleet operations" },
@@ -32,6 +34,7 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
   social: { title: "Social post", detail: "Caption, platform and publishing notes", status: "Draft", action: "Save draft" },
   business: { title: "Lead / customer", detail: "Company, contact and next step", status: "New lead", action: "Add record" },
   wealth: { title: "Ticker / research item", detail: "Symbol, asset class or research note", status: "Watchlist", action: "Add to watchlist" },
+  hr: { title: "HR essay / research", detail: "Assignment, source or writing note", status: "Draft", action: "Add HR record" },
   property: { title: "Property / tenant", detail: "Address nickname, tenant or rent note", status: "Tracking", action: "Add property" },
   airbnb: { title: "Listing / reservation", detail: "Listing nickname, guest stay or turnover task", status: "Upcoming", action: "Add hosting record" },
   turo: { title: "Vehicle / trip", detail: "Vehicle nickname, trip or maintenance task", status: "Available", action: "Add fleet record" },
@@ -56,6 +59,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
   if (active === "guides") return <DecisionGuides />;
   if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
+  if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
