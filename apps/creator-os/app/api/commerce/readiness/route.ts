@@ -12,11 +12,19 @@ const REQUIRED_CAD_PRICES = [
   "STRIPE_PRICE_PROPERTY_PRO_CAD",
 ] as const;
 
+const REQUIRED_WEBHOOK_EVENTS = [
+  "checkout.session.completed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+] as const;
+
 export async function GET() {
   const blockers: string[] = [];
   let stripeAccount: { chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean } | null = null;
+  let webhookEventsConfigured = false;
   const secret = process.env.STRIPE_SECRET_KEY;
-  const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
+  const webhookSecretConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
   const serviceRoleConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const missingPrices = REQUIRED_CAD_PRICES.filter((key) => !process.env[key]);
 
@@ -33,12 +41,26 @@ export async function GET() {
       };
       if (!account.charges_enabled) blockers.push("Stripe has not enabled charges on this account.");
       if (!account.details_submitted) blockers.push("Complete Stripe account verification.");
+
+      const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+      if (configuredOrigin) {
+        const origin = new URL(configuredOrigin).origin;
+        const endpoints = await stripe.webhookEndpoints.list({ limit: 100 });
+        const endpoint = endpoints.data.find(
+          (item) => item.url === origin + "/api/stripe/webhook" && item.status === "enabled"
+        );
+        const enabledEvents = new Set<string>(endpoint?.enabled_events || []);
+        webhookEventsConfigured = Boolean(
+          endpoint && REQUIRED_WEBHOOK_EVENTS.every((event) => enabledEvents.has(event))
+        );
+      }
     } catch {
-      blockers.push("Stripe account status could not be verified; check the server key.");
+      blockers.push("Stripe account or webhook endpoint status could not be verified; check the server key and app URL.");
     }
   }
 
-  if (!webhookConfigured) blockers.push("Configure STRIPE_WEBHOOK_SECRET.");
+  if (!webhookSecretConfigured) blockers.push("Configure STRIPE_WEBHOOK_SECRET.");
+  if (!webhookEventsConfigured) blockers.push("Register all four subscription webhook events on the enabled Stripe endpoint for this app URL.");
   if (!serviceRoleConfigured) blockers.push("Configure SUPABASE_SERVICE_ROLE_KEY as an encrypted, server-only Vercel variable.");
   if (missingPrices.length) blockers.push("Configure all five Canadian monthly Price IDs: " + missingPrices.join(", ") + ".");
   if (process.env.STRIPE_LIVE_CHARGES_ENABLED !== "true") blockers.push("Live checkout remains intentionally disabled until the owner enables it after testing.");
@@ -46,7 +68,8 @@ export async function GET() {
   const stripeBillingEnabled = Boolean(
     stripeAccount?.chargesEnabled &&
     stripeAccount.detailsSubmitted &&
-    webhookConfigured &&
+    webhookSecretConfigured &&
+    webhookEventsConfigured &&
     serviceRoleConfigured &&
     missingPrices.length === 0 &&
     process.env.STRIPE_LIVE_CHARGES_ENABLED === "true"
@@ -54,7 +77,8 @@ export async function GET() {
 
   return NextResponse.json({
     stripeSecretConfigured: Boolean(secret),
-    stripeWebhookConfigured: webhookConfigured,
+    stripeWebhookConfigured: webhookSecretConfigured,
+    stripeWebhookEventsConfigured: webhookEventsConfigured,
     supabaseServiceRoleConfigured: serviceRoleConfigured,
     canadianPricesConfigured: missingPrices.length === 0,
     stripeAccount,
