@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient, type User } from "@supabase/supabase-js";
+import { type User } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "./supabase-client";
 
 export type RecordItem = {
   id: string;
@@ -29,13 +30,7 @@ const APP_KEYS: Record<string, string> = {
 };
 
 export function useCloudSync(initialStore: Store) {
-  const supabase = useMemo(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    return url && key ? createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    }) : null;
-  }, []);
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [records, setRecords] = useState<Store>(initialStore);
   const [loaded, setLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
