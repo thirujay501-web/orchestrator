@@ -11,9 +11,17 @@ type Readiness = {
   blockers: string[];
 };
 
+const PLANS = [
+  { id: "creator_pro", name: "Creator Pro", price: "$14.99", description: "Creator tools and content workflows." },
+  { id: "business_pro", name: "Business Pro", price: "$24.99", description: "Business operations and storefront management." },
+  { id: "factory_pro", name: "Factory Pro", price: "$39.99", description: "App and product factory tools." },
+  { id: "wealth_pro", name: "Wealth Pro", price: "$19.99", description: "Wealth research and portfolio tools." },
+  { id: "property_pro", name: "Property Pro", price: "$29.99", description: "Property operations and management tools." },
+] as const;
+
 export default function StripeBilling() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [message, setMessage] = useState("Checking Stripe setup…");
 
   useEffect(() => {
@@ -24,15 +32,15 @@ export default function StripeBilling() {
         if (!response.ok) throw new Error(data.error || "Could not check Stripe.");
         if (active) {
           setReadiness(data);
-          setMessage(data.stripeBillingEnabled ? "Stripe billing is enabled." : "Stripe is installed; live billing remains locked.");
+          setMessage(data.stripeBillingEnabled ? "Stripe billing is enabled." : "Stripe is connected; live billing remains locked until the final checks are complete.");
         }
       })
       .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Stripe status unavailable."); });
     return () => { active = false; };
   }, []);
 
-  async function startCheckout() {
-    setBusy(true);
+  async function startCheckout(plan: string) {
+    setBusyPlan(plan);
     setMessage("");
     try {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -44,29 +52,42 @@ export default function StripeBilling() {
       const response = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ plan: "creator_pro" }),
+        body: JSON.stringify({ plan }),
       });
       const data = await response.json();
       if (!response.ok || !data.url) throw new Error(data.error || "Stripe checkout is unavailable.");
       window.location.assign(data.url);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not start Stripe checkout.");
-      setBusy(false);
+      setBusyPlan(null);
     }
   }
 
-  return <article className="surface" style={{ padding: 18, display: "grid", gap: 12 }}>
-    <div><div className="eyebrow">PAYMENTS & SUBSCRIPTIONS</div><h3>Stripe billing</h3><p className="page-subtitle">Secure hosted checkout for Orchestrator subscriptions. Payment details stay on Stripe.</p></div>
+  return <article className="surface" style={{ padding: 18, display: "grid", gap: 16 }}>
+    <div>
+      <div className="eyebrow">PAYMENTS & SUBSCRIPTIONS</div>
+      <h3>Orchestrator plans</h3>
+      <p className="page-subtitle">Canadian-dollar monthly subscriptions, processed securely through Stripe. Applicable tax is calculated at checkout.</p>
+    </div>
     <div className="settings-grid">
       <div className="stat-card"><div className="stat-top"><span>Stripe server key</span></div><div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeSecretConfigured ? "Configured" : "Not configured"}</div></div>
       <div className="stat-card"><div className="stat-top"><span>Charges enabled</span></div><div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.chargesEnabled ? "Yes" : "No") : "Unverified"}</div></div>
       <div className="stat-card"><div className="stat-top"><span>Seller payouts</span></div><div className="stat-value" style={{ fontSize: 16 }}>{readiness?.stripeAccount ? (readiness.stripeAccount.payoutsEnabled ? "Yes" : "No") : "Unverified"}</div></div>
     </div>
-    <div className="notice"><strong>{message}</strong><p>Checkout is available only when a recurring Stripe Price ID is configured, the customer is signed in, and the account passes the server-side safety checks. Live mode also requires explicit owner enablement.</p></div>
+    <div className="notice">
+      <strong>{message}</strong>
+      <p>Checkout requires a signed-in account, configured CAD Price ID and successful server-side safety checks. Live payments remain disabled until the owner explicitly enables them.</p>
+    </div>
     {readiness?.blockers?.length ? <details><summary>Setup requirements ({readiness.blockers.length})</summary><ul>{readiness.blockers.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
-    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-      <button className="button-primary" type="button" onClick={() => void startCheckout()} disabled={busy || !readiness?.stripeBillingEnabled}>{busy ? "Opening Stripe…" : "Upgrade to Pro with Stripe"}</button>
-      <span className="page-subtitle">Checkout stays locked until Stripe and the deployment are configured.</span>
+    <div className="settings-grid">
+      {PLANS.map((plan) => <section className="stat-card" key={plan.id} style={{ display: "grid", gap: 10, alignContent: "start" }}>
+        <div className="stat-top"><span>{plan.name}</span><span>CAD / month</span></div>
+        <div className="stat-value" style={{ fontSize: 26 }}>{plan.price}</div>
+        <p className="page-subtitle">{plan.description}</p>
+        <button className="button-primary" type="button" onClick={() => void startCheckout(plan.id)} disabled={!!busyPlan || !readiness?.stripeBillingEnabled}>
+          {busyPlan === plan.id ? "Opening Stripe…" : "Choose " + plan.name}
+        </button>
+      </section>)}
     </div>
   </article>;
 }
