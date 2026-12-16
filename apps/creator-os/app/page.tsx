@@ -12,6 +12,7 @@ import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import AppSuggestions from "./app-suggestions";
 import SupplierSourcing from "./supplier-sourcing";
+import StripeBilling from "./stripe-billing";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
@@ -91,7 +92,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     </div>
     <div className="notice"><strong>Security and billing</strong><p>Social publishing permissions are confirmed inside vidIQ, not inside this website. Website OAuth tokens must be stored server-side before app-side publishing or analytics can run. No brokerage upgrade, OpusClip upgrade, paid service, or external publishing action has been authorized. Keep provider secrets out of browser code and workspace notes.</p></div>
   </section>;
-  if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved locally and synced to the cloud after sign-in.</p><span className="status pending">Local backup enabled</span></article><article className="surface"><h3>Backend</h3><p>Supabase database is provisioned. Sign in from the dashboard header to connect this browser.</p><span className="status pending">Sign-in required</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
+  if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><StripeBilling /><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved locally and synced to the cloud after sign-in.</p><span className="status pending">Local backup enabled</span></article><article className="surface"><h3>Backend</h3><p>Supabase database is provisioned. Sign in from the dashboard header to connect this browser.</p><span className="status pending">Sign-in required</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
   if (active === "overview") return null;
   const hint = fieldHints[active];
   const items = records[active] ?? [];
