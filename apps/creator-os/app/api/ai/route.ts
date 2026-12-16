@@ -4,9 +4,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MODELS = {
-  "nvidia/nemotron-3.5-lightning-free": { label: "Nemotron 3.5 Lightning (Free)", paid: false },
-  "anthropic/claude-haiku-4.5": { label: "Claude Haiku 4.5", paid: true },
-  "deepseek/deepseek-v3.2": { label: "DeepSeek V3.2", paid: true },
+  "google/gemini-2.5-flash-lite": { label: "Gemini 2.5 Flash Lite", paid: true },
 } as const;
 type ModelId = keyof typeof MODELS;
 
@@ -67,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   const model = body.model && Object.prototype.hasOwnProperty.call(MODELS, body.model)
     ? body.model as ModelId
-    : "nvidia/nemotron-3.5-lightning-free";
+    : "google/gemini-2.5-flash-lite";
   const selected = MODELS[model];
   const messages = Array.isArray(body.messages) ? body.messages.slice(-6) : [];
   if (!messages.length) {
@@ -95,10 +93,6 @@ export async function POST(request: NextRequest) {
       temperature: 0.2,
       stream: false,
     };
-    if (model === "nvidia/nemotron-3.5-lightning-free") {
-      requestBody.chat_template_kwargs = { enable_thinking: false };
-    }
-
     const upstream = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -117,7 +111,7 @@ export async function POST(request: NextRequest) {
           error: status === 429
             ? "This model is temporarily rate-limited. Try again later."
             : status === 503
-              ? "Vercel AI Gateway denied access to this model. Check your Vercel plan and AI Gateway credits; no fallback model was used."
+              ? "Vercel AI Gateway denied access to Gemini. Check your AI Gateway credits and model access; no fallback model was used."
               : "The selected AI model is temporarily unavailable. No fallback model was used.",
           providerStatus: upstream.status,
           detail: detail.slice(0, 300),

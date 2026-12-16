@@ -4,18 +4,8 @@ import { FormEvent, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
 const modelOptions = [
-  { id: "nvidia/nemotron-3.5-lightning-free", name: "Nemotron 3.5 Lightning", price: "Free", detail: "Free model · thinking disabled for direct answers" },
-  { id: "anthropic/claude-haiku-4.5", name: "Claude Haiku 4.5", price: "Paid", detail: "Anthropic · billed by token through Vercel AI Gateway" },
-  { id: "deepseek/deepseek-v3.2", name: "DeepSeek V3.2", price: "Paid", detail: "DeepSeek · billed by token through Vercel AI Gateway" },
+  { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", price: "Metered", detail: "Google Gemini · low-cost model billed by token through Vercel AI Gateway" },
 ] as const;
-
-export default function AiAssistant() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState<string>(modelOptions[0].id);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const selectedModel = modelOptions.find((item) => item.id === model) ?? modelOptions[0];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,11 +36,11 @@ export default function AiAssistant() {
     <div>
       <div className="eyebrow">AI WORKSPACE · MODEL CHOICE</div>
       <h1>AI Assistant</h1>
-      <p className="page-subtitle">Choose a model for business planning, writing, analysis and workflow design.</p>
+      <p className="page-subtitle">Gemini is the active Orchestrator assistant for business planning, writing, analysis and workflow design.</p>
       <div className="surface" style={{ padding: 22, marginTop: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div><h2 style={{ margin: 0 }}>Orchestrator Copilot</h2><p style={{ margin: "6px 0 0", color: "var(--muted, #87909f)" }}>Vercel AI Gateway · no automatic model fallback</p></div>
-          <span className="status ready">You choose the model</span>
+          <div><h2 style={{ margin: 0 }}>Orchestrator Copilot</h2><p style={{ margin: "6px 0 0", color: "var(--muted, #87909f)" }}>Google Gemini via Vercel AI Gateway · $5 project spend cap</p></div>
+          <span className="status ready">Gemini active</span>
         </div>
         <label htmlFor="ai-model" style={{ display: "block", marginTop: 20, marginBottom: 7, fontWeight: 600 }}>AI model</label>
         <select id="ai-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={busy} style={{ width: "100%", border: "1px solid var(--border, #d9dee7)", borderRadius: 10, padding: 12, font: "inherit", background: "var(--background, white)", color: "inherit" }}>
@@ -76,7 +66,7 @@ export default function AiAssistant() {
           </div>
         </form>
       </div>
-      <div className="notice" style={{ marginTop: 16 }}><strong>Usage and privacy</strong><p>Nemotron is the free option. Claude Haiku and DeepSeek V3.2 are paid models and consume Vercel AI Gateway credits when access is enabled. Select a paid model only if you accept its token charges. The app sends only the conversation messages shown here; it cannot read private workspace records or execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.</p></div>
+      <div className="notice" style={{ marginTop: 16 }}><strong>Usage and privacy</strong><p>Gemini 2.5 Flash Lite is the only active model for now. It is metered by token through Vercel AI Gateway; the Orchestrator project has a $5 non-renewing spend ceiling. Claude and DeepSeek will remain inactive until their provider credentials are securely installed. The app sends only the conversation messages shown here; it cannot read private workspace records or execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.</p></div>
     </div>
   );
 }
