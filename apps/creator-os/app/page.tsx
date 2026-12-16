@@ -63,9 +63,9 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
   if (active === "guides") return <DecisionGuides />;
-  if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
-  if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
-  if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
+  if (active === "market") return <><AppSuggestions active="business" onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} /></>;
+  if (active === "wealth") return <section className="module-page"><AppSuggestions active="wealth" onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
+  if (active === "hr") return <><AppSuggestions active="hr" onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} /></>;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
