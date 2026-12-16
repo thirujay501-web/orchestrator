@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import AiAssistant from "./ai-assistant";
 import CreatorGrowthEngine from "./creator-growth-engine";
 import BusinessIntelligence from "./business-intelligence";
+import DecisionGuides from "./decision-guides";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
+  { id: "guides", name: "Guides & Intelligence", icon: "▤", group: "WORKSPACE", desc: "Side-by-side comparisons and decision support" },
   { id: "creator", name: "Creator OS", icon: "◈", group: "WORKSPACE", desc: "Content, sponsorships and creator growth" },
   { id: "video", name: "Video Studio", icon: "▶", group: "WORKSPACE", desc: "Video ideas, clips and production queue" },
   { id: "social", name: "Social Manager", icon: "◎", group: "WORKSPACE", desc: "Plan and draft social posts" },
@@ -51,6 +53,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
+  if (active === "guides") return <DecisionGuides />;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
