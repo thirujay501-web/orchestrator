@@ -99,6 +99,24 @@ export async function POST(request: NextRequest) {
 
     const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
     const origin = configuredOrigin ? new URL(configuredOrigin).origin : new URL(request.url).origin;
+    const webhookEndpoints = await stripe.webhookEndpoints.list({ limit: 100 });
+    const webhookEndpoint = webhookEndpoints.data.find(
+      (endpoint) => endpoint.url === origin + "/api/stripe/webhook" && endpoint.status === "enabled"
+    );
+    const requiredWebhookEvents = [
+      "checkout.session.completed",
+      "customer.subscription.created",
+      "customer.subscription.updated",
+      "customer.subscription.deleted",
+    ] as const;
+    const enabledEvents = new Set<string>(webhookEndpoint?.enabled_events || []);
+    const missingWebhookEvents = requiredWebhookEvents.filter((event) => !enabledEvents.has(event));
+    if (!webhookEndpoint || missingWebhookEvents.length) {
+      return NextResponse.json({
+        error: "The Stripe webhook endpoint is not ready. Deploy the handler and enable all four subscription events before accepting subscriptions.",
+      }, { status: 503 });
+    }
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
