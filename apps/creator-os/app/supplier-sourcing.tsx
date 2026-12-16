@@ -160,6 +160,41 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
       <button type="button" className="button-primary" disabled={!product.trim()} onClick={save}>Save sourcing model to Supplier Business</button>
     </article>
 
+
+    <article className="surface" style={{ padding: 18, display: "grid", gap: 12 }}>
+      <div><div className="eyebrow">04 · CANADIAN RETAIL PRICE SCAN</div><h3>Compare major Canadian retailers</h3><p className="page-subtitle">Open retailer searches, record a verified comparable price and calculate the requested 10% markup. These are search links, not retailer API connections or live price feeds.</p></div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{retailerSearches.map((item) => <a key={item.label} href={item.url} target="_blank" rel="noreferrer" className="button-secondary">{item.label} ↗</a>)}</div>
+      <div className="settings-grid">
+        <label>Observed comparable retail price (CAD)<input type="number" min="0" step="0.01" value={retailReference} onChange={(e) => setRetailReference(e.target.value)} style={{ width: "100%", marginTop: 5 }} /></label>
+        <label>Price source / product match<input value={retailSource} onChange={(e) => setRetailSource(e.target.value)} placeholder="Retailer, URL, SKU and date checked" style={{ width: "100%", marginTop: 5 }} /></label>
+      </div>
+      <div className="settings-grid">
+        <div className="stat-card"><div className="stat-top"><span>Reference retail price</span></div><div className="stat-value">{money(retailPrice)}</div></div>
+        <div className="stat-card"><div className="stat-top"><span>Suggested price (+10%)</span></div><div className="stat-value">{money(markupPrice)}</div></div>
+        <div className="stat-card"><div className="stat-top"><span>Estimated net/unit at markup</span></div><div className="stat-value" style={{ color: markupNet >= 0 ? "#8ed5ad" : "#ef9ca6" }}>{money(markupNet)}</div></div>
+        <div className="stat-card"><div className="stat-top"><span>Buy decision</span></div><div className="stat-value" style={{ fontSize: 18 }}>{markupVerdict}</div></div>
+      </div>
+      <p className="page-subtitle">The calculation uses your current landed-cost, marketplace-fee, fulfilment and advertising assumptions. A 10% markup over another retailer's price is not automatically competitive or profitable. Match exact model, condition, shipping, taxes and stock status before relying on the comparison.</p>
+    </article>
+    <article className="surface" style={{ padding: 18, display: "grid", gap: 12 }}>
+      <div><div className="eyebrow">05 · ORCHESTRATOR MARKETPLACE</div><h3>Create a private listing draft</h3><p className="page-subtitle">Prepare a catalogue listing for your own workspace. Public marketplace publishing, checkout, payment capture and retailer dropshipping are not activated by this draft tool.</p></div>
+      <div className="settings-grid">
+        <label>Sales channel<select value={marketplaceChannel} onChange={(e) => setMarketplaceChannel(e.target.value)} style={{ width: "100%", marginTop: 5 }}><option>Orchestrator Marketplace</option><option>Direct buyer / invoice</option><option>Third-party marketplace draft</option><option>Wholesale / B2B buyer</option></select></label>
+        <label>Listing condition<select value={listingCondition} onChange={(e) => setListingCondition(e.target.value)} style={{ width: "100%", marginTop: 5 }}><option>New</option><option>Used</option><option>Refurbished</option><option>Made to order</option></select></label>
+      </div>
+      <label>Buyer-facing description<textarea value={listingDescription} onChange={(e) => setListingDescription(e.target.value)} rows={3} placeholder="Describe the item accurately, include dimensions, materials, compatibility, what's included, shipping and return terms." style={{ width: "100%", marginTop: 5 }} /></label>
+      <button type="button" className="button-primary" disabled={!product.trim()} onClick={() => addRecord("supplier", "MARKETPLACE DRAFT · " + product.trim(), "Channel: " + marketplaceChannel + " | Condition: " + listingCondition + " | Listing price CAD: " + money(markupPrice) + " | Pricing rule: 10% above observed reference price | Reference: " + retailSource + " at " + money(retailPrice) + " | Estimated net/unit: " + money(markupNet) + " | Description: " + listingDescription + " | Status: Draft only; not published, no checkout or payment integration.")}>Save private marketplace listing draft</button>
+    </article>
+    <article className="surface" style={{ padding: 18, display: "grid", gap: 12 }}>
+      <div><div className="eyebrow">06 · BUYER & ORDER PIPELINE</div><h3>Track direct and third-party orders</h3><p className="page-subtitle">Create an internal order record after a buyer places an order through an approved channel. This does not charge a buyer or notify a supplier.</p></div>
+      <div className="settings-grid">
+        <label>Buyer / order reference<input value={orderTitle} onChange={(e) => setOrderTitle(e.target.value)} placeholder="Buyer name or order ID" style={{ width: "100%", marginTop: 5 }} /></label>
+        <label>Order details<input value={orderDetail} onChange={(e) => setOrderDetail(e.target.value)} placeholder="Product, quantity, channel, amount, delivery details" style={{ width: "100%", marginTop: 5 }} /></label>
+      </div>
+      <button type="button" className="button-primary" disabled={!orderTitle.trim()} onClick={() => { addRecord("supplier", "ORDER · " + orderTitle.trim(), "Order details: " + orderDetail + " | Fulfilment status: Awaiting review | Payment status: Not verified | External actions: none."); setOrderTitle(""); setOrderDetail(""); }}>Save order for fulfilment review</button>
+      <p className="page-subtitle">Payment verification, shipping labels, inventory reservation, refunds and buyer notifications need authenticated provider integrations.</p>
+    </article>
+
     <article className="surface" style={{ padding: 18, display: "grid", gap: 10 }}>
       <div><div className="eyebrow">05 · SAVED SOURCING PIPELINE</div><h3>Product opportunities & supplier quotes</h3><p className="page-subtitle">{records.length} saved sourcing record{records.length === 1 ? "" : "s"} · update status as you validate each opportunity.</p></div>
       <select aria-label="Filter sourcing records" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 220 }}><option>All</option>{Array.from(new Set(records.map((item) => item.status))).map((status) => <option key={status}>{status}</option>)}</select>
