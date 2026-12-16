@@ -1,6 +1,8 @@
 # Orchestrator SaaS Suite
 
-Orchestrator is a unified AI business workspace. GitHub is the source of truth for code; the five Next.js products share a central backend and can be deployed independently.
+Orchestrator is a universal operating system for individuals and businesses. Its three equal pillars are a configurable dashboard, an AI operating assistant, and workflow automation/integrations. GitHub is the source of truth for code; the five Next.js products share a central backend and can be deployed independently.
+
+**Product architecture and delivery plan:** [Universal OS Foundation](docs/UNIVERSAL-OS-FOUNDATION.md). This is the canonical direction for personal/business workspaces, shared modules, security boundaries, AI action approvals, and phased delivery.
 
 ## Product suite
 1. **CreatorOS AI** — content planning, scripts, sponsorship CRM and campaign reporting.
@@ -9,7 +11,7 @@ Orchestrator is a unified AI business workspace. GitHub is the source of truth f
 4. **Wealth Empire AI** — read-only portfolio tracking, watchlists and research.
 5. **Property Empire AI** — properties, units, leases, maintenance and rent operations.
 
-The main Orchestrator dashboard lives in `apps/creator-os` and provides unified navigation for the suite.
+The main Orchestrator dashboard lives in `apps/creator-os` and provides unified navigation for the suite. The existing Creator OS, Video Studio, Social Manager, Business Empire, Wealth Empire, Property Empire, Airbnb Host OS, Turo Fleet, AI App Factory, Automations, and Integrations concepts are preserved as the universal module catalog.
 
 ## Canonical backend direction
 The intended shared backend in this repository is:
@@ -36,7 +38,7 @@ This repository also contains Supabase client/migration artifacts and an older S
 Review the Drizzle schema and migration history in `packages/backend` before applying migrations. Set production secrets with Wrangler, configure trusted origins and production CORS, then deploy with `pnpm deploy:backend`. Confirm `GET /health`, authentication, private R2 upload/download and job processing before routing real customer traffic.
 
 ## Automation status
-The Worker currently has a scheduled job dispatcher, but only the `noop` job type is implemented. Other job types must remain queued/retried or fail visibly until a tested handler is registered. Do not represent AI publishing, email sending, billing, eBay changes or other external actions as active just because an integration appears in the dashboard.
+The Worker currently has a scheduled job dispatcher, but only the `noop` job type is implemented. Other job types must remain queued/retried or fail visibly until a tested handler is registered. Do not represent AI publishing, email sending, billing, or other external actions as active just because an integration appears in the dashboard.
 
 ## Integrations and customer permissions
 ChatGPT-connected plugins can assist the founder's internal operating workflow. They do **not** automatically grant the Orchestrator website access to a user's connected ChatGPT accounts. Customer-facing integrations require their own supported OAuth/API connection, explicit scopes, secure token storage, and provider terms compliance. Keep read-only integrations read-only until write scopes and approval flows are implemented.
