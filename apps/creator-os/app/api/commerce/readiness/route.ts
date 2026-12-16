@@ -16,9 +16,12 @@ export async function GET() {
   const blockers: string[] = [];
   let stripeAccount: { chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean } | null = null;
   const secret = process.env.STRIPE_SECRET_KEY;
+  const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
+  const serviceRoleConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const missingPrices = REQUIRED_CAD_PRICES.filter((key) => !process.env[key]);
 
   if (!secret) {
-    blockers.push("Add STRIPE_SECRET_KEY to the Vercel server environment.");
+    blockers.push("Add STRIPE_SECRET_KEY as a server-only Vercel environment variable.");
   } else {
     try {
       const stripe = new Stripe(secret);
@@ -28,28 +31,40 @@ export async function GET() {
         payoutsEnabled: account.payouts_enabled,
         detailsSubmitted: account.details_submitted,
       };
-      if (!account.charges_enabled) blockers.push("Stripe has not enabled charges on this account; complete Stripe verification.");
-      if (!account.payouts_enabled) blockers.push("Stripe payouts are not enabled; complete payout verification and add a bank account.");
+      if (!account.charges_enabled) blockers.push("Stripe has not enabled charges on this account.");
+      if (!account.details_submitted) blockers.push("Complete Stripe account verification.");
     } catch {
-      blockers.push("Stripe account status could not be verified. Check the server key and Stripe account.");
+      blockers.push("Stripe account status could not be verified; check the server key.");
     }
   }
 
-  if (!process.env.STRIPE_WEBHOOK_SECRET) blockers.push("Configure STRIPE_WEBHOOK_SECRET and register the subscription webhook events.");
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) blockers.push("Configure SUPABASE_SERVICE_ROLE_KEY for secure webhook entitlement updates.");
-  const missingPrices = REQUIRED_CAD_PRICES.filter((key) => !process.env[key]);
-  if (missingPrices.length) blockers.push("Configure the Canadian recurring Price IDs: " + missingPrices.join(", ") + ".");
-  blockers.push("Marketplace seller onboarding, destination charges, seller payouts, supplier ordering and public marketplace publishing are separate features and remain disabled until implemented and tested.");
+  if (!webhookConfigured) blockers.push("Configure STRIPE_WEBHOOK_SECRET.");
+  if (!serviceRoleConfigured) blockers.push("Configure SUPABASE_SERVICE_ROLE_KEY as an encrypted, server-only Vercel variable.");
+  if (missingPrices.length) blockers.push("Configure all five Canadian monthly Price IDs: " + missingPrices.join(", ") + ".");
+  if (process.env.STRIPE_LIVE_CHARGES_ENABLED !== "true") blockers.push("Live checkout remains intentionally disabled until the owner enables it after testing.");
+
+  const stripeBillingEnabled = Boolean(
+    stripeAccount?.chargesEnabled &&
+    stripeAccount.detailsSubmitted &&
+    webhookConfigured &&
+    serviceRoleConfigured &&
+    missingPrices.length === 0 &&
+    process.env.STRIPE_LIVE_CHARGES_ENABLED === "true"
+  );
 
   return NextResponse.json({
     stripeSecretConfigured: Boolean(secret),
-    stripeWebhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
-    stripeConnectConfigured: Boolean(process.env.STRIPE_CONNECT_CLIENT_ID),
+    stripeWebhookConfigured: webhookConfigured,
+    supabaseServiceRoleConfigured: serviceRoleConfigured,
+    canadianPricesConfigured: missingPrices.length === 0,
     stripeAccount,
-    stripeBillingEnabled: Boolean(stripeAccount?.chargesEnabled && process.env.STRIPE_LIVE_CHARGES_ENABLED === "true"),
-    supplierAdapterConfigured: Boolean(process.env.SUPPLIER_ORDER_API_URL && process.env.SUPPLIER_ORDER_API_TOKEN),
-    marketplaceAdapterConfigured: Boolean(process.env.MARKETPLACE_API_URL && process.env.MARKETPLACE_API_TOKEN),
+    stripeBillingEnabled,
     liveExecutionEnabled: false,
-    blockers
+    blockers,
+    commerceLimitations: [
+      "Marketplace seller onboarding and seller payouts are not implemented.",
+      "Supplier ordering and automated purchases are not implemented.",
+      "External marketplace publishing is not implemented.",
+    ],
   }, { headers: { "Cache-Control": "no-store" } });
 }
