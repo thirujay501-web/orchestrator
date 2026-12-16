@@ -85,11 +85,13 @@ export async function POST(request: NextRequest) {
     const product = typeof price.product === "string"
       ? await stripe.products.retrieve(price.product)
       : price.product;
+    if ("deleted" in product) {
+      return NextResponse.json({ error: "The configured Stripe product is no longer active." }, { status: 409 });
+    }
     if (
       !price.active ||
       price.currency !== "cad" ||
       price.recurring?.interval !== "month" ||
-      ("deleted" in product && product.deleted) ||
       product.metadata.orchestrator_plan !== plan
     ) {
       return NextResponse.json({ error: "The configured Stripe price does not match this active Canadian monthly plan." }, { status: 409 });
