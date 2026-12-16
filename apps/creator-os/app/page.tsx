@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import AssistantPanel from "./components/AssistantPanel";
 
 type RecordItem = { id: string; title: string; detail: string; status: string; createdAt: string };
 type Store = Record<string, RecordItem[]>;
@@ -36,51 +37,6 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
 };
 
 const initialStore: Store = Object.fromEntries(Object.keys(fieldHints).map((key) => [key, []]));
-
-function AssistantPanel() {
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = input.trim();
-    if (!text || busy) return;
-    const next = [...messages, { role: "user" as const, content: text }];
-    setMessages(next);
-    setInput("");
-    setError("");
-    setBusy(true);
-    try {
-      const response = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The assistant could not respond.");
-      setMessages([...next, { role: "assistant", content: data.answer }]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <section className="module-page assistant-page">
-    <div className="page-heading"><div><div className="eyebrow">ORCHESTRATOR AI</div><h1>ChatGPT Assistant</h1><p>One AI assistant for CreatorOS, Business Empire, AI App Factory, Wealth Empire and Property Empire.</p></div><span className="status pending">AI setup required</span></div>
-    <div className="assistant-shell surface">
-      <div className="assistant-intro"><div className="assistant-logo">✦</div><div><h2>Connect your free AI assistant</h2><p>AI is paused until the authenticated Cloudflare Workers AI backend is connected.</p></div></div>
-      <div className="assistant-messages" aria-live="polite">
-        {messages.length === 0 && <div className="assistant-empty"><strong>AI is not connected yet</strong><p>To avoid unexpected charges, this deployment does not send prompts to a paid provider.</p><div className="assistant-prompts"><button type="button" disabled>Build a weekly plan</button><button type="button" disabled>Create a content calendar</button><button type="button" disabled>Prioritize my projects</button></div></div>}
-        {messages.map((message, index) => <div className={`assistant-message ${message.role}`} key={index}><span>{message.role === "user" ? "YOU" : "CHATGPT"}</span><p>{message.content}</p></div>)}
-        {busy && <div className="assistant-message assistant"><span>CHATGPT</span><p>Thinking…</p></div>}
-      </div>
-      {error && <p className="assistant-error" role="alert">{error}</p>}
-      <form className="assistant-compose" onSubmit={sendMessage}><textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="AI setup required before messaging…" rows={2} maxLength={8000} disabled /><button className="button-primary" type="submit" disabled>{busy ? "Thinking…" : "Send ↑"}</button></form>
-      <p className="assistant-footnote">AI is paused on this deployment to prevent unexpected API charges. Connect an authenticated Cloudflare Workers AI backend on the free plan to enable it. No paid AI provider is called.</p>
-    </div>
-  </section>;
-}
 
 function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate, onExportBackup, onImportBackup, backupStatus }: {
   active: string; records: Store;
@@ -148,7 +104,8 @@ export default function Home() {
     try { const raw = localStorage.getItem("orchestrator-workspace-v1"); if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) }); } catch {}
     setLoaded(true);
   }, []);
-  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); } catch {} } }, [records, loaded]);
+  useEffect(() => { if (loaded) { try { localStorage.setItem("orchestrator-workspace-v1", JSON.stringify(records)); window.dispatchEvent(new Event("orchestrator-records-changed")); } catch {} } }, [records, loaded]);
+  useEffect(() => { const onCloudRecords = (event: Event) => { const detail = (event as CustomEvent<Store>).detail; if (detail) setRecords({ ...initialStore, ...detail }); }; window.addEventListener("orchestrator-cloud-records", onCloudRecords); return () => window.removeEventListener("orchestrator-cloud-records", onCloudRecords); }, []);
   const filtered = useMemo(() => modules.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
   const groups = ["WORKSPACE", "BUSINESS", "AUTOMATION", "SYSTEM"];
   const current = modules.find((item) => item.id === active) ?? modules[0];
