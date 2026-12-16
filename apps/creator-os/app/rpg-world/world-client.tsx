@@ -30,6 +30,7 @@ export default function RPGWorldClient() {
   const [playerName, setPlayerName] = useState("Wanderer");
   const [combatText, setCombatText] = useState("Explore the Vale · Find Elder Rowan");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [localLoaded, setLocalLoaded] = useState(false);
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudSave, setCloudSave] = useState("Checking account…");
@@ -61,11 +62,13 @@ export default function RPGWorldClient() {
         if (data.inventory && typeof data.inventory.potion === "number" && typeof data.inventory.fang === "number") setInventory({ potion: data.inventory.potion, fang: data.inventory.fang });
       } catch { /* Ignore invalid local save and start a fresh character. */ }
     }
+    setLocalLoaded(true);
   }, []);
 
   useEffect(() => {
+    if (!localLoaded) return;
     localStorage.setItem("shattered-vale-save", JSON.stringify({ x: position.x, z: position.z, health, level, xp, quest, playerName, inventory, stalkerDefeated }));
-  }, [position, health, level, xp, quest, playerName, inventory, stalkerDefeated]);
+  }, [localLoaded, position, health, level, xp, quest, playerName, inventory, stalkerDefeated]);
 
   useEffect(() => {
     if (stalkerDefeated) runtimeRef.current?.restoreDefeated();
@@ -464,15 +467,20 @@ export default function RPGWorldClient() {
     localStorage.setItem("shattered-vale-save", JSON.stringify(snapshot));
     if (cloudUserId && supabaseRef.current) {
       setCloudSave("Saving your character…");
-      const now = new Date().toISOString();
-      const client = supabaseRef.current;
-      const character = await client.from("rpg_characters").upsert({ user_id: cloudUserId, name: playerName, level, xp, health, position_x: position.x, position_z: position.z, quest_state: quest, stalker_defeated: stalkerDefeated, updated_at: now }, { onConflict: "user_id" });
-      if (!character.error) {
-        await client.from("rpg_inventory").upsert([
+      try {
+        const now = new Date().toISOString();
+        const client = supabaseRef.current;
+        const character = await client.from("rpg_characters").upsert({ user_id: cloudUserId, name: playerName, level, xp, health, position_x: position.x, position_z: position.z, quest_state: quest, stalker_defeated: stalkerDefeated, updated_at: now }, { onConflict: "user_id" });
+        if (character.error) throw character.error;
+        const inventoryResult = await client.from("rpg_inventory").upsert([
           { user_id: cloudUserId, item_key: "healing-potion", quantity: inventory.potion, updated_at: now },
           { user_id: cloudUserId, item_key: "stalker-fang", quantity: inventory.fang, updated_at: now },
         ], { onConflict: "user_id,item_key" });
-        await client.from("rpg_quest_progress").upsert({ user_id: cloudUserId, quest_key: "stalker-in-the-vale", status: quest, progress: { stalkerDefeated }, updated_at: now }, { onConflict: "user_id,quest_key" });
+        if (inventoryResult.error) throw inventoryResult.error;
+        const questResult = await client.from("rpg_quest_progress").upsert({ user_id: cloudUserId, quest_key: "stalker-in-the-vale", status: quest, progress: { stalkerDefeated }, updated_at: now }, { onConflict: "user_id,quest_key" });
+        if (questResult.error) throw questResult.error;
+      } catch {
+        setCloudSave("Local save retained · cloud save will retry next time");
       }
     }
     window.location.href = "/";
