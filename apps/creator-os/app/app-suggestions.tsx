@@ -71,7 +71,7 @@ export default function AppSuggestions({ active, records, onApply }: Props) {
     setOpen(true);
     setGenerating(true);
     setError("");
-    const recent = allRecords.slice(-18).map((item) => ({ app: item.module, task: item.title.slice(0, 90), status: item.status, notes: item.detail.slice(0, 110) }));
+    const recent = allRecords.slice(-8).map((item) => ({ app: item.module, task: item.title.slice(0, 65), status: item.status, notes: item.detail.slice(0, 55) }));
     const prompt = "Act as Orchestrator's venture operations copilot. Analyze this saved workspace activity, including completed work as evidence of progress and open work as possible blockers. Return ONLY a JSON array of 3 to 5 practical next-step suggestions, no markdown. Each object must have module (one of creator, video, social, business, wealth, hr, property, airbnb, turo, factory, automations, supplier), title (max 70 chars), detail (one concrete action, max 220 chars), reason (why it matters, max 140 chars), priority (High, Medium, or Low). Prioritize revenue potential, customer validation, low cost, and unfinished dependencies. Do not invent results, market data, supplier prices, or completed actions. Do not suggest guaranteed returns. Current app: " + active + ". Completed records: " + completed + ". Open records: " + activeItems + ". Recent records: " + JSON.stringify(recent);
     try {
       const response = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: prompt.slice(0, 1950) }] }) });
