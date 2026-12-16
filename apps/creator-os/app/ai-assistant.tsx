@@ -1,0 +1,70 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+
+type Message = { role: "user" | "assistant"; content: string };
+
+export default function AiAssistant() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = prompt.trim();
+    if (!content || busy) return;
+    const next = [...messages, { role: "user" as const, content }].slice(-6);
+    setMessages(next);
+    setPrompt("");
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "AI request failed.");
+      setMessages((current) => [...current, { role: "assistant", content: data.answer }].slice(-6));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI request failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="eyebrow">AUTOMATION · FREE MODEL ONLY</div>
+      <h1>AI Assistant</h1>
+      <p className="page-subtitle">A practical copilot for planning, writing, analysis and workflow design.</p>
+      <div className="surface" style={{ padding: 22, marginTop: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div><h2 style={{ margin: 0 }}>Orchestrator Copilot</h2><p style={{ margin: "6px 0 0", color: "var(--muted, #87909f)" }}>Vercel AI Gateway · NVIDIA Nemotron free model</p></div>
+          <span className="status ready">No paid fallback</span>
+        </div>
+        <div aria-live="polite" style={{ display: "grid", gap: 12, margin: "20px 0", minHeight: 120 }}>
+          {messages.length === 0 && <div className="empty-state" style={{ padding: 24 }}><strong>What should we work on?</strong><p>Ask for a lead follow-up plan, a marketing draft, a workflow outline or a business analysis.</p></div>}
+          {messages.map((message, index) => (
+            <div key={index} style={{ justifySelf: message.role === "user" ? "end" : "stretch", maxWidth: "90%", background: message.role === "user" ? "var(--surface-2, #eef1f5)" : "transparent", border: "1px solid var(--border, #e4e7ec)", borderRadius: 12, padding: 14, whiteSpace: "pre-wrap", lineHeight: 1.55 }}>
+              <strong style={{ display: "block", fontSize: 12, marginBottom: 6 }}>{message.role === "user" ? "YOU" : "ORCHESTRATOR AI"}</strong>
+              {message.content}
+            </div>
+          ))}
+          {busy && <p role="status">Thinking with the free model…</p>}
+        </div>
+        {error && <div className="notice" role="alert"><strong>AI unavailable</strong><p>{error}</p></div>}
+        <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
+          <textarea aria-label="Message for Orchestrator AI" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={2000} rows={3} placeholder="Ask Orchestrator AI to help with…" style={{ width: "100%", resize: "vertical", border: "1px solid var(--border, #d9dee7)", borderRadius: 10, padding: 12, font: "inherit", background: "var(--background, white)", color: "inherit" }} />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <small style={{ color: "var(--muted, #87909f)" }}>{prompt.length}/2,000 characters · 40 requests/day per running instance</small>
+            <button className="button-primary" type="submit" disabled={busy || !prompt.trim()}>{busy ? "Working…" : "Send to AI"}</button>
+          </div>
+        </form>
+      </div>
+      <div className="notice" style={{ marginTop: 16 }}><strong>Free-use safeguards</strong><p>One explicitly free model is hard-coded. The browser cannot select a model, and the server never retries with a paid model. Requests are capped per running instance. If the free model or Gateway access is unavailable, the assistant stops rather than switching to a paid option. Do not enter secrets or sensitive customer information.</p></div>
+    </div>
+  );
+}
