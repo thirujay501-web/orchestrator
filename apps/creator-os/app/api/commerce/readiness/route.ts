@@ -1,21 +1,43 @@
 import { NextResponse } from "next/server";
+import Stripe from "stripe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const blockers = [
-    "A production Stripe Checkout + Connect implementation with verified webhook processing is not yet installed.",
-    "Seller onboarding, destination-charge transfers, refund and dispute workflows are not yet implemented.",
-    "No supplier ordering adapter is connected to place and track real purchase orders.",
-    "No external marketplace publishing and inventory synchronization adapter is connected.",
-    "Owner authentication, explicit live-mode authorization, spending-ledger enforcement and emergency-stop persistence must be completed before background execution."
-  ];
+  const blockers: string[] = [];
+  let stripeAccount: { chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean } | null = null;
+  const secret = process.env.STRIPE_SECRET_KEY;
+
+  if (!secret) {
+    blockers.push("Add STRIPE_SECRET_KEY to the Vercel server environment.");
+  } else {
+    try {
+      const stripe = new Stripe(secret);
+      const account = await stripe.accounts.retrieve();
+      stripeAccount = {
+        chargesEnabled: account.charges_enabled,
+        payoutsEnabled: account.payouts_enabled,
+        detailsSubmitted: account.details_submitted,
+      };
+      if (!account.charges_enabled) blockers.push("Stripe has not enabled charges on this account; complete Stripe verification.");
+      if (!account.payouts_enabled) blockers.push("Stripe payouts are not enabled; complete payout verification and add a bank account.");
+    } catch {
+      blockers.push("Stripe account status could not be verified. Check the server key and Stripe account.");
+    }
+  }
+
+  if (!process.env.STRIPE_WEBHOOK_SECRET) blockers.push("Configure STRIPE_WEBHOOK_SECRET and register the webhook endpoint.");
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) blockers.push("Configure SUPABASE_SERVICE_ROLE_KEY for secure webhook entitlement updates.");
+  if (!process.env.STRIPE_PRICE_CREATOR_PRO && !process.env.STRIPE_PRICE_BUSINESS_PRO) blockers.push("Configure at least one Stripe recurring Price ID before enabling subscriptions.");
+  blockers.push("Marketplace seller onboarding, destination charges, seller payouts, supplier ordering and public marketplace publishing are separate features and remain disabled until implemented and tested.");
 
   return NextResponse.json({
-    stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+    stripeSecretConfigured: Boolean(secret),
     stripeWebhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
     stripeConnectConfigured: Boolean(process.env.STRIPE_CONNECT_CLIENT_ID),
+    stripeAccount,
+    stripeBillingEnabled: Boolean(stripeAccount?.chargesEnabled && process.env.STRIPE_LIVE_CHARGES_ENABLED === "true"),
     supplierAdapterConfigured: Boolean(process.env.SUPPLIER_ORDER_API_URL && process.env.SUPPLIER_ORDER_API_TOKEN),
     marketplaceAdapterConfigured: Boolean(process.env.MARKETPLACE_API_URL && process.env.MARKETPLACE_API_TOKEN),
     liveExecutionEnabled: false,
