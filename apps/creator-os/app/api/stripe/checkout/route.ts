@@ -97,7 +97,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The configured Stripe price does not match this active Canadian monthly plan." }, { status: 409 });
     }
 
-    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+    const configuredOrigin = process.env.VERCEL_ENV === "production" || !process.env.VERCEL_ENV
+      ? process.env.NEXT_PUBLIC_APP_URL
+      : process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : undefined;
     const origin = configuredOrigin ? new URL(configuredOrigin).origin : new URL(request.url).origin;
     const webhookEndpoints = await stripe.webhookEndpoints.list({ limit: 100 });
     const webhookEndpoint = webhookEndpoints.data.find(
