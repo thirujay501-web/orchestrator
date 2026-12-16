@@ -45,7 +45,8 @@ export default function CloudBackend() {
   const [files, setFiles] = useState<{ name: string; id: string }[]>([]);
   const [fileBusy, setFileBusy] = useState(false);
   const syncing = useRef(false);
-  const bootstrapped = useRef(false);\n  const lastSyncedIds = useRef<Set<string>>(new Set());
+  const bootstrapped = useRef(false);
+  const lastSyncedIds = useRef<Set<string>>(new Set());
 
   const ensureWorkspace = useCallback(async (current: User) => {
     if (!client) throw new Error("Supabase is not configured.");
