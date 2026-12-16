@@ -39,6 +39,7 @@ export default function RPGWorldClient() {
   const [npcMessage, setNpcMessage] = useState("");
   const supabaseRef = useRef<any>(null);
   const saveSnapshotRef = useRef<any>(null);
+  const lastSavedRef = useRef("");
   const stalkerDefeatedRef = useRef(stalkerDefeated);
   stalkerDefeatedRef.current = stalkerDefeated;
   const xpRef = useRef(xp);
@@ -144,6 +145,8 @@ export default function RPGWorldClient() {
       if (!client) return;
       const snapshot = saveSnapshotRef.current;
       if (!snapshot) return;
+      const serialized = JSON.stringify(snapshot);
+      if (serialized === lastSavedRef.current) return;
       const userId = cloudUserId;
       const now = new Date().toISOString();
       const { error } = await client.from("rpg_characters").upsert({
@@ -172,7 +175,7 @@ export default function RPGWorldClient() {
         updated_at: now,
       }, { onConflict: "user_id,quest_key" });
       if (inventoryResult.error || questResult.error) setCloudSave("Character saved · some progression sync is pending");
-      else setCloudSave("Cloud save synced · " + new Date().toLocaleTimeString());
+      else { lastSavedRef.current = serialized; setCloudSave("Cloud save synced · " + new Date().toLocaleTimeString()); }
     };
     void save();
     const interval = window.setInterval(() => { void save(); }, 5000);
