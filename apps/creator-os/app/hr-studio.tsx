@@ -48,13 +48,13 @@ export default function HREssayStudio({records,addRecord,removeRecord}:Props) {
 
   function saveEssay() {
     if(!title.trim()||!draft.trim()) return;
-    addRecord("hr",`HR ESSAY | ${title.trim()}`,JSON.stringify({course,prompt,thesis,outline,draft}),"Draft");
+    addRecord("hr",`HR ESSAY | ${title.trim()}`,JSON.stringify({course,prompt,thesis,outline,draft}));
     setFeedback("Essay saved to your HR workspace.");
   }
   function saveSource() {
     if(!sourceTitle.trim()||!url.trim()) return;
     const ref=citation(author,year,sourceTitle,url,style);
-    addRecord("hr",`HR SOURCE | ${sourceTitle.trim()}`,JSON.stringify({author,year,url,notes:sourceNotes,citation:ref,style}),"Bookmarked");
+    addRecord("hr",`HR SOURCE | ${sourceTitle.trim()}`,JSON.stringify({author,year,url,notes:sourceNotes,citation:ref,style}));
     setSourceTitle("");setAuthor("");setYear("");setUrl("");setSourceNotes("");
   }
 
