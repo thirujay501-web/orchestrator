@@ -36,6 +36,7 @@ export default function RPGWorldClient() {
   const [inventory, setInventory] = useState({ potion: 3, fang: 0 });
   const [stalkerDefeated, setStalkerDefeated] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [npcMessage, setNpcMessage] = useState("");
   const supabaseRef = useRef<any>(null);
   const saveSnapshotRef = useRef<any>(null);
   const stalkerDefeatedRef = useRef(stalkerDefeated);
@@ -516,7 +517,7 @@ export default function RPGWorldClient() {
       <div className="touch-controls"><div className="move-pad"><span/><button onPointerDown={() => holdKey("KeyW", true)} onPointerUp={() => holdKey("KeyW", false)} onPointerLeave={() => holdKey("KeyW", false)} onPointerCancel={() => holdKey("KeyW", false)}>▲</button><span/><button onPointerDown={() => holdKey("KeyA", true)} onPointerUp={() => holdKey("KeyA", false)} onPointerLeave={() => holdKey("KeyA", false)} onPointerCancel={() => holdKey("KeyA", false)}>◀</button><button onPointerDown={() => holdKey("KeyS", true)} onPointerUp={() => holdKey("KeyS", false)} onPointerLeave={() => holdKey("KeyS", false)} onPointerCancel={() => holdKey("KeyS", false)}>▼</button><button onPointerDown={() => holdKey("KeyD", true)} onPointerUp={() => holdKey("KeyD", false)} onPointerLeave={() => holdKey("KeyD", false)} onPointerCancel={() => holdKey("KeyD", false)}>▶</button></div><div className="action-pad"><button onClick={interact}>INTERACT</button><button onClick={attack}>ATTACK</button><button onClick={() => holdKey("Space", true)} onPointerUp={() => holdKey("Space", false)} onPointerLeave={() => holdKey("Space", false)} onPointerCancel={() => holdKey("Space", false)}>JUMP</button></div></div>
     </section>
     <section className="rpg-bottom">
-      <div className="story-panel"><span className="story-mark">✧</span><div><b>THE SHATTERED VALE {aiBusy ? "· ELDER ROWAN IS SPEAKING" : ""}</b><p>{dialogue}</p></div></div>
+      <div className="story-panel"><span className="story-mark">✧</span><div className="story-copy"><b>THE SHATTERED VALE {aiBusy ? "· ELDER ROWAN IS SPEAKING" : ""}</b><p>{dialogue}</p><form className="npc-chat" onSubmit={event => { event.preventDefault(); const message = npcMessage.trim(); if (message && !aiBusy) { setNpcMessage(""); void askElder(message); } }}><input value={npcMessage} onChange={event => setNpcMessage(event.target.value)} maxLength={400} placeholder={cloudUserId ? "Ask Elder Rowan anything…" : "Sign in to chat with AI characters"} disabled={!cloudUserId || aiBusy} /><button type="submit" disabled={!cloudUserId || aiBusy || !npcMessage.trim()}>{aiBusy ? "Thinking…" : "Ask Rowan"}</button></form></div></div>
       <div className="controls-panel"><b>CONTROLS</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move <kbd>SPACE</kbd> Jump</p><p><kbd>E</kbd> Interact <kbd>F</kbd> Attack <kbd>ESC</kbd> Menu</p></div>
     </section>
     <div className="rpg-disclaimer">EARLY ACCESS PROTOTYPE · Local character save · Realtime presence when connected · Game progress is not yet stored server-side</div>
