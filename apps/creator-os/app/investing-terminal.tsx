@@ -31,7 +31,10 @@ export default function InvestingTerminal() {
   const [liveCoins, setLiveCoins] = useState<LiveCoin[]>([]);
   const [marketUpdatedAt, setMarketUpdatedAt] = useState<string | null>(null);
   const [marketError, setMarketError] = useState("");
-  const [marketLoading, setMarketLoading] = useState(true);\n  const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);\n  const [brokerStatus, setBrokerStatus] = useState("Sign in to connect a brokerage account.");\n  const [brokerLoading, setBrokerLoading] = useState(false);
+  const [marketLoading, setMarketLoading] = useState(true);
+  const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);
+  const [brokerStatus, setBrokerStatus] = useState("Sign in to connect a brokerage account.");
+  const [brokerLoading, setBrokerLoading] = useState(false);
 
   useEffect(() => {
     try {
