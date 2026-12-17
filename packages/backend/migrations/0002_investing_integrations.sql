@@ -15,3 +15,11 @@ CREATE TABLE IF NOT EXISTS market_scan_runs (
 );
 CREATE INDEX IF NOT EXISTS market_scan_runs_user_created_idx
   ON market_scan_runs(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS market_scan_scheduler_state (
+  user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+  last_attempt_at timestamptz,
+  last_status text NOT NULL DEFAULT 'idle',
+  last_error text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
