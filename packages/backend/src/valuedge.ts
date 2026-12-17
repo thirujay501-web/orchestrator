@@ -1,5 +1,3 @@
-import type { Env } from "./env";
-
 type Json = Record<string, unknown>;
 const META = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -18,7 +16,7 @@ function parseMcpBody(raw: string): unknown {
   throw new Error("ValuEdge returned an unreadable MCP response.");
 }
 
-export async function callValuEdgeTool(env: Env, server: "market-data" | "trading", name: string, args: Json, accessToken?:string): Promise<unknown> {
+export async function callValuEdgeTool(env: object, server: "market-data" | "trading", name: string, args: Json, accessToken?:string): Promise<unknown> {
   const allowed = server === "market-data"
     ? new Set(["get_stock_market_data", "get_market_movers", "get_stock_quotes", "get_historical_stock_prices", "screen_stocks"])
     : new Set(["preview_backtest", "run_backtest", "get_backtest_result", "list_saved_backtests"]);
@@ -130,7 +128,7 @@ function normalizeScreenRow(row:Json,market:"TSX"|"US"){
   source:"ValuEdge Opportunity Index"
  };
 }
-export async function runValuEdgeMarketScan(env: Env,accessToken?:string) {
+export async function runValuEdgeMarketScan(env: object,accessToken?:string) {
  const [tsxResult,usResult,marketContext]=await Promise.all([
   callValuEdgeTool(env,"market-data","screen_stocks",{preset_id:"quality-undervalued",limit:12,market:"TSX"},accessToken),
   callValuEdgeTool(env,"market-data","screen_stocks",{preset_id:"quality-undervalued",limit:12,market:"US"},accessToken),
