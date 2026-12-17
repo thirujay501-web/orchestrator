@@ -167,3 +167,21 @@
 .rpg-footnote{font-size:8px;line-height:1.5;color:#7f8b9a;margin:0}
 @media(max-width:850px){.rpg-hud-grid{grid-template-columns:1fr 1fr}.rpg-hud-grid>.rpg-panel:last-child{grid-column:1/-1}}
 @media(max-width:600px){.rpg-hud-grid{grid-template-columns:1fr}.rpg-hud-grid>.rpg-panel:last-child{grid-column:auto}.rpg-mobile-pad{display:flex}.rpg-game-frame canvas{aspect-ratio:1.5/1}.rpg-controls{gap:6px}.rpg-controls span{font-size:8px}}
+
+/* Live investing and brokerage hub */
+.invest-live-panel{background:linear-gradient(135deg,#171d2b,#151927);border:1px solid #30384a;border-radius:12px;padding:15px;min-width:0}
+.invest-live-status{font-size:8px;color:#9bd9ba;white-space:nowrap}.invest-live-status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#62d6a5;margin-right:5px;box-shadow:0 0 8px #62d6a577}
+.invest-live-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.invest-live-grid article{display:grid;gap:7px;background:#101722;border:1px solid #293448;border-radius:9px;padding:11px;min-width:0}
+.invest-live-grid article>div{display:grid;gap:3px}.invest-live-grid b,.invest-broker-grid b{font:600 11px 'Space Grotesk'}.invest-live-grid small,.invest-broker-grid small{font-size:8px;color:var(--muted);overflow-wrap:anywhere}
+.invest-live-grid strong{font:600 12px 'Space Grotesk';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.invest-live-grid em{font-size:9px;font-style:normal}.invest-live-grid em.positive{color:#75d5a9}.invest-live-grid em.negative{color:#e38b98}
+.invest-timestamp{display:block;font-size:8px;color:#8290a4;margin-top:10px}
+.invest-broker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.invest-broker-grid article{display:grid;gap:8px;align-content:start;background:#101722;border:1px solid #293448;border-radius:9px;padding:11px;min-width:0}
+.invest-broker-grid article>div{display:grid;gap:4px}.invest-broker-grid article>span{font-size:8px;color:#e1c58d;background:#332b1d;border-radius:20px;padding:5px 7px;width:max-content}
+.invest-broker-grid a{font-size:8px;color:#c5adff;text-decoration:none}.invest-broker-grid a:hover{text-decoration:underline}
+.invest-broker-note{font-size:8px;line-height:1.6;color:#8290a4;margin:12px 0 0}
+@media(max-width:1050px){.invest-live-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.invest-live-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.invest-broker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.invest-broker-grid{grid-template-columns:1fr}}
