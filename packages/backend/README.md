@@ -38,6 +38,8 @@ Configure verified email, password reset, OAuth, rate limiting, upload validatio
 ## Investing integrations (read-only sync and research)
 
 - `POST /api/integrations/snaptrade/portal` creates a short-lived SnapTrade Connection Portal URL for Wealthsimple or moomoo using `trade-if-available`.
+- `POST /api/integrations/valuedge/connect` starts ValuEdge OAuth 2.1 authorization-code + PKCE.
+- `POST /api/integrations/valuedge/callback` validates one-time state and exchanges the authorization code; access/refresh tokens are AES-GCM encrypted before Neon persistence.
 - `POST /api/integrations/snaptrade/sync` retrieves brokerage authorizations, accounts, per-account balances and positions, then persists a user-scoped snapshot in Neon.
 - `GET /api/integrations/snaptrade/snapshot` reads the last persisted snapshot.
 - `POST /api/integrations/snaptrade/symbols` searches SnapTrade's canonical symbol universe.
@@ -56,12 +58,15 @@ SnapTrade credentials previously configured in Vercel are not automatically avai
 - `SNAPTRADE_CONSUMER_KEY`
 - `SNAPTRADE_ALLOWED_USER_ID` — the authenticated Orchestrator user ID authorized to see the single-owner Personal SnapTrade account. The app shows this ID after sign-in.
 - `APP_WEB_URL` — canonical Wealth Empire app origin, if a return redirect is desired.
-- `VALUEDGE_MCP_ACCESS_TOKEN` — optional OAuth bearer token for ValuEdge tools that require separate app authorization. A ChatGPT ValuEdge connection is not shared with Orchestrator.
+- `VALUEDGE_OAUTH_CLIENT_ID` — public client ID for the registered Orchestrator OAuth client (default is already built in).
+- `VALUEDGE_TOKEN_ENCRYPTION_KEY` — required Cloudflare Worker secret: generate with `openssl rand -base64 32`; keep it stable or existing encrypted ValuEdge tokens cannot be decrypted.
+
+The ValuEdge OAuth redirect is registered to `https://orchestrator2.vercel.app/integrations/valuedge/callback`; if the app's canonical domain changes, register the new exact redirect URI with ValuEdge and update the OAuth module before switching domains.
 
 Apply `migrations/0002_investing_integrations.sql` to the same Neon database used by the Worker, after a backup. Deploy the Worker and the Vercel app from the same branch, then sign in, open `/integrations`, complete each brokerage's hosted login/MFA flow, and run a provider sync. A provider response must succeed before the UI calls the account connected. Account balances and positions can be delayed/cached depending on SnapTrade plan and broker; freshness metadata must be shown.
 
 This integration deliberately does not submit trades. `trade-if-available` requests trade permission but can fall back to read-only; live order previews, explicit order confirmation, broker-specific trading permissions, and order-state reconciliation must be implemented and tested separately before enabling order submission. Never treat buying power as settled cash unless SnapTrade reports `basis=settled`; do not combine currencies.
 
-ValuEdge MCP tools are research-only and do not place broker orders. The ChatGPT ValuEdge connector authorization cannot be reused by the Orchestrator deployment. The current Worker supports an optional bearer token secret for protected tools, but a complete in-app ValuEdge OAuth authorization-code/refresh flow is not yet implemented; public tools may work without sign-in, while private screening/technical/backtest tools will fail until app OAuth is completed. The scanner's momentum/volume score is a research ranking, not a recommendation or probability of profit. Market data may be end-of-day or stale and must retain source dates.
+ValuEdge MCP tools are research-only and do not place broker orders. The ChatGPT ValuEdge connector authorization cannot be reused by the Orchestrator deployment. Orchestrator now implements a separate authorization-code + PKCE flow, encrypted access/refresh-token storage and refresh-token rotation. Private market-data and Research Lab tools still require the user to complete the ValuEdge consent screen in the app. The scanner's momentum/volume score is a research ranking, not a recommendation or probability of profit. Market data may be end-of-day or stale and must retain source dates.
 
 The five-minute Worker cron also attempts one ValuEdge market-data scan at most once per hour on weekdays during the broad 13:00–21:00 UTC North American session window, and saves it for the configured owner. The schedule is intentionally conservative and may not align exactly with daylight-saving changes or exchange holidays. The UI also supports manual scans. If ValuEdge OAuth is not configured for this Orchestrator app, scheduled attempts are recorded as failed rather than fabricating market data.
