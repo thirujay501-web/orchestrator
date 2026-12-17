@@ -117,6 +117,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
 
 export default function Home() {
   const [active, setActive] = useState("overview");
+  useEffect(() => { const requested = new URLSearchParams(window.location.search).get("module"); if (requested && modules.some((item) => item.id === requested)) setActive(requested); }, []);
   const [query, setQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const cloud = useCloudSync(initialStore);
