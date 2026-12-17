@@ -20,6 +20,8 @@ app.put("/api/wealth/paper",async c=>{
   return c.json({ok:true});
 });
 app.post("/api/wealth/paper/backtest",async c=>{
+  const contentLength=Number(c.req.header("content-length")??0);
+  if(contentLength>3*1024*1024) return c.json({error:"Backtest payload must be under 3 MB"},413);
   let body:unknown;
   try { body=await c.req.json(); } catch { return c.json({error:"Invalid JSON"},400); }
   try {
