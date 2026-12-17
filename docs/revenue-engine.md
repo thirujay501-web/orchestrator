@@ -38,15 +38,19 @@ These are arithmetic scenarios, not a forecast. The company must define whether 
 Server-side environment variables:
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `STRIPE_PRICE_ID_STARTER`
-- `STRIPE_PRICE_ID_GROWTH`
-- `STRIPE_PRICE_ID_SCALE`
+- `STRIPE_PRICE_CREATOR_PRO_CAD`
+- `STRIPE_PRICE_BUSINESS_PRO_CAD`
+- `STRIPE_PRICE_FACTORY_PRO_CAD`
+- `STRIPE_PRICE_WEALTH_PRO_CAD`
+- `STRIPE_PRICE_PROPERTY_PRO_CAD`
+- `STRIPE_LIVE_CHARGES_ENABLED` (must remain `false` until all live-payment checks pass)
 - `NEXT_PUBLIC_SITE_URL`
 - Existing Supabase `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
 
 Create the recurring CAD Prices in Stripe first. Do not invent or assume customer-facing prices. Set each Price ID in Vercel's server-side environment variables; never expose the secret key in a `NEXT_PUBLIC_` variable.
 
 Routes:
+- `GET /api/billing/plans`: reads the five configured Orchestrator CAD recurring prices from Stripe.
 - `POST /api/billing/checkout`: authenticated subscription checkout; only accepts the three configured plan keys.
 - `POST /api/billing/portal`: creates a Stripe customer portal session for the signed-in account.
 - `POST /api/billing/webhook`: verifies the Stripe signature, retrieves subscription state where needed, and updates `billing_subscriptions`.
@@ -60,7 +64,7 @@ Subscribe it to at least:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
+Existing Vercel configuration has the five CAD product Price ID variables and Stripe secret/webhook variables in Production; the `STRIPE_LIVE_CHARGES_ENABLED` kill switch is currently `false`. The checkout endpoint blocks live-mode charges while that switch is false. Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
 
 ## Automation prerequisites
 
