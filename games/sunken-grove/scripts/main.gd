@@ -51,6 +51,7 @@ func _physics_process(delta: float) -> void:
 			if peer_id == 1:
 				command = _read_local_input()
 			avatar.simulate(command.get("axis", Vector2.ZERO), command.get("jump", false), command.get("sprint", false), delta)
+		_simulate_enemies(delta)
 		enemy_clock += delta
 		if enemy_clock >= 0.1:
 			enemy_clock = 0.0
