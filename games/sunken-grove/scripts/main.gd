@@ -395,7 +395,7 @@ func _server_attack(peer_id: int) -> void:
 	var equipped: Dictionary = equipment_by_peer.get(peer_id, {"weapon": "training_blade"})
 	var weapon_data: Dictionary = ClassData.WEAPONS.get(str(equipped.get("weapon", "training_blade")), {})
 	var weapon_bonus := int(weapon_data.get("power", 0))
-	var attack_damage := max(1, int(round(float(class_data.get("power", 1.0)) * (1.0 + float(weapon_bonus) * 0.04))))
+	var attack_damage := max(1, int(round(float(class_data.get("power", 1.0)) * (1.0 + float(weapon_bonus) * 0.04) * 2.0)))
 	var best_id := -1
 	var best_distance := 3.8
 	for raw_id in enemies.keys():
