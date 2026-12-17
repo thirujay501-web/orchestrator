@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {orchestratorFetch} from "@orchestrator/backend-client";
 type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:string|null;connectionCount:number;accountCount:number};valuedge:{server:string;oauthTokenConfigured:boolean;lastScanAttemptAt:string|null;scheduledScanStatus:string;scheduledScanError:string|null;note:string}};
 type Position={symbol?:{symbol?:string;description?:string}|string;units?:number|string;price?:number|string;currency?:string;market_value?:{amount?:string;currency?:string};average_purchase_price?:number|string};
-type Account={account:{id:string;name:string|null;institutionName:string|null;currency:string|null;kind:string|null};balances:{net_value?:{amount?:string;currency?:string}|null;cash?:{amount?:string;currency?:string}[]|null;buying_power?:{amount?:string;currency?:string;basis?:string}[]|null;data_freshness?:{as_of?:string}};positions:Position[]};
+type Account={account:{id:string;name:string|null;institutionName:string|null;currency:string|null;kind:string|null;cashOrMargin:string|null};balances:{net_value?:{amount?:string;currency?:string}|null;cash?:{amount?:string;currency?:string}[]|null;buying_power?:{amount?:string;currency?:string;basis?:string}[]|null;data_freshness?:{as_of?:string}};positions:Position[]};
 type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;disabled?:boolean|null}[];accounts:Account[];dataFreshness:string};
 type Candidate={symbol:string;name?:string;exchange?:string;currency?:string;changePercent:number|null;relativeVolume:number|null;researchScore:number;riskFlags:string[];tradingDate?:string|null};
 type Scan={provider:string;retrievedAt:string;basis:string;ranking:string;candidateCount:number;candidates:Candidate[]};
@@ -162,7 +162,7 @@ export default function Integrations(){
     <p><button disabled={busy!==""||!confirmChecked} onClick={()=>void confirmOrder()}>{busy==="order-confirm"?"Submitting to broker…":"Confirm and submit this order"}</button> <button disabled={busy!==""} onClick={()=>{setOrderPreview(null);setConfirmChecked(false);}}>Cancel preview</button></p>
    </article>}
    <h3>Recent app order requests</h3>
-   {orders.length?orders.map(o=><article key={o.id} style={{borderTop:"1px solid #34405a",paddingTop:8,marginTop:8}}><p>{new Date(o.created_at).toLocaleString()} · {o.status}</p><p>{o.order_request?.side} {o.order_request?.units} {o.order_request?.symbol} · {money(o.order_request?.limitPrice,o.order_request?.currency)}</p>{o.order_result&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(o.order_result,null,2)}</pre>}</article>):<p>No app order requests yet.</p>}
+   {orders.length?orders.map(o=><article key={o.id} style={{borderTop:"1px solid #34405a",paddingTop:8,marginTop:8}}><p>{new Date(o.created_at).toLocaleString()} · {o.status}</p><p>{o.order_request?.side} {o.order_request?.units} {o.order_request?.symbol} · {money(o.order_request?.limitPrice,o.order_request?.currency)}</p>{o.order_result!==null&&o.order_result!==undefined&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(o.order_result,null,2)}</pre>}</article>):<p>No app order requests yet.</p>}
   </section>
   <section className="panel">
    <h2>ValuEdge market scanner</h2>
