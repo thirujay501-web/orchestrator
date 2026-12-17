@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   if (!auth) return NextResponse.json({ error: "Sign in to use Apollo prospect research." }, { status: 401 });
   if (!allowed(auth.user.id)) return NextResponse.json({ error: "Apollo search limit reached. Try again in a minute." }, { status: 429 });
 
-  const apiKey = process.env.APOLLO_API_KEY;
+  const apiKey = process.env.APOLLO_API_KEY || process.env.Apollo_Master_Key || process.env.MasterKeyApollo;
   if (!apiKey) return NextResponse.json({ error: "Apollo API key is not configured on the server." }, { status: 503 });
 
   let body: { keywords?: string; titles?: string[]; locations?: string[]; page?: number };

@@ -7,9 +7,10 @@ type Props = {
   records: { id: string; title: string; detail: string; status: string; createdAt: string }[];
   addRecord: (module: string, title: string, detail: string) => void;
   removeRecord: (module: string, id: string) => void;
+  onNavigate: (id: string) => void;
 };
 
-export default function StockResearch({ records, addRecord, removeRecord }: Props) {
+export default function StockResearch({ records, addRecord, removeRecord, onNavigate }: Props) {
   const [a,setA]=useState("");
   const [b,setB]=useState("");
   const [notes,setNotes]=useState("");
@@ -23,7 +24,7 @@ export default function StockResearch({ records, addRecord, removeRecord }: Prop
   const saveThesis=()=>{if(ticker.trim()&&thesis.trim()){addRecord("wealth",ticker.trim().toUpperCase(),`Investment thesis: ${thesis.trim()} | Key risks: ${risk.trim()||"Not entered"} | Horizon: ${horizon}. Verify source data and valuation before making a decision.`);setTicker("");setThesis("");setRisk("");}};
   return <div style={{display:"grid",gap:16,marginTop:18}}>
     <div className="page-heading" style={{marginBottom:0}}><div><div className="eyebrow">WEALTH EMPIRE · STOCK RESEARCH</div><h2>Stock Research Desk</h2><p>Compare companies, structure your thesis, track risks and review portfolio data responsibly.</p></div></div>
-    <div className="notice"><strong>ValuEdge connection status: not connected</strong><p>The current ValuEdge account snapshot reports zero active brokerage connections and zero synced accounts. Its free signup trial supports broker eligibility checks; brokerage syncing currently requires a paid plan. No upgrade was made. This dashboard cannot read private ValuEdge data directly from the ChatGPT connector.</p><p><a href="https://valuedge.app/pricing" target="_blank" rel="noreferrer">Review ValuEdge plans ↗</a></p></div>
+    <div className="notice"><strong>ValuEdge market data and portfolio research</strong><p>Connect your ValuEdge market-data resource from Integrations to run TSX and US opportunity scans. Connection status is checked against your Orchestrator account; ChatGPT connector access is separate.</p><button className="button-secondary" type="button" onClick={()=>onNavigate("integrations")}>Open integrations and connect ValuEdge ↗</button></div>
     <div className="settings-grid">
       <article className="surface" style={{padding:18}}><div className="eyebrow">01 · SIDE-BY-SIDE</div><h3>Compare two stocks</h3><p className="page-subtitle">Build a consistent research checklist before choosing between companies.</p>
         <div className="record-fields"><input value={a} onChange={e=>setA(e.target.value)} placeholder="First ticker (e.g. MSFT)" aria-label="First stock ticker"/><input value={b} onChange={e=>setB(e.target.value)} placeholder="Second ticker (e.g. GOOGL)" aria-label="Second stock ticker"/></div>
