@@ -110,3 +110,61 @@ export async function fetchSnapTradeSnapshot(env: Env) {
     dataFreshness: "Per-account balances include provider freshness metadata; positions may be cached depending on the SnapTrade plan and broker."
   };
 }
+
+export async function searchSnapTradeSymbols(env:Env,query:string){
+ const result=await snapRequest<unknown>(env,"/symbols","POST",{substring:query});
+ return rows(result).map(s=>{
+  const currency=s.currency as JsonObject|undefined,exchange=s.exchange as JsonObject|undefined,type=s.type as JsonObject|undefined;
+  return {id:s.id,symbol:s.symbol,rawSymbol:s.raw_symbol,description:s.description,currency:currency?.code??null,exchange:exchange?.code??null,exchangeName:exchange?.name??null,securityType:type?.code??null};
+ }).filter(s=>typeof s.id==="string"&&typeof s.symbol==="string"&&(s.securityType==="cs"||s.securityType==="et"));
+}
+
+export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbolId:string;symbol:string;currency:string;securityType:string;units:number;limitPrice:number}){
+ if(!Number.isInteger(input.units)||input.units<1||input.units>100000)throw new Error("Quantity must be a whole number between 1 and 100,000 shares.");
+ if(!Number.isFinite(input.limitPrice)||input.limitPrice<=0||input.limitPrice>1000000)throw new Error("Enter a valid positive limit price.");
+ if(input.securityType!=="cs"&&input.securityType!=="et")throw new Error("Only common stocks and ETFs are enabled.");
+ const accounts=rows(await snapRequest<unknown>(env,"/accounts/all"));
+ const account=accounts.find(a=>a.id===input.accountId);
+ if(!account)throw new Error("The selected account was not found in the current SnapTrade response.");
+ if(account.kind!=="investment"||account.cash_or_margin!=="cash")throw new Error("Live orders are limited to verified cash investment accounts. Margin or unknown account types are blocked.");
+ const balances=await snapRequest<JsonObject>(env,"/accounts/"+encodeURIComponent(input.accountId)+"/balances/v2");
+ const buyingPower=Array.isArray(balances.buying_power)?(balances.buying_power as JsonObject[]).find(x=>x.basis==="settled"&&x.currency===input.currency):undefined;
+ const settled=Number(buyingPower?.amount);
+ if(!buyingPower||!Number.isFinite(settled)||settled<=0)throw new Error("No settled cash buying power was reported in the security's currency. Orders are blocked rather than using margin or unsettled funds.");
+ const net=balances.net_value as JsonObject|undefined;
+ const netValue=net?.currency===input.currency?Number(net.amount):settled;
+ const maxOrderValue=Math.min(settled,netValue*0.10);
+ const gross=input.units*input.limitPrice;
+ if(gross>maxOrderValue)throw new Error("Order exceeds the 10% per-position cash risk limit for this account.");
+ const impact=await snapRequest<JsonObject>(env,"/trade/impact","POST",{
+  account_id:input.accountId,action:"BUY",universal_symbol_id:input.symbolId,
+  order_type:"Limit",time_in_force:"Day",price:input.limitPrice,units:input.units
+ });
+ const trade=impact.trade as JsonObject|undefined;
+ const tradeId=typeof trade?.id==="string"?trade.id:"";
+ if(!tradeId)throw new Error("SnapTrade did not return a checked trade ID.");
+ const impacts=Array.isArray(impact.trade_impacts)?impact.trade_impacts as JsonObject[]:[];
+ const matching=impacts.find(x=>x.currency===input.currency)||impacts[0];
+ const commission=Number(matching?.estimated_commission??0),forexFees=Number(matching?.forex_fees??0);
+ const remaining=matching?.remaining_cash==null?null:Number(matching.remaining_cash);
+ const estimatedCost=gross+commission+forexFees;
+ if(!Number.isFinite(commission)||!Number.isFinite(forexFees)||remaining!==null&&(!Number.isFinite(remaining)||remaining<0))throw new Error("SnapTrade's order-impact result is incomplete or shows negative remaining cash. Order blocked.");
+ if(estimatedCost>maxOrderValue+0.000001)throw new Error("Estimated cost including provider fees exceeds the 10% per-position cash risk limit.");
+ return {
+  tradeId,
+  account:{id:input.accountId,name:account.name??null,institutionName:account.institution_name??null,currency:account.currency??null},
+  order:{symbol:input.symbol,currency:input.currency,side:"BUY",orderType:"Limit",timeInForce:"Day",units:input.units,limitPrice:input.limitPrice},
+  impact,
+  estimatedCost,
+  estimatedCommission:commission,
+  estimatedForexFees:forexFees,
+  settledBuyingPower:settled,
+  maxOrderValue,
+  expiresAt:new Date(Date.now()+4*60*1000).toISOString()
+ };
+}
+
+export async function submitSnapTradeCheckedOrder(env:Env,tradeId:string){
+ if(!/^[0-9a-f-]{36}$/i.test(tradeId))throw new Error("Invalid checked trade ID.");
+ return snapRequest<JsonObject>(env,"/trade/"+encodeURIComponent(tradeId),"POST",{wait_to_confirm:true});
+}
