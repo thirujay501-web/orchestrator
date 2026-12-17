@@ -254,6 +254,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		inventory_by_peer.erase(peer_id)
 		equipment_by_peer.erase(peer_id)
 		gold_by_peer.erase(peer_id)
+		var guild_id := str(guild_by_peer.get(peer_id, ""))
+		if not guild_id.is_empty() and guild_rosters.has(guild_id):
+			var roster: Array = guild_rosters[guild_id]
+			roster.erase(peer_id)
+			guild_rosters[guild_id] = roster
+		guild_by_peer.erase(peer_id)
 		Matchmaker.set_player_count(avatars.size())
 		_set_status("Player left · %d connected" % avatars.size())
 
