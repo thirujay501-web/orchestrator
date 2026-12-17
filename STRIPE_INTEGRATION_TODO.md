@@ -1,57 +1,84 @@
-# Stripe Integration TODO
+# Stripe Integration Status
 
-## Values to Replace
+## Implemented in the application
 
-No sample-only placeholder values were found in the existing Checkout Session call.
+- Authenticated server-side Checkout Session creation for the five CAD subscription plans.
+- Stripe webhook endpoint: `POST /api/billing/webhook`.
+- Raw-body Stripe signature verification with a 300-second timestamp tolerance and constant-time HMAC comparison.
+- Persistent event-ID de-duplication and retry handling in Supabase.
+- Subscription state synchronization to `workspace_subscriptions`.
+- Product entitlement synchronization to `workspace_entitlements`.
+- Out-of-order subscription event protection using Stripe event creation timestamps.
+- Audit retention for refund, dispute, and early-fraud warning events. These events are recorded for review; the handler does not automatically refund customers or revoke access based on a risk signal.
 
-The existing implementation reads these real values from server-side environment variables:
-- `STRIPE_SECRET_KEY`
+## Webhook events to register
+
+Register only events the application handles:
+
+```text
+checkout.session.completed
+checkout.session.async_payment_succeeded
+checkout.session.async_payment_failed
+customer.subscription.created
+customer.subscription.updated
+customer.subscription.deleted
+customer.subscription.paused
+customer.subscription.resumed
+invoice.paid
+invoice.payment_failed
+charge.refunded
+charge.dispute.created
+radar.early_fraud_warning.created
+```
+
+## Endpoint
+
+Production endpoint URL:
+
+```text
+https://orchestrator2.vercel.app/api/billing/webhook
+```
+
+Use the matching Stripe environment (test or live) when creating the endpoint. Copy that endpoint's signing secret (`whsec_...`) into Vercel as the sensitive server-side variable `STRIPE_WEBHOOK_SECRET` for the same deployment environment. Do not commit or paste the secret into source code.
+
+## Required Vercel environment variables
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only; never use a `NEXT_PUBLIC_` prefix)
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_SECRET_KEY` (needed to reconcile Checkout and invoice events to the canonical subscription object)
 - `STRIPE_PRICE_CREATOR_PRO_CAD`
 - `STRIPE_PRICE_BUSINESS_PRO_CAD`
 - `STRIPE_PRICE_FACTORY_PRO_CAD`
 - `STRIPE_PRICE_WEALTH_PRO_CAD`
 - `STRIPE_PRICE_PROPERTY_PRO_CAD`
-- Optional: `NEXT_PUBLIC_APP_URL` (otherwise the request origin is used)
+- `STRIPE_LIVE_CHARGES_ENABLED=false` until live billing has been separately approved and verified
 
-Before testing, confirm that each required price variable contains a real Stripe Price ID for the same mode as `STRIPE_SECRET_KEY`. The current application intentionally keeps live charges disabled unless `STRIPE_LIVE_CHARGES_ENABLED=true`; do not enable that flag until live prices, legal/business settings, and fulfillment are verified.
+Use separate Stripe test and live credentials, Price IDs, and webhook signing secrets. A test-mode webhook must use a test-mode signing secret and test-mode API key; a live-mode webhook must use live-mode values. The route checks that the webhook event mode matches the configured Stripe API key before retrieving subscriptions.
 
-## Configured Parameters
+## Database
 
-**File:** [apps/creator-os/app/api/billing/checkout/route.ts](apps/creator-os/app/api/billing/checkout/route.ts)
+Migration `20261217180415_stripe_webhook_delivery_audit.sql` adds object ID, event creation time, mode, error detail, and indexes to the existing private `stripe_webhook_events` ledger. The webhook uses the Supabase service-role key server-side; no public table policy is added.
 
-| Parameter | Configured value |
-|---|---|
-| ui_mode | hosted_page |
-| mode | subscription (existing recurring-billing behavior) |
-| billing_address_collection | auto |
-| phone_number_collection[enabled] | true |
-| automatic_tax[enabled] | false |
-| allow_promotion_codes | true |
-| payment_method_collection | always |
-| submit_type | auto |
-| saved_payment_method_options[payment_method_save] | enabled |
-| integration_identifier | hosted_web_0001 |
-| origin_context | web |
+## Checkout configuration caveat
 
-Existing application-owned parameters were preserved: dynamic CAD Price ID and quantity, success and cancel URLs, client reference ID, user/workspace/app metadata, and subscription metadata.
+The existing Checkout route was configured earlier with `ui_mode=hosted_page`. Stripe's public Checkout API uses `ui_mode=hosted` for the standard hosted page. Verify and correct that value before relying on customer checkout. Also confirm the five configured Price IDs exist in the same Stripe mode as `STRIPE_SECRET_KEY`. Checkout cannot be called production-ready until a real test-mode Session is created and completed successfully.
 
-## Setup and Next Steps
+## Verification checklist
 
-1. Set `STRIPE_SECRET_KEY` and all required CAD Price ID variables in the Vercel environments where checkout will run. Keep secrets server-side; never expose the secret key in browser code.
-2. For safe testing, use a Stripe test-mode secret key and test-mode Price IDs together. The application rejects mismatched key modes while live charges are disabled.
-3. Confirm the hosted Checkout return URLs resolve to the intended Orchestrator deployment. Set `NEXT_PUBLIC_APP_URL` when a fixed canonical origin is required.
-4. Deploy the updated branch and run a test-mode subscription checkout using a Stripe test card such as `4242 4242 4242 4242`, a future expiry date, and any CVC/postal code accepted by Stripe's test environment.
-5. Verify the success and cancellation return paths, subscription creation, webhook delivery, and entitlement updates before enabling any live billing.
-6. Confirm the Stripe webhook endpoint is registered and its signing secret is configured before relying on automatic subscription/entitlement updates.
-7. The app currently calls Stripe's REST API directly; no Stripe SDK package/version is installed in this app. The requested `hosted_page` ui_mode value was applied as configured. Confirm it is supported by the Stripe API version/account configuration used for the deployment before enabling customer traffic.
+1. Confirm the Vercel variables above exist in the intended environment, without exposing their values.
+2. Register the endpoint above in Stripe test mode and configure its returned `whsec_...` in Vercel.
+3. Deploy the branch and send a Stripe test event to the endpoint.
+4. Confirm valid signatures are accepted, invalid signatures return HTTP 400, and duplicate event IDs are ignored after successful processing.
+5. Complete a test-mode subscription checkout and confirm the subscription and matching entitlement rows update in Supabase.
+6. Trigger a test renewal failure and confirm the subscription status and entitlement reflect the Stripe subscription's canonical state.
+7. Verify refund, dispute, and early-fraud events appear in the event ledger for review.
+8. Configure the live endpoint and live secret separately only after all test-mode checks pass and the user explicitly authorizes live billing.
 
-## Flow Overview
+## Important
 
-An authenticated Orchestrator user selects a subscription product. The server validates the user's session and workspace, resolves the configured CAD Price ID, checks the Stripe key mode, creates a hosted Checkout Session, and returns the hosted URL for the client to open. Existing user, workspace, and product metadata are attached to the session and subscription.
-
-## Resources
-
-- [Stripe support](https://support.stripe.com)
-- [Stripe documentation and MCP](https://docs.stripe.com/mcp)
-- [Stripe test cards](https://docs.stripe.com/testing)
-- [Stripe prices](https://dashboard.stripe.com/prices)
+- Webhook fulfillment is the source of truth; do not grant paid access from the browser return URL.
+- Failed webhook processing returns HTTP 500 so Stripe can retry. Successful duplicate deliveries return HTTP 200 without reprocessing.
+- Refund, dispute, and fraud events are audit-only in this implementation. No automatic refunds, payouts, or financial transfers are initiated.
+- Stripe Tax is currently disabled. Before charging customers in jurisdictions where tax registration is required, confirm the account's registrations and tax configuration before enabling automatic tax.
+- Live charges remain disabled by default.
