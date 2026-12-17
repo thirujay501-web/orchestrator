@@ -39,7 +39,7 @@ The current Next.js canvas game remains a combat proof of concept. A separate Go
 ### Phase 0 — production foundation
 - [x] Create a standalone Godot 4 game project in the repository.
 - Define target platforms, minimum hardware, camera, art direction and content pipeline.
-- [ ] Set up automated headless import/build checks and a reproducible local run guide.
+- [x] Add a GitHub Actions Godot 4.3 headless import and launch smoke-test workflow; execution is pending an available GitHub runner.\n- [x] Add a reproducible local run guide.
 - Preserve the current browser prototype as a reference until the new vertical slice is playable.
 
 **Gate:** a clean checkout imports and runs the Godot project with no missing assets or secrets.
