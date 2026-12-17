@@ -160,7 +160,10 @@ export function useCloudSync(initialStore: Store) {
   useEffect(() => {
     if (!supabase || !user || !loaded) return;
     let active = true;
+    let connecting = false;
     async function connectCloud() {
+      if (connecting || !active) return;
+      connecting = true;
       try {
         setStatus("Checking cloud workspace…");
         const { data: workspace, error: workspaceError } = await supabase!
@@ -231,10 +234,19 @@ export function useCloudSync(initialStore: Store) {
           setStatus("Internal storage active · cloud unavailable");
           setMessage("Cloud connection failed. Your records remain available locally and will sync when the cloud returns.");
         }
+      } finally {
+        connecting = false;
       }
     }
+    const retryConnection = () => { void connectCloud(); };
     void connectCloud();
-    return () => { active = false; };
+    window.addEventListener("online", retryConnection);
+    window.addEventListener("focus", retryConnection);
+    return () => {
+      active = false;
+      window.removeEventListener("online", retryConnection);
+      window.removeEventListener("focus", retryConnection);
+    };
   }, [supabase, user, loaded, initialStore]);
 
   useEffect(() => {
