@@ -14,7 +14,6 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
   const [portfolio,setPortfolio]=useState<Portfolio|null>(null);
   const [saved,setSaved]=useState<string[]>([]);
   const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);
-  const [billingPlan,setBillingPlan]=useState("creator");
   const [billingSubscriptions,setBillingSubscriptions]=useState<BillingSubscription[]>([]);
 
   async function tokenOrThrow() {
@@ -43,18 +42,6 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
       setPortfolio(data);
       setMessage("Loaded "+data.accountCount+" brokerage account(s) from SnapTrade.");
     } catch(e) {setMessage(e instanceof Error?e.message:"Portfolio refresh failed.");}
-    finally {setBusy("");}
-  }
-  async function startStripeCheckout() {
-    setBusy("checkout");setMessage("");
-    try {
-      const token=await tokenOrThrow();
-      const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({appKey:billingPlan})});
-      const data=await response.json();
-      if(!response.ok) throw new Error(data.error||"Stripe Checkout could not be started.");
-      if(typeof data.url!=="string") throw new Error("Stripe did not return a Checkout URL.");
-      window.location.assign(data.url);
-    } catch(e) {setMessage(e instanceof Error?e.message:"Stripe Checkout failed.");}
     finally {setBusy("");}
   }
   async function openStripePortal() {
@@ -140,18 +127,10 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
     </div>
     <div style={{height:1,background:"var(--border)"}}/>
     <div>
-      <div className="eyebrow">STRIPE · SUBSCRIPTIONS</div>
-      <h2 style={{margin:"6px 0"}}>Billing and subscription management</h2>
-      <p className="page-subtitle">Start a hosted subscription checkout, manage an existing subscription in Stripe's customer portal, or refresh the subscription state recorded by signed webhooks. Live charges remain disabled until separately approved.</p>
+      <div className="eyebrow">STRIPE · READ-ONLY CONNECTIVITY</div>
+      <h2 style={{margin:"6px 0"}}>Stripe account verification</h2>
+      <p className="page-subtitle">Orchestrator features are free. Verify Stripe connectivity with a read-only request, review any legacy subscription records, or manage an existing subscription. New paid subscriptions and Stripe Tax are disabled.</p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12,alignItems:"center"}}>
-        <select aria-label="Subscription product" value={billingPlan} onChange={e=>setBillingPlan(e.target.value)} disabled={!!busy} style={{border:"1px solid var(--border)",borderRadius:10,padding:10,font:"inherit",background:"var(--background)",color:"inherit"}}>
-          <option value="creator">Creator Pro · CAD</option>
-          <option value="business">Business Pro · CAD</option>
-          <option value="factory">AI App Factory Pro · CAD</option>
-          <option value="wealth">Wealth Pro · CAD</option>
-          <option value="property">Property Pro · CAD</option>
-        </select>
-        <button className="button-primary" type="button" disabled={!!busy} onClick={()=>void startStripeCheckout()}>{busy==="checkout"?"Opening Checkout…":"Subscribe"}</button>
         <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void openStripePortal()}>{busy==="portal-stripe"?"Opening portal…":"Manage subscription"}</button>
         <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void refreshBillingStatus()}>{busy==="billing-status"?"Refreshing…":"Refresh billing status"}</button>
         <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void verifyStripeMasterKey()}>{busy==="stripe"?"Checking…":"Verify Stripe key"}</button>
