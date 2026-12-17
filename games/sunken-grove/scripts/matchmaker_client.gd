@@ -67,6 +67,10 @@ func request_join_ticket(access_token: String) -> void:
 
 func set_player_count(value: int) -> void:
 	player_count = clampi(value, 0, 7)
+	if not session_id.is_empty():
+		var secret := OS.get_environment("MATCHMAKER_SECRET")
+		if not secret.is_empty():
+			_post_server("/sessions/" + session_id + "/heartbeat", secret, {"players": player_count}, false)
 
 func register_dedicated_server() -> void:
 	var secret := OS.get_environment("MATCHMAKER_SECRET")
