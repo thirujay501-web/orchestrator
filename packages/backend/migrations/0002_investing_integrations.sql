@@ -21,8 +21,7 @@ CREATE TABLE IF NOT EXISTS market_scan_scheduler_state (
   last_attempt_at timestamptz,
   last_status text NOT NULL DEFAULT 'idle',
   last_error text,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, resource)
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS valuedge_backtest_previews (
@@ -86,5 +85,6 @@ CREATE TABLE IF NOT EXISTS valuedge_oauth_tokens (
   refresh_token_ciphertext text,
   expires_at timestamptz NOT NULL,
   scope text NOT NULL DEFAULT '',
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, resource)
 );
