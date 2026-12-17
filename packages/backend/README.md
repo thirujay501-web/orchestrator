@@ -59,13 +59,16 @@ SnapTrade credentials previously configured in Vercel are not automatically avai
 - `SNAPTRADE_CLIENT_ID`
 - `SNAPTRADE_CONSUMER_KEY`
 - `SNAPTRADE_ALLOWED_USER_ID` — the authenticated Orchestrator user ID authorized to see the single-owner Personal SnapTrade account. The app shows this ID after sign-in.
-- `APP_WEB_URL` — canonical Wealth Empire app origin, if a return redirect is desired.
+- `APP_WEB_URL` — set to `https://orchestrator2.vercel.app` for SnapTrade portal return redirects.
+- `ALLOWED_ORIGINS` — include `https://orchestrator2.vercel.app` (plus any approved custom domain).
+- `DATABASE_URL` — the Neon Postgres URL used by this Worker; Vercel Supabase environment variables are not inherited by Cloudflare.
+- `BETTER_AUTH_URL` — this Worker API's public URL; `NEXT_PUBLIC_API_URL` in Vercel must point to the same Worker URL.
 - `VALUEDGE_OAUTH_CLIENT_ID` — public client ID for the registered Orchestrator OAuth client (default is already built in).
 - `VALUEDGE_TOKEN_ENCRYPTION_KEY` — required Cloudflare Worker secret: generate with `openssl rand -base64 32`; keep it stable or existing encrypted ValuEdge tokens cannot be decrypted.
 
 The ValuEdge OAuth redirect is registered to `https://orchestrator2.vercel.app/integrations/valuedge/callback`; if the app's canonical domain changes, register the new exact redirect URI with ValuEdge and update the OAuth module before switching domains.
 
-Apply `migrations/0002_investing_integrations.sql` to the same Neon database used by the Worker, after a backup. Deploy the Worker and the Vercel app from the same branch, then sign in, open `/integrations`, complete each brokerage's hosted login/MFA flow, and run a provider sync. A provider response must succeed before the UI calls the account connected. Account balances and positions can be delayed/cached depending on SnapTrade plan and broker; freshness metadata must be shown.
+Apply `migrations/0001_paper_bot.sql` (if not already applied) and `migrations/0002_investing_integrations.sql` to the same Neon database used by the Worker, after a backup. Deploy the Worker and the Vercel app from the same branch, then sign in, open `/integrations`, complete each brokerage's hosted login/MFA flow, and run a provider sync. A provider response must succeed before the UI calls the account connected. Account balances and positions can be delayed/cached depending on SnapTrade plan and broker; freshness metadata must be shown.
 
 The integration includes an explicit-confirmation BUY ticket, but it is not an autonomous trading bot. `trade-if-available` requests trade permission but can fall back to read-only. Only whole-share Day limit buys in verified cash investment accounts are enabled; settled buying power must be reported in the security currency, provider order impact must be non-negative, and each order is capped at 10% of account value while preserving at least a 50% settled-cash reserve in the listing currency. The user must review and confirm each single-use preview. Market orders, options, margin, short selling, sells, and automatic scanner-to-order execution are disabled. If provider submission is uncertain, the app refuses retries and tells the user to inspect broker order history. Never treat buying power as settled cash unless SnapTrade reports `basis=settled`; do not combine currencies.
 
