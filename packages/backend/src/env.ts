@@ -10,6 +10,6 @@ export interface Env {
   SNAPTRADE_CONSUMER_KEY?:string;
   SNAPTRADE_ALLOWED_USER_ID?:string;
   APP_WEB_URL?:string;
-  // Optional ValuEdge MCP OAuth access token. Without it, only public tools may work.
-  VALUEDGE_MCP_ACCESS_TOKEN?:string;
+  VALUEDGE_OAUTH_CLIENT_ID?:string;
+  VALUEDGE_TOKEN_ENCRYPTION_KEY?:string;
 }
