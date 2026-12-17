@@ -121,3 +121,25 @@ export async function runValuEdgeMarketScan(env: Env) {
 export function isValuEdgeAuthRequired(message: string): boolean {
   return message.includes("separate OAuth authorization");
 }
+
+function findStringDeep(value:unknown,keys:string[],depth=0):string|null{
+ if(depth>8||value===null||typeof value!=="object")return null;
+ if(Array.isArray(value)){for(const item of value){const found=findStringDeep(item,keys,depth+1);if(found)return found;}return null;}
+ const obj=value as Json;
+ for(const key of keys)if(typeof obj[key]==="string")return obj[key] as string;
+ for(const child of Object.values(obj)){const found=findStringDeep(child,keys,depth+1);if(found)return found;}
+ return null;
+}
+
+export async function previewValuEdgeBacktest(env:Env,symbol:string,lookbackYears:3|5|10){
+ const config={lookback_years:lookbackYears,initial_cash:1000,allocation_percent:25,commission_bps:10,slippage_bps:10,risk_exit_mode:"daily_ohlc_conservative" as const};
+ const strategy={kind:"sma_cross" as const,fast:20,slow:50};
+ const preview=await callValuEdgeTool(env,"trading","preview_backtest",{symbol,config,strategy}) as Json;
+ const fingerprint=findStringDeep(preview,["preview_fingerprint","previewFingerprint"]);
+ if(!fingerprint||!/^[0-9a-f]{64}$/i.test(fingerprint))throw new Error("ValuEdge preview did not return a valid preview fingerprint.");
+ return {symbol,config,strategy,previewFingerprint:fingerprint.toLowerCase(),preview,requestId:crypto.randomUUID()};
+}
+
+export async function runValuEdgeBacktest(env:Env,input:{symbol:string;config:Json;strategy:Json;previewFingerprint:string;requestId:string}){
+ return callValuEdgeTool(env,"trading","run_backtest",{symbol:input.symbol,config:input.config,strategy:input.strategy,preview_fingerprint:input.previewFingerprint,request_id:input.requestId});
+}
