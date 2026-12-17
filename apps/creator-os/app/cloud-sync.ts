@@ -201,12 +201,20 @@ export function useCloudSync(initialStore: Store) {
     const item: RecordItem = { id: crypto.randomUUID(), title, detail, status: defaultStatus, createdAt: new Date().toLocaleDateString() };
     setRecords((prev) => ({ ...prev, [module]: [...(prev[module] ?? []), item] }));
     if (supabase && workspaceId && user) {
-      const { error } = await supabase.from("app_records").insert({
-        id: item.id, workspace_id: workspaceId, app_key: APP_KEYS[module] ?? "business",
-        record_type: module, title, data: { module, detail, status: defaultStatus, createdAt: item.createdAt },
+      const response = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records: [{
+          id: item.id, module, title, detail, status: defaultStatus, createdAt: item.createdAt,
+        }] }),
       });
-      if (error) { setStatus("Cloud sync error"); setMessage("Record saved locally, but cloud sync failed: " + error.message); }
-      else { setStatus("Synced to Supabase"); }
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        setStatus("Cloud sync error");
+        setMessage("Record saved locally, but cloud sync failed: " + (result.error ?? response.statusText));
+      } else {
+        setStatus("Synced to Supabase");
+      }
     }
   }, [supabase, workspaceId, user]);
 
