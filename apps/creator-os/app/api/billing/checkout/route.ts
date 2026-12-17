@@ -5,14 +5,18 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PRICE_ENV: Record<string, string> = {
-  starter: "STRIPE_PRICE_ID_STARTER",
-  growth: "STRIPE_PRICE_ID_GROWTH",
-  scale: "STRIPE_PRICE_ID_SCALE",
+  creator: "STRIPE_PRICE_CREATOR_PRO_CAD",
+  business: "STRIPE_PRICE_BUSINESS_PRO_CAD",
+  factory: "STRIPE_PRICE_FACTORY_PRO_CAD",
+  wealth: "STRIPE_PRICE_WEALTH_PRO_CAD",
+  property: "STRIPE_PRICE_PROPERTY_PRO_CAD",
 };
 
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_SECRET_KEY;
   if (!secret) return NextResponse.json({ error: "Stripe billing is not configured on the server." }, { status: 503 });
+  if (!secret.startsWith("sk_test_") && !secret.startsWith("sk_live_")) return NextResponse.json({ error: "Stripe secret key format is invalid." }, { status: 503 });
+  if (secret.startsWith("sk_live_") && process.env.STRIPE_LIVE_CHARGES_ENABLED !== "true") return NextResponse.json({ error: "Live charges are disabled. Verify test-mode checkout, webhooks, tax settings, cancellations and refunds before enabling live payments." }, { status: 503 });
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Sign in before starting checkout." }, { status: 401 });
