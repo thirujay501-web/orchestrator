@@ -44,7 +44,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 
 - **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower.
 - **Mossfall settlement:** five greybox buildings, a campfire, Elder Mara, Scout Ilyra and Tovin the Smith. NPC interactions unlock class paths and provide vendor/crafting access.
-- **Drowned Hollow:** cave entrance, enclosed Sunken Court boss arena, collision-backed perimeter walls and pillars, rune-lit corners, a separated player entry point and the Hollow Regent boss.
+- **Drowned Hollow:** sealed cave entrance that unlocks after the three-guardian shrine turn-in, enclosed Sunken Court boss arena, collision-backed perimeter walls and pillars, rune-lit corners, a separated player entry point and the Hollow Regent boss. Defeating the Regent completes Chapter I.
 - **Emberfall Highlands:** a connected volcanic region with Cinderfang and Basalt Brute.
 - **Ashen Coast:** a connected coastal region with Salt Wraith and Drowned Marauder.
 - **World event:** the Blight Warden appears in Emberfall on a timed cycle. Defeating it grants a larger reward; members of the Mossfall Wardens guild who are online receive a small participation reward.
@@ -53,7 +53,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 ## Combat, inventory and progression
 
 - Host-authoritative movement and enemy simulation, remote interpolation and up to eight peers per test server.
-- Three grove guardians, region enemies, Hollow Regent and timed Blight Warden. The opening quest counts only the three named Sunken Grove guardians; regional and boss kills grant their own rewards but cannot bypass that objective.
+- Three grove guardians, region enemies, Hollow Regent and timed Blight Warden. The opening quest counts only the three named Sunken Grove guardians; regional and boss kills grant their own rewards but cannot bypass that objective. Returning to the shrine unlocks Drowned Hollow; defeating the Hollow Regent completes Chapter I. Both progression flags persist with the character.
 - Fifteen class paths with four abilities each, resource costs, cooldowns, healing, guard, evasion, mark-and-strike and damage effects.
 - Class-specific basic attack scaling, weapon power, armor mitigation, procedural locomotion/attack animations, coloured armour silhouettes and weapon profiles that distinguish staves, bows, polearms, daggers, maces and blades.
 - Inventory with moss bark, iron shards and healing tonics; enemy drops and gold rewards.
