@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type PlanKey = "creator" | "business" | "factory" | "wealth" | "property";
 type StripeSubscription = {
   id: string; customer: string | { id: string }; status: string;
   current_period_end?: number; cancel_at_period_end?: boolean;
@@ -12,6 +13,14 @@ type StripeSubscription = {
   items?: { data?: Array<{ price?: { id?: string } }> };
 };
 type StripeEvent = { id: string; type: string; created: number; data: { object: Record<string, unknown> } };
+
+const PRICE_ENV: Record<PlanKey, string> = {
+  creator: "STRIPE_PRICE_CREATOR_PRO_CAD",
+  business: "STRIPE_PRICE_BUSINESS_PRO_CAD",
+  factory: "STRIPE_PRICE_FACTORY_PRO_CAD",
+  wealth: "STRIPE_PRICE_WEALTH_PRO_CAD",
+  property: "STRIPE_PRICE_PROPERTY_PRO_CAD",
+};
 
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -42,6 +51,15 @@ async function retrieveSubscription(id: string, secret: string): Promise<StripeS
   return result as StripeSubscription;
 }
 
+function resolvePlanKey(metadataPlan: string | undefined, priceId: string | null): PlanKey {
+  const allowed: PlanKey[] = ["creator", "business", "factory", "wealth", "property"];
+  if (metadataPlan && allowed.includes(metadataPlan as PlanKey)) return metadataPlan as PlanKey;
+  const match = (Object.entries(PRICE_ENV) as Array<[PlanKey, string]>)
+    .find(([, envName]) => priceId && process.env[envName] === priceId);
+  if (match) return match[0];
+  throw new Error("Stripe subscription could not be mapped to a configured Orchestrator plan.");
+}
+
 export async function POST(request: Request) {
   const signingSecret = process.env.STRIPE_WEBHOOK_SECRET;
   const stripeSecret = process.env.STRIPE_SECRET_KEY;
@@ -64,41 +82,55 @@ export async function POST(request: Request) {
     if (event.type.startsWith("customer.subscription.")) {
       subscription = event.data.object as unknown as StripeSubscription;
     } else if (event.type === "checkout.session.completed") {
-      const session = event.data.object as { mode?: string; subscription?: string | { id: string }; metadata?: Record<string,string> };
+      const session = event.data.object as { mode?: string; subscription?: string | { id: string } };
       const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
       if (session.mode === "subscription" && subscriptionId) subscription = await retrieveSubscription(subscriptionId, stripeSecret);
     }
 
     if (subscription) {
       const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
+      const priceId = subscription.items?.data?.[0]?.price?.id ?? null;
       let userId = subscription.metadata?.user_id;
-      if (!userId) {
-        const { data: existing } = await db.from("billing_subscriptions").select("user_id")
-          .eq("stripe_subscription_id", subscription.id).maybeSingle();
-        userId = existing?.user_id;
+      let workspaceId = subscription.metadata?.workspace_id;
+      let planKey: PlanKey | null = null;
+
+      const { data: existing, error: existingError } = await db.from("workspace_subscriptions")
+        .select("user_id,workspace_id,plan_key,stripe_event_created")
+        .eq("stripe_subscription_id", subscription.id).maybeSingle();
+      if (existingError) throw existingError;
+      if (!userId) userId = existing?.user_id;
+      if (!workspaceId) workspaceId = existing?.workspace_id;
+      planKey = resolvePlanKey(subscription.metadata?.plan || existing?.plan_key, priceId);
+
+      if (!userId) throw new Error("Stripe subscription metadata is missing the Orchestrator user ID.");
+      if (!workspaceId) {
+        const { data: workspace, error } = await db.from("workspaces").select("id")
+          .eq("owner_id", userId).order("created_at", { ascending: true }).limit(1).maybeSingle();
+        if (error) throw error;
+        workspaceId = workspace?.id;
       }
-      if (userId) {
-        const { data: current } = await db.from("billing_subscriptions").select("stripe_event_created")
-          .eq("user_id", userId).maybeSingle();
-        if (!current || Number(current.stripe_event_created ?? 0) <= event.created) {
-          const priceId = subscription.items?.data?.[0]?.price?.id ?? null;
-          const { error } = await db.from("billing_subscriptions").upsert({
-            user_id: userId,
-            stripe_customer_id: customerId,
-            stripe_subscription_id: subscription.id,
-            status: subscription.status,
-            price_id: priceId,
-            current_period_end: subscription.current_period_end ? new Date(subscription.current_period_end * 1000).toISOString() : null,
-            cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
-            stripe_event_created: event.created,
-            updated_at: new Date().toISOString(),
-          }, { onConflict: "user_id" });
-          if (error) throw error;
-        }
+      if (!workspaceId) throw new Error("No Orchestrator workspace could be matched to this Stripe subscription.");
+
+      if (!existing || Number(existing.stripe_event_created ?? 0) <= event.created) {
+        const { error } = await db.from("workspace_subscriptions").upsert({
+          workspace_id: workspaceId,
+          user_id: userId,
+          stripe_customer_id: customerId,
+          stripe_subscription_id: subscription.id,
+          plan_key: planKey,
+          status: subscription.status,
+          price_id: priceId,
+          current_period_end: subscription.current_period_end ? new Date(subscription.current_period_end * 1000).toISOString() : null,
+          cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+          stripe_event_created: event.created,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "stripe_subscription_id" });
+        if (error) throw error;
       }
     }
 
-    const { error: eventError } = await db.from("stripe_webhook_events").insert({ id: event.id, type: event.type, processed_at: new Date().toISOString() });
+    const { error: eventError } = await db.from("stripe_webhook_events")
+      .insert({ id: event.id, type: event.type, processed_at: new Date().toISOString() });
     if (eventError && eventError.code !== "23505") throw eventError;
     return NextResponse.json({ received: true });
   } catch (error) {
