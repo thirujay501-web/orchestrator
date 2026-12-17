@@ -153,6 +153,8 @@ app.post("/api/integrations/snaptrade/orders/reconcile",async c=>{
  if(!/^[0-9a-f-]{36}$/i.test(accountId))return c.json({error:"Invalid account ID."},400);
  const sql=neon(c.env.DATABASE_URL);
  try{
+  const claim=await sql`INSERT INTO snaptrade_order_reconciliation_state(user_id,account_id,last_attempt_at) VALUES(${userId},${accountId},now()) ON CONFLICT(user_id,account_id) DO UPDATE SET last_attempt_at=now() WHERE snaptrade_order_reconciliation_state.last_attempt_at<now()-interval '15 seconds' RETURNING account_id`;
+  if(!claim.length)return c.json({error:"Order history was just checked. Wait at least 15 seconds before refreshing again."},429);
   const providerOrders=await fetchSnapTradeAccountOrders(c.env,accountId,30);
   const local=await sql`SELECT id,order_result FROM snaptrade_order_previews WHERE user_id=${userId} AND account_id=${accountId} AND order_result IS NOT NULL`;
   let matched=0;
@@ -178,11 +180,15 @@ app.post("/api/integrations/snaptrade/sync",async c=>{
  const userId=c.get("userId");
  if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured as Cloudflare Worker secrets."},503);
  if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured for this Orchestrator user."},403);
+ const sql=neon(c.env.DATABASE_URL);
  try{
+  const cached=await sql`SELECT snapshot,synced_at FROM brokerage_sync_snapshots WHERE user_id=${userId} AND provider='snaptrade' LIMIT 1`;
+  if(cached.length&&Date.now()-new Date(cached[0].synced_at).getTime()<5*60*1000){
+   return c.json({ok:true,cached:true,syncedAt:cached[0].synced_at,connectionCount:cached[0].snapshot?.connectionCount??0,accountCount:cached[0].snapshot?.accountCount??0,snapshot:cached[0].snapshot});
+  }
   const snapshot=await fetchSnapTradeSnapshot(c.env);
-  const sql=neon(c.env.DATABASE_URL);
   await sql`INSERT INTO brokerage_sync_snapshots(user_id,provider,snapshot,synced_at) VALUES(${userId},'snaptrade',${JSON.stringify(snapshot)}::jsonb,now()) ON CONFLICT(user_id,provider) DO UPDATE SET snapshot=EXCLUDED.snapshot,synced_at=now()`;
-  return c.json({ok:true,syncedAt:snapshot.fetchedAt,connectionCount:snapshot.connectionCount,accountCount:snapshot.accountCount,snapshot});
+  return c.json({ok:true,cached:false,syncedAt:snapshot.fetchedAt,connectionCount:snapshot.connectionCount,accountCount:snapshot.accountCount,snapshot});
  }catch(error){return c.json({error:error instanceof Error?error.message:"SnapTrade sync failed"},502)}
 });
 app.get("/api/integrations/snaptrade/snapshot",async c=>{
