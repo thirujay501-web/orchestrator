@@ -143,3 +143,8 @@ export async function previewValuEdgeBacktest(env:Env,symbol:string,lookbackYear
 export async function runValuEdgeBacktest(env:Env,input:{symbol:string;config:Json;strategy:Json;previewFingerprint:string;requestId:string},accessToken?:string){
  return callValuEdgeTool(env,"trading","run_backtest",{symbol:input.symbol,config:input.config,strategy:input.strategy,preview_fingerprint:input.previewFingerprint,request_id:input.requestId},accessToken);
 }
+
+export async function getValuEdgeQuotes(env:Env,symbols:string[],accessToken?:string){
+ if(!symbols.length||symbols.length>8)throw new Error("Provide between 1 and 8 listings.");
+ return callValuEdgeTool(env,"market-data","get_stock_quotes",{symbols},accessToken);
+}
