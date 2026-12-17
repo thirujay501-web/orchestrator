@@ -13,6 +13,7 @@ import WorkflowRail from "./workflow-rail";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 import IntegrationsWorkspace from "./integrations-workspace";
 import ApplicationLibrary from "./application-library";
+import PropertyFinanceDesk from "./property-finance";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
@@ -67,6 +68,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   if (active === "ai") return <section className="module-page"><AiAssistant getAccessToken={getAccessToken} /></section>;
   if (active === "guides") return <DecisionGuides />;
   if (active === "library") return <ApplicationLibrary onOpen={onNavigate} />;
+  if (active === "property") return <PropertyFinanceDesk records={records.property ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} onNavigate={onNavigate} getAccessToken={getAccessToken} /></section>;
   if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
