@@ -28,6 +28,7 @@ var class_label: Label
 var class_by_peer: Dictionary = {}
 var class_resource: Dictionary = {}
 var skill_cooldowns: Dictionary = {}
+var marked_enemies: Dictionary = {}
 var guard_until: Dictionary = {}
 var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
 var story_flags_by_peer: Dictionary = {}
@@ -91,6 +92,10 @@ func _physics_process(delta: float) -> void:
 			ability_clock = 0.0
 			for resource_id in class_resource.keys():
 				class_resource[resource_id] = min(100.0, float(class_resource[resource_id]) + 5.0)
+				if int(resource_id) == 1:
+					_update_class_ui()
+				elif int(resource_id) > 1:
+					rpc_id(int(resource_id), "receive_resource", int(class_resource[resource_id]))
 		for raw_id in avatars.keys():
 			var peer_id := int(raw_id)
 			var avatar: GrovePlayer = avatars[peer_id]
@@ -411,6 +416,10 @@ func _server_attack(peer_id: int) -> void:
 	if best_id == -1:
 		_send_hint(peer_id, "No enemy in range · move closer and face your target")
 		return
+	var mark_key := "%d:%d" % [peer_id, best_id]
+	if float(marked_enemies.get(mark_key, 0.0)) > now:
+		attack_damage = int(ceil(float(attack_damage) * 1.5))
+		marked_enemies.erase(mark_key)
 	_trigger_attack_animation(peer_id)
 	var enemy: Dictionary = enemies[best_id]
 	enemy.hp = max(0, int(enemy.hp) - attack_damage)
@@ -1092,6 +1101,11 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 	elif kind == "resource":
 		class_resource[peer_id] = min(100.0, float(class_resource[peer_id]) + 35.0)
 		_send_hint(peer_id, "%s · resource restored" % skill.name)
+	elif kind == "evade":
+		var retreat := Vector3(-sin(avatar.rotation.y), 0.0, -cos(avatar.rotation.y))
+		avatar.global_position += retreat * 3.0
+		guard_until[peer_id] = now + 2.0
+		_send_hint(peer_id, "%s · evaded and repositioned" % skill.name)
 	else:
 		var best_id := -1
 		var best_distance := 32.0 if kind in ["magic", "ranged", "root", "dot", "drain", "mark", "summon"] else 5.0
@@ -1114,6 +1128,7 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 		var multiplier := float(skill.get("power", 1.0))
 		if kind == "mark":
 			multiplier = 0.0
+			marked_enemies["%d:%d" % [peer_id, best_id]] = now + 10.0
 			_send_hint(peer_id, "%s · target exposed to your next strike" % skill.name)
 		elif kind == "summon":
 			multiplier *= 1.2
@@ -1149,6 +1164,11 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			_broadcast_player_progress(peer_id)
 			rpc("enemy_defeated", best_id)
 		rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
+	if peer_id == multiplayer.get_unique_id():
+		_update_class_ui()
+	else:
+		rpc_id(peer_id, "receive_resource", int(class_resource[peer_id]))
+	_save_peer_character(peer_id)
 	_update_class_ui()
 
 
@@ -1541,3 +1561,10 @@ func _trigger_attack_animation(peer_id: int) -> void:
 func play_combat_animation(peer_id: int) -> void:
 	if avatars.has(peer_id):
 		(avatars[peer_id] as GrovePlayer).play_attack_animation()
+
+
+@rpc("authority", "call_remote", "unreliable")
+func receive_resource(value: int) -> void:
+	var peer_id := multiplayer.get_unique_id()
+	class_resource[peer_id] = clampf(float(value), 0.0, 100.0)
+	_update_class_ui()
