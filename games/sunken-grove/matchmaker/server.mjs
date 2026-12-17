@@ -76,9 +76,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && ticketRoute) {
     const session = sessions.get(ticketRoute[1]);
     if (!session) return send(res, 404, { error: "Session not found or expired." });
+    if (session.players >= session.capacity) return send(res, 409, { error: "This co-op world is full." });
     const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     const user = await verifySupabaseToken(token);
     if (!user) return send(res, 401, { error: "Supabase account session is invalid or expired." });
+    const alreadyConnected = [...accounts.values()].some(account => account.session_id === session.id && account.user_id === user.id);
+    const alreadyReserved = [...tickets.values()].some(pending => pending.session_id === session.id && pending.user_id === user.id && pending.expires_at > Date.now());
+    if (alreadyConnected || alreadyReserved) return send(res, 409, { error: "This account already has a player or pending join ticket in that world." });
     const ticket = randomUUID();
     tickets.set(ticket, { session_id: session.id, user_id: user.id, token, expires_at: Date.now() + 60000 });
     return send(res, 201, { ticket, expires_in: 60 });
