@@ -108,4 +108,8 @@ export async function acknowledgeInternalChanges(entityIds: string[]): Promise<v
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = tx.onabort = () => { db.close(); resolve(); };
   });
+  try {
+    const current = JSON.parse(localStorage.getItem(OUTBOX_FALLBACK_KEY) ?? "[]") as PendingChange[];
+    localStorage.setItem(OUTBOX_FALLBACK_KEY, JSON.stringify(current.filter((item) => !entityIds.includes(item.entityId))));
+  } catch { /* Keep IndexedDB as the durable primary queue. */ }
 }
