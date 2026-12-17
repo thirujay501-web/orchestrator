@@ -1,0 +1,28 @@
+name: Godot validation
+
+on:
+  pull_request:
+    paths:
+      - "games/sunken-grove/**"
+      - ".github/workflows/godot-validation.yml"
+  workflow_dispatch:
+
+jobs:
+  import-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.3
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          curl -L --fail --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -o /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
+          echo "/tmp/godot" >> "$GITHUB_PATH"
+      - name: Import project and parse scripts
+        run: Godot_v4.3-stable_linux.x86_64 --headless --editor --path games/sunken-grove --quit
+      - name: Launch scene smoke test
+        run: Godot_v4.3-stable_linux.x86_64 --headless --path games/sunken-grove --quit-after 5
