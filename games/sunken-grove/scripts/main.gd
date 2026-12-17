@@ -1612,25 +1612,126 @@ func _on_matchmaking_status(message: String) -> void:
 
 
 func _build_expansion_regions() -> void:
-	_add_region_patch(Vector3(120, -0.45, -60), Vector2(78, 78), Color(0.24, 0.13, 0.09), "EMBERFALL HIGHLANDS", Color(0.98, 0.46, 0.18))
-	_add_region_patch(Vector3(-120, -0.45, 120), Vector2(78, 78), Color(0.10, 0.16, 0.20), "ASHEN COAST", Color(0.32, 0.68, 0.78))
+	# Emberfall is a broken volcanic shelf: basalt ridges, cooled lava channels,
+	# crystal vents and a ruined watch-fort. Keep the portal and enemy lanes open.
+	_add_region_patch(Vector3(120, -0.45, -60), Vector2(78, 78), Color(0.19, 0.105, 0.075), "EMBERFALL HIGHLANDS", Color(0.98, 0.46, 0.18))
 	_add_label("EMBERFALL PORTAL [E]", Vector3(-36, 5, -42), 18, Color(0.98, 0.65, 0.3))
 	_add_label("ASHEN COAST · PORTAL [E]", Vector3(120, 5, -30), 18, Color(0.62, 0.84, 0.9))
 	_add_label("RETURN TO THE GROVE [E]", Vector3(-120, 5, 80), 18, Color(0.62, 0.84, 0.9))
-	for index in range(7):
-		var crystal := MeshInstance3D.new()
-		var crystal_mesh := PrismMesh.new()
-		crystal_mesh.size = Vector3(1.2, 3.2 + float(index % 3), 1.2)
-		crystal.mesh = crystal_mesh
-		crystal.position = Vector3(110 + float(index % 4) * 7.0, 1.6, -76 + float(index / 4) * 12.0)
-		var crystal_mat := StandardMaterial3D.new()
-		crystal_mat.albedo_color = Color(0.68, 0.25, 0.12)
-		crystal_mat.emission_enabled = true
-		crystal_mat.emission = Color(0.28, 0.06, 0.015)
-		crystal.material_override = crystal_mat
-		add_child(crystal)
+
+	var basalt := _region_material(Color(0.105, 0.085, 0.085))
+	var scorched := _region_material(Color(0.28, 0.12, 0.075))
+	var ember := _region_material(Color(0.95, 0.22, 0.045), true)
+	for ridge in [
+		{"p": Vector3(91, 3.2, -76), "s": Vector3(13, 7, 8)},
+		{"p": Vector3(151, 3.8, -79), "s": Vector3(15, 8, 9)},
+		{"p": Vector3(158, 2.5, -38), "s": Vector3(10, 5, 14)},
+		{"p": Vector3(91, 2.4, -38), "s": Vector3(11, 5, 12)}
+	]:
+		_add_region_block(ridge.p, ridge.s, basalt, true)
+	for index in range(5):
+		var shard := MeshInstance3D.new()
+		var shard_mesh := PrismMesh.new()
+		shard_mesh.size = Vector3(1.4, 4.0 + float(index % 3) * 1.4, 1.5)
+		shard.mesh = shard_mesh
+		shard.position = Vector3(106 + float(index) * 8.0, shard_mesh.size.y * 0.5, -82 + float(index % 2) * 9.0)
+		shard.rotation_degrees.z = -8.0 + float(index % 3) * 7.0
+		shard.material_override = scorched
+		add_child(shard)
+	# Thin emissive lava seams read clearly without blocking player movement.
+	for seam in [
+		{"p": Vector3(119, 0.015, -82), "s": Vector3(43, 0.035, 1.2)},
+		{"p": Vector3(143, 0.02, -49), "s": Vector3(1.0, 0.04, 28)},
+		{"p": Vector3(103, 0.02, -30), "s": Vector3(25, 0.04, 0.9)}
+	]:
+		_add_region_block(seam.p, seam.s, ember, false)
+	_add_region_block(Vector3(145, 1.2, -15), Vector3(13, 2.4, 9), basalt, true)
+	_add_region_block(Vector3(145, 2.65, -15), Vector3(14, 0.6, 10), scorched, false)
+	_add_label("CINDERWATCH RUINS", Vector3(145, 5, -22), 15, Color(1.0, 0.62, 0.35))
+	for vent_position in [Vector3(105, 0, -52), Vector3(151, 0, -60), Vector3(130, 0, -87)]:
+		_add_region_vent(vent_position, Color(1.0, 0.28, 0.08))
+
+	# Ashen Coast: tidal flats, a cold-water inlet, sea stacks, a wreck and a
+	# timber landing. The central beach remains open for combat and exploration.
+	_add_region_patch(Vector3(-120, -0.44, 120), Vector2(78, 78), Color(0.42, 0.36, 0.28), "ASHEN COAST", Color(0.32, 0.68, 0.78))
+	var sand := _region_material(Color(0.52, 0.45, 0.34))
+	var cliff := _region_material(Color(0.19, 0.25, 0.28))
+	var water := _region_material(Color(0.035, 0.22, 0.28), true)
+	var timber := _region_material(Color(0.25, 0.16, 0.11))
+	_add_region_block(Vector3(-151, 0.1, 112), Vector3(15, 1.0, 30), sand, false)
+	_add_region_block(Vector3(-91, 0.1, 145), Vector3(18, 1.0, 23), sand, false)
+	_add_region_block(Vector3(-120, -0.02, 153), Vector3(65, 0.08, 13), water, false)
+	for stack in [
+		{"p": Vector3(-151, 3.2, 145), "s": Vector3(9, 6.4, 8)},
+		{"p": Vector3(-91, 4.0, 105), "s": Vector3(11, 8, 10)},
+		{"p": Vector3(-103, 2.4, 85), "s": Vector3(15, 4.8, 8)},
+		{"p": Vector3(-151, 2.6, 83), "s": Vector3(12, 5.2, 9)}
+	]:
+		_add_region_block(stack.p, stack.s, cliff, true)
+	# Shipwreck hull and snapped mast.
+	_add_region_block(Vector3(-137, 1.0, 139), Vector3(17, 2.0, 5), timber, true)
+	_add_region_block(Vector3(-137, 2.6, 139), Vector3(12, 1.2, 4), cliff, false)
+	_add_region_block(Vector3(-137, 5.0, 139), Vector3(0.65, 6.0, 0.65), timber, false)
+	_add_label("THE WRECK OF THE GREYFIN", Vector3(-137, 8.5, 139), 14, Color(0.75, 0.86, 0.88))
+	# Broken pier, with visible supports and a clear walkway.
+	_add_region_block(Vector3(-107, 0.7, 132), Vector3(18, 0.8, 4), timber, true)
+	for post_x in [-115.0, -109.0, -103.0]:
+		_add_region_block(Vector3(post_x, 0.0, 132), Vector3(0.7, 2.0, 0.7), timber, true)
+	_add_label("TIDEBREAK LANDING", Vector3(-107, 3.0, 126), 14, Color(0.73, 0.84, 0.86))
+	for rock_position in [Vector3(-97, 0, 125), Vector3(-145, 0, 96), Vector3(-128, 0, 91), Vector3(-96, 0, 158)]:
+		_add_region_vent(rock_position, Color(0.18, 0.48, 0.56))
 	_add_npc("Wyrmkeeper Sera", Vector3(124, 0, -30), Color(0.78, 0.36, 0.19))
 	_add_npc("Tidewatcher Neris", Vector3(-135, 0, 95), Color(0.36, 0.65, 0.72))
+
+func _region_material(tint: Color, emissive: bool = false) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.94
+	if emissive:
+		material.emission_enabled = true
+		material.emission = tint
+		material.emission_energy_multiplier = 1.4
+	return material
+
+func _add_region_block(at: Vector3, size: Vector3, material: StandardMaterial3D, solid: bool) -> void:
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = at
+		var visual := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		visual.mesh = mesh
+		visual.material_override = material
+		body.add_child(visual)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		body.add_child(collision)
+		add_child(body)
+	else:
+		var visual := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		visual.mesh = mesh
+		visual.position = at
+		visual.material_override = material
+		add_child(visual)
+
+func _add_region_vent(at: Vector3, tint: Color) -> void:
+	var rock := MeshInstance3D.new()
+	var rock_mesh := PrismMesh.new()
+	rock_mesh.size = Vector3(2.2, 2.0, 2.0)
+	rock.mesh = rock_mesh
+	rock.position = at + Vector3(0, 1.0, 0)
+	rock.material_override = _region_material(Color(0.16, 0.18, 0.18))
+	add_child(rock)
+	var glow := OmniLight3D.new()
+	glow.position = at + Vector3(0, 1.3, 0)
+	glow.light_color = tint
+	glow.light_energy = 1.25
+	glow.omni_range = 8.0
+	add_child(glow)
 
 func _add_region_patch(at: Vector3, size: Vector2, tint: Color, title: String, light_tint: Color) -> void:
 	var patch := MeshInstance3D.new()
@@ -1650,6 +1751,7 @@ func _add_region_patch(at: Vector3, size: Vector2, tint: Color, title: String, l
 	gate.light_energy = 1.8
 	gate.omni_range = 14.0
 	add_child(gate)
+
 
 func _start_world_event() -> void:
 	world_event_active = true
