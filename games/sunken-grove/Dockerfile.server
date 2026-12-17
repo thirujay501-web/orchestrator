@@ -8,10 +8,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpulse0 && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/godot && \
     curl -fsSL --retry 3 \
-      "https://github.com/godotengine/godot/releases/download/\${GODOT_VERSION}-stable/Godot_v\${GODOT_VERSION}-stable_linux.x86_64.zip" \
+      "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" \
       -o /tmp/godot.zip && \
     unzip /tmp/godot.zip -d /opt/godot && \
-    chmod +x /opt/godot/Godot_v\${GODOT_VERSION}-stable_linux.x86_64 && \
+    chmod +x /opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 && \
     rm /tmp/godot.zip
 
 WORKDIR /opt/sunken-grove
