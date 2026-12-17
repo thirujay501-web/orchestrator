@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const ISSUER = "https://axmttnzfvzsfhcruhmce.supabase.co/auth/v1";
 const RESOURCES: Record<ValuEdgeResource,string> = {
-  "market-data": "https://valuedge.app/mcp/market-data",
+  "market-data": "https://valuedge.app/mcp",
   trading: "https://valuedge.app/mcp/trading",
 };
 
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     url.searchParams.set("client_id", process.env.VALUEDGE_OAUTH_CLIENT_ID || "ddd49fea-6345-4f66-8687-4735b599e220");
     url.searchParams.set("redirect_uri", makeValuEdgeRedirectUri());
     url.searchParams.set("response_type", "code");
-    url.searchParams.set("scope", "openid profile offline_access");
+    url.searchParams.set("scope", "openid profile");
     url.searchParams.set("state", state);
     url.searchParams.set("code_challenge", challenge);
     url.searchParams.set("code_challenge_method", "S256");
