@@ -115,7 +115,7 @@ export default function Home() {
   const updateStatus = (key: string,id: string,status: string) => cloud.updateStatus(key, id, status);
   const total = Object.values(records).reduce((sum,items) => sum+items.length,0);
   const activeWorkflows = (records.automations??[]).filter((x) => x.status!=="Done" && x.status!=="Archived").length;
-  const statValues = [{label:"Workspace records",value:String(total),note:user?"Local cache + cloud sync":"Local browser backup",icon:"▦"},{label:"Workflow plans",value:String(activeWorkflows),note:"Revenue Engine has a secure job ledger",icon:"⟳"},{label:"Provider directory",value:"10",note:"Connected, pending and manual services",icon:"◎"},{label:"Workspace health",value:user && cloudStatus==="Synced to Supabase" ? "Cloud synced" : user ? "Sync issue" : "Local only",note:cloudStatus,icon:"◉"}];
+  const statValues = [{label:"Workspace records",value:String(total),note:user?"Local cache + cloud sync":"Local browser backup",icon:"▦"},{label:"Saved workflow notes",value:String(activeWorkflows),note:"Revenue Engine runs are tracked separately",icon:"⟳"},{label:"Provider directory",value:"10",note:"Connected, pending and manual services",icon:"◎"},{label:"Workspace health",value:user && cloudStatus==="Synced to Supabase" ? "Cloud synced" : user ? "Sync issue" : "Local only",note:cloudStatus,icon:"◉"}];
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
       <div className="brand-row"><div className="brand-symbol">O</div><div><div className="brand-name">ORCHESTRATOR</div><div className="brand-caption">AI BUSINESS SUITE</div></div><button className="mobile-close" onClick={() => setMobileOpen(false)}>×</button></div>
