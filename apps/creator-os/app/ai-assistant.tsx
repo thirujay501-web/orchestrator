@@ -13,7 +13,7 @@ const modelOptions = [
   },
 ] as const;
 
-export default function AiAssistant() {
+export default function AiAssistant({ getAccessToken }: { getAccessToken: () => Promise<string | null> }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState<string>("google/gemini-2.5-flash-lite");
@@ -25,6 +25,11 @@ export default function AiAssistant() {
     event.preventDefault();
     const content = prompt.trim();
     if (!content || busy) return;
+    const token = await getAccessToken();
+    if (!token) {
+      setError("Sign in to Orchestrator before using the AI assistant.");
+      return;
+    }
     const next = [...messages, { role: "user" as const, content }].slice(-6);
     setMessages(next);
     setPrompt("");
@@ -33,7 +38,7 @@ export default function AiAssistant() {
     try {
       const response = await fetch("/api/ai", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ model, messages: next }),
       });
       const data = await response.json();
