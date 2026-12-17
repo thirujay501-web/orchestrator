@@ -6,6 +6,7 @@ on:
       - feat/phase1-3-supabase-inngest
     paths:
       - "games/sunken-grove/**"
+      - "scripts/validate_sunken_grove.py"
       - ".github/workflows/godot-validation.yml"
   pull_request:
     paths:
