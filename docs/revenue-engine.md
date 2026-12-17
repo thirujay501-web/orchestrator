@@ -33,6 +33,20 @@ Required annual revenue depends on the achieved net margin:
 
 These are arithmetic scenarios, not a forecast. The company must define whether its target is profit before or after corporate income tax, and reconcile revenue, refunds, chargebacks, cost of delivery, payroll, software, marketing, overhead, financing and tax with professional accounting support.
 
+## Existing Orchestrator CAD subscriptions
+
+The connected live Stripe account currently has these active recurring monthly prices:
+
+| Product | Price |
+|---|---:|
+| Creator Pro | CAD $14.99/month |
+| Business Pro | CAD $24.99/month |
+| Factory Pro | CAD $39.99/month |
+| Wealth Pro | CAD $19.99/month |
+| Property Pro | CAD $29.99/month |
+
+These prices were read from the connected Stripe account's active CAD recurring Prices and matched to the five production Vercel Price ID variables. They are product subscription prices, not a forecast of sales or profit. The live-payment kill switch is currently off.
+
 ## Stripe billing setup
 
 Server-side environment variables:
@@ -64,7 +78,7 @@ Subscribe it to at least:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-Existing Vercel configuration has the five CAD product Price ID variables and Stripe secret/webhook variables in Production; the `STRIPE_LIVE_CHARGES_ENABLED` kill switch is currently `false`. The checkout endpoint blocks live-mode charges while that switch is false. Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
+Existing Vercel configuration has the five CAD product Price ID variables and Stripe secret/webhook variables in Production; the `STRIPE_LIVE_CHARGES_ENABLED` kill switch is currently `false`. The checkout endpoint blocks live-mode charges while that switch is false. The connected live Stripe account currently has no webhook endpoints registered, so subscription synchronization is not live yet. Register the endpoint only after the code is deployed and the matching webhook secret is installed. Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
 
 ## Automation prerequisites
 
