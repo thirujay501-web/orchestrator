@@ -784,6 +784,7 @@ func _build_world() -> void:
 	_add_landmark(Vector3(30, 0, 24), "Mossfall Outpost", Color(0.55, 0.39, 0.25), Vector3(5.0, 2.6, 4.0))
 	_add_landmark(Vector3(-36, 0, -42), "The Old Watchtower", Color(0.38, 0.46, 0.53), Vector3(3.0, 7.0, 3.0))
 	_add_trees()
+	_build_grove_landmarks()
 	_build_mossfall_settlement()
 	_build_sunken_cave()
 	_build_expansion_regions()
@@ -791,6 +792,38 @@ func _build_world() -> void:
 	_add_label("WAYFARER'S SHRINE", Vector3(0, 4.4, -18), 18, Color(0.78, 0.88, 0.78))
 	_add_label("MOSSFALL OUTPOST", Vector3(30, 4.0, 24), 18, Color(0.9, 0.75, 0.55))
 	_add_label("OLD WATCHTOWER", Vector3(-36, 8.0, -42), 18, Color(0.7, 0.8, 0.9))
+
+func _build_grove_landmarks() -> void:
+	var old_stone := _region_material(Color(0.25, 0.31, 0.29))
+	var moss_stone := _region_material(Color(0.19, 0.27, 0.22))
+	var water := _region_material(Color(0.055, 0.24, 0.22), true)
+	var wood := _region_material(Color(0.25, 0.17, 0.12))
+	# A shallow creek and a timber crossing give the central forest a readable route.
+	_add_region_block(Vector3(68, -0.015, 8), Vector3(5, 0.05, 76), water, false)
+	_add_region_block(Vector3(68, 0.45, 8), Vector3(9, 0.8, 5), wood, true)
+	for x in [64.5, 71.5]:
+		for z in [6.0, 10.0]:
+			_add_region_block(Vector3(x, 0.0, z), Vector3(0.55, 1.2, 0.55), wood, true)
+	_add_label("OLD ROOTBRIDGE", Vector3(68, 3.0, 1), 13, Color(0.68, 0.83, 0.7))
+	# A moss-covered standing-stone ring marks an optional exploration landmark.
+	for index in range(8):
+		var angle := TAU * float(index) / 8.0
+		var stone_position := Vector3(-76 + cos(angle) * 8.0, 1.4, -18 + sin(angle) * 8.0)
+		_add_region_block(stone_position, Vector3(1.5, 2.8 + float(index % 3) * 0.5, 1.2), old_stone, true)
+	_add_region_block(Vector3(-76, 0.3, -18), Vector3(8, 0.5, 8), moss_stone, false)
+	_add_label("THE MOSSEN CIRCLE", Vector3(-76, 6.5, -30), 16, Color(0.69, 0.83, 0.68))
+	# An ancient hollow tree and a ruined woodland watch post create a distant skyline.
+	_add_region_block(Vector3(-82, 3.0, -88), Vector3(5.5, 6.0, 5.5), wood, true)
+	_add_region_block(Vector3(-82, 7.0, -88), Vector3(8.5, 2.0, 8.5), moss_stone, false)
+	_add_label("THE HOLLOWHEART", Vector3(-82, 11, -88), 17, Color(0.71, 0.84, 0.68))
+	for ruin in [
+		{"p": Vector3(72, 1.8, -102), "s": Vector3(15, 3.6, 1.2)},
+		{"p": Vector3(65, 2.4, -109), "s": Vector3(1.2, 4.8, 12)},
+		{"p": Vector3(80, 1.2, -109), "s": Vector3(1.2, 2.4, 12)}
+	]:
+		_add_region_block(ruin.p, ruin.s, old_stone, true)
+	_add_label("THE OVERGROWN WAYSTATION", Vector3(72, 6.5, -116), 15, Color(0.72, 0.79, 0.68))
+
 
 func _add_trees() -> void:
 	var rng := RandomNumberGenerator.new()
