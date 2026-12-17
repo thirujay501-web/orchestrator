@@ -296,18 +296,18 @@ func _spawn_enemy(enemy_id: int, enemy_name: String, at: Vector3, health: int) -
 	root.position = at
 	var body := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
-	mesh.radius = 1.5 if enemy_id == 104 else 0.65
-	mesh.height = 4.8 if enemy_id == 104 else 2.1
+	mesh.radius = 1.8 if enemy_id in [104, 105] else 0.65
+	mesh.height = 5.2 if enemy_id in [104, 105] else 2.1
 	body.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.16, 0.035, 0.055) if enemy_id == 104 else (Color(0.45, 0.19, 0.16) if enemy_id != 103 else Color(0.34, 0.28, 0.48))
+	material.albedo_color = Color(0.55, 0.18, 0.035) if enemy_id == 105 else (Color(0.16, 0.035, 0.055) if enemy_id == 104 else (Color(0.45, 0.19, 0.16) if enemy_id != 103 else Color(0.34, 0.28, 0.48)))
 	material.roughness = 0.78
 	body.material_override = material
 	body.position.y = 1.05
 	root.add_child(body)
 	var marker := Label3D.new()
 	marker.text = "%s · %d HP" % [enemy_name, health]
-	marker.position.y = 5.0 if enemy_id == 104 else 2.5
+	marker.position.y = 5.5 if enemy_id in [104, 105] else 2.5
 	marker.font_size = 20
 	marker.modulate = Color(0.96, 0.76, 0.62)
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -417,16 +417,16 @@ func _server_attack(peer_id: int) -> void:
 		enemy.node.visible = false
 		enemy.respawn = 18.0
 		enemies[best_id] = enemy
-		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (250 if best_id == 104 else (50 if best_id == 103 else 25))
+		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (250 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25)))
 		if best_id == 104:
 			var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 			flags["grave_secret"] = true
 			flags["spirit_bond"] = true
 			story_flags_by_peer[peer_id] = flags
 		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
-		gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 0)) + (35 if best_id == 104 else 12)
+		gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 0)) + (75 if best_id == 105 else (35 if best_id == 104 else 12))
 		var drops: Dictionary = inventory_by_peer.get(peer_id, {})
-		drops["moss_bark"] = int(drops.get("moss_bark", 0)) + (2 if best_id == 104 else 1)
+		drops["moss_bark"] = int(drops.get("moss_bark", 0)) + (3 if best_id in [104, 105] else 1)
 		drops["iron_shard"] = int(drops.get("iron_shard", 0)) + (2 if best_id == 104 else 1)
 		inventory_by_peer[peer_id] = drops
 		_update_inventory_ui()
@@ -442,6 +442,21 @@ func _server_interact(peer_id: int) -> void:
 	if not multiplayer.is_server() or not avatars.has(peer_id):
 		return
 	var avatar: GrovePlayer = avatars[peer_id]
+	if avatar.global_position.distance_to(Vector3(-36, 0, -42)) < 8.0:
+		avatar.global_position = Vector3(120, 0.1, -60)
+		region_by_peer[peer_id] = "Emberfall Highlands"
+		_send_hint(peer_id, "Region discovered · Emberfall Highlands")
+		return
+	if avatar.global_position.distance_to(Vector3(120, 0, -30)) < 8.0:
+		avatar.global_position = Vector3(-120, 0.1, 120)
+		region_by_peer[peer_id] = "Ashen Coast"
+		_send_hint(peer_id, "Region discovered · Ashen Coast")
+		return
+	if avatar.global_position.distance_to(Vector3(-120, 0, 80)) < 8.0:
+		avatar.global_position = Vector3(0, 0.1, 8)
+		region_by_peer[peer_id] = "Sunken Grove"
+		_send_hint(peer_id, "Returned to the Sunken Grove")
+		return
 	if avatar.global_position.distance_to(Vector3(-58, 0, -66)) < 9.0:
 		avatar.global_position = Vector3(70, 0.1, 70)
 		_send_hint(peer_id, "Entered the Drowned Hollow · defeat the Hollow Regent")
@@ -1097,8 +1112,13 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 		_send_hint(peer_id, "%s · %d damage" % [skill.name, damage])
 		if int(enemy.hp) <= 0:
 			enemy.node.visible = false
-			enemy.respawn = 18.0
+			enemy.respawn = -1.0 if best_id == 105 else 18.0
 			enemies[best_id] = enemy
+			if best_id == 105:
+				world_event_active = false
+				world_event_clock = 0.0
+				for participant in avatars.keys():
+					_send_hint(int(participant), "WORLD EVENT COMPLETE · the Emberfall Blight Warden has fallen")
 			player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (50 if best_id == 103 else 25)
 			player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
 			_broadcast_player_progress(peer_id)
@@ -1384,3 +1404,59 @@ func _on_match_found(host: String, port: int, message: String) -> void:
 
 func _on_matchmaking_status(message: String) -> void:
 	_set_status(message)
+
+
+func _build_expansion_regions() -> void:
+	_add_region_patch(Vector3(120, -0.45, -60), Vector2(78, 78), Color(0.24, 0.13, 0.09), "EMBERFALL HIGHLANDS", Color(0.98, 0.46, 0.18))
+	_add_region_patch(Vector3(-120, -0.45, 120), Vector2(78, 78), Color(0.10, 0.16, 0.20), "ASHEN COAST", Color(0.32, 0.68, 0.78))
+	_add_label("EMBERFALL PORTAL [E]", Vector3(-36, 5, -42), 18, Color(0.98, 0.65, 0.3))
+	_add_label("ASHEN COAST · PORTAL [E]", Vector3(120, 5, -30), 18, Color(0.62, 0.84, 0.9))
+	_add_label("RETURN TO THE GROVE [E]", Vector3(-120, 5, 80), 18, Color(0.62, 0.84, 0.9))
+	for index in range(7):
+		var crystal := MeshInstance3D.new()
+		var crystal_mesh := PrismMesh.new()
+		crystal_mesh.size = Vector3(1.2, 3.2 + float(index % 3), 1.2)
+		crystal.mesh = crystal_mesh
+		crystal.position = Vector3(110 + float(index % 4) * 7.0, 1.6, -76 + float(index / 4) * 12.0)
+		var crystal_mat := StandardMaterial3D.new()
+		crystal_mat.albedo_color = Color(0.68, 0.25, 0.12)
+		crystal_mat.emission_enabled = true
+		crystal_mat.emission = Color(0.28, 0.06, 0.015)
+		crystal.material_override = crystal_mat
+		add_child(crystal)
+	_add_npc("Wyrmkeeper Sera", Vector3(124, 0, -30), Color(0.78, 0.36, 0.19))
+	_add_npc("Tidewatcher Neris", Vector3(-124, 0, 80), Color(0.36, 0.65, 0.72))
+
+func _add_region_patch(at: Vector3, size: Vector2, tint: Color, title: String, light_tint: Color) -> void:
+	var patch := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = size
+	patch.mesh = mesh
+	patch.position = at
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 1.0
+	patch.material_override = material
+	add_child(patch)
+	_add_label(title, at + Vector3(0, 8, -size.y * 0.38), 25, light_tint)
+	var gate := OmniLight3D.new()
+	gate.position = at + Vector3(0, 3, -size.y * 0.38)
+	gate.light_color = light_tint
+	gate.light_energy = 1.8
+	gate.omni_range = 14.0
+	add_child(gate)
+
+func _start_world_event() -> void:
+	world_event_active = true
+	if enemies.has(105):
+		var event_enemy: Dictionary = enemies[105]
+		event_enemy.hp = int(event_enemy.max_hp)
+		event_enemy.node.position = Vector3(120, 0, -95)
+		event_enemy.node.visible = true
+		event_enemy.respawn = -1.0
+		event_enemy.marker.text = "Blight Warden · %d HP" % event_enemy.hp
+		enemies[105] = event_enemy
+	else:
+		_spawn_enemy(105, "Blight Warden", Vector3(120, 0, -95), 30)
+	for peer_id in avatars.keys():
+		_send_hint(int(peer_id), "WORLD EVENT · Blight Warden awakened in Emberfall Highlands!")
