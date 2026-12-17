@@ -24,6 +24,7 @@ export default function Integrations(){
  const [symbols,setSymbols]=useState<SnapSymbol[]>([]);
  const [searchQuery,setSearchQuery]=useState("");
  const [selectedSymbol,setSelectedSymbol]=useState<SnapSymbol|null>(null);
+ const [quote,setQuote]=useState<unknown|null>(null);
  const [accountId,setAccountId]=useState("");
  const [units,setUnits]=useState("1");
  const [limitPrice,setLimitPrice]=useState("");
@@ -70,6 +71,13 @@ export default function Integrations(){
   setBusy("symbols");setMessage("");setSymbols([]);setSelectedSymbol(null);setOrderPreview(null);setConfirmChecked(false);
   try{const r=await orchestratorFetch<{symbols:SnapSymbol[]}>("/api/integrations/snaptrade/symbols",{method:"POST",body:JSON.stringify({query:searchQuery})});setSymbols(r.symbols??[]);setMessage("SnapTrade symbol search completed. Select the exact exchange and currency listing.");}
   catch(e){setMessage(e instanceof Error?e.message:"Symbol search failed.");}
+  finally{setBusy("");}
+ }
+ async function loadQuote(){
+  if(!selectedSymbol)return;
+  setBusy("quote");setMessage("");setQuote(null);
+  try{const r=await orchestratorFetch<{quote:unknown}>("/api/investing/quote",{method:"POST",body:JSON.stringify({symbol:selectedSymbol.symbol})});setQuote(r.quote);setMessage("ValuEdge quote loaded. Check the source and timestamp; this may be a cached last price, not an executable live quote.");}
+  catch(e){setMessage(e instanceof Error?e.message:"Quote lookup failed.");}
   finally{setBusy("");}
  }
  async function previewOrder(){
@@ -161,7 +169,7 @@ export default function Integrations(){
    <label>Find stock or ETF <input value={searchQuery} onChange={e=>setSearchQuery(e.target.value.toUpperCase())} placeholder="e.g. VFV or AAPL"/></label>
    <button disabled={busy!==""||searchQuery.trim().length<2||!status?.snaptrade.ownerAuthorized} onClick={()=>void searchSymbols()}>{busy==="symbols"?"Searching…":"Search SnapTrade symbols"}</button>
    {symbols.length>0&&<div>{symbols.map(s=><button key={s.id} style={{display:"block",marginTop:8}} onClick={()=>{setSelectedSymbol(s);setLimitPrice("");setOrderPreview(null);setConfirmChecked(false);}}>{s.symbol} · {s.description} · {s.exchange} · {s.currency}</button>)}</div>}
-   {selectedSymbol&&<article><h3>Selected listing: {selectedSymbol.symbol}</h3><p>{selectedSymbol.description} · {selectedSymbol.exchangeName} · {selectedSymbol.currency}</p>
+   {selectedSymbol&&<article><h3>Selected listing: {selectedSymbol.symbol}</h3><p>{selectedSymbol.description} · {selectedSymbol.exchangeName} · {selectedSymbol.currency}</p><button disabled={busy!==""} onClick={()=>void loadQuote()}>{busy==="quote"?"Loading quote…":"Load last known ValuEdge quote"}</button>{quote&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(quote,null,2)}</pre>}
     <label>Cash investment account <select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Choose cash account</option>{(snapshot?.accounts??[]).filter(a=>a.account.kind==="investment"&&a.account.cashOrMargin==="cash").map(a=><option key={a.account.id} value={a.account.id}>{a.account.institutionName??"Broker"} · {a.account.name??"Investment account"} · {a.account.currency??"Currency unknown"}</option>)}</select></label>
     <label>Whole shares <input value={units} onChange={e=>setUnits(e.target.value)} inputMode="numeric"/></label>
     <label>Limit price ({selectedSymbol.currency}) <input value={limitPrice} onChange={e=>setLimitPrice(e.target.value)} inputMode="decimal"/></label>
