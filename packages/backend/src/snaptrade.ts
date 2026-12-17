@@ -86,7 +86,7 @@ export async function fetchSnapTradeSnapshot(env: Env) {
         institutionName: account.institution_name ?? account.institutionName ?? null,
         currency: account.currency ?? null,
         kind: account.kind ?? null,
-        cashOrMargin: account.cash_or_margin ?? null,
+        cashOrMargin: account.cash_or_margin ?? (balances as JsonObject).cash_or_margin ?? null,
         status: account.status ?? null
       },
       balances,
@@ -126,8 +126,9 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
  const accounts=rows(await snapRequest<unknown>(env,"/accounts/all"));
  const account=accounts.find(a=>a.id===input.accountId);
  if(!account)throw new Error("The selected account was not found in the current SnapTrade response.");
- if(account.kind!=="investment"||account.cash_or_margin!=="cash")throw new Error("Live orders are limited to verified cash investment accounts. Margin or unknown account types are blocked.");
+ if(account.kind!=="investment")throw new Error("Live orders are limited to investment accounts.");
  const balances=await snapRequest<JsonObject>(env,"/accounts/"+encodeURIComponent(input.accountId)+"/balances/v2");
+ if(balances.cash_or_margin!=="cash")throw new Error("Live orders are limited to verified cash investment accounts. Margin or unknown account types are blocked.");
  const buyingPower=Array.isArray(balances.buying_power)?(balances.buying_power as JsonObject[]).find(x=>x.basis==="settled"&&x.currency===input.currency):undefined;
  const settled=Number(buyingPower?.amount);
  if(!buyingPower||!Number.isFinite(settled)||settled<=0)throw new Error("No settled cash buying power was reported in the security's currency. Orders are blocked rather than using margin or unsettled funds.");
@@ -143,7 +144,8 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
  });
  const trade=impact.trade as JsonObject|undefined;
  const tradeId=typeof trade?.id==="string"?trade.id:"";
- if(!tradeId)throw new Error("SnapTrade did not return a checked trade ID.");
+ const tradeSymbol=trade?.symbol as JsonObject|undefined;
+ if(!tradeId||trade?.account!==input.accountId||trade?.action!=="BUY"||trade?.order_type!=="Limit"||Number(trade?.units)!==input.units||tradeSymbol?.universal_symbol_id!==input.symbolId)throw new Error("SnapTrade order-impact response did not match the requested cash buy order.");
  const impacts=Array.isArray(impact.trade_impacts)?impact.trade_impacts as JsonObject[]:[];
  const matching=impacts.find(x=>x.currency===input.currency)||impacts[0];
  const commission=matching?.estimated_commission==null?NaN:Number(matching.estimated_commission),forexFees=matching?.forex_fees==null?0:Number(matching.forex_fees);
