@@ -47,8 +47,9 @@ function rows(value: unknown): JsonObject[] {
   if (Array.isArray(value)) return value as JsonObject[];
   if (value && typeof value === "object") {
     const obj = value as JsonObject;
-    if (Array.isArray(obj.results)) return obj.results as JsonObject[];
-    if (Array.isArray(obj.data)) return obj.data as JsonObject[];
+    for (const key of ["results","data","orders","recentOrders","positions","items"]) {
+      if (Array.isArray(obj[key])) return obj[key] as JsonObject[];
+    }
   }
   return [];
 }
