@@ -80,20 +80,10 @@ drop policy if exists "Workspace members manage automation definitions" on publi
 create policy "Workspace members manage automation definitions"
   on public.automation_definitions for all to authenticated
   using (
-    exists (select 1 from public.workspaces w
-      where w.id = automation_definitions.workspace_id and w.owner_id = (select auth.uid()))
-    or exists (select 1 from public.workspace_members wm
-      where wm.workspace_id = automation_definitions.workspace_id
-        and wm.user_id = (select auth.uid())
-        and wm.role in ('owner','admin','member'))
+    private.is_workspace_member(workspace_id)
   )
   with check (
-    exists (select 1 from public.workspaces w
-      where w.id = automation_definitions.workspace_id and w.owner_id = (select auth.uid()))
-    or exists (select 1 from public.workspace_members wm
-      where wm.workspace_id = automation_definitions.workspace_id
-        and wm.user_id = (select auth.uid())
-        and wm.role in ('owner','admin','member'))
+    private.is_workspace_member(workspace_id)
   );
 
 -- OAuth token rows are deliberately server-only: no authenticated/anon policies.
@@ -103,11 +93,7 @@ drop policy if exists "Workspace members view automation runs" on public.automat
 create policy "Workspace members view automation runs"
   on public.automation_runs for select to authenticated
   using (
-    exists (select 1 from public.workspaces w
-      where w.id = automation_runs.workspace_id and w.owner_id = (select auth.uid()))
-    or exists (select 1 from public.workspace_members wm
-      where wm.workspace_id = automation_runs.workspace_id
-        and wm.user_id = (select auth.uid()))
+    private.is_workspace_member(workspace_id)
   );
 
 grant select, insert, update, delete on public.automation_definitions to authenticated;
