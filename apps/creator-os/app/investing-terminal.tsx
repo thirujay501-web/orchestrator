@@ -73,7 +73,6 @@ export default function InvestingTerminal() {
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  const totalCost = useMemo(() => holdings.reduce((sum, h) => sum + h.shares * h.averageCost, 0), [holdings]);
   const scenario = Number(price) > 0 && Number(target) > 0 ? (Number(target) / Number(price) - 1) * 100 : null;
   const addHolding = () => {
     const ticker = symbol.trim().toUpperCase();
@@ -98,7 +97,7 @@ export default function InvestingTerminal() {
   return <section className="invest-terminal">
     <div className="invest-head">
       <div><div className="eyebrow">WEALTH EMPIRE · INVESTING</div><h2>Portfolio & Market Intelligence</h2><p>Wealthsimple-inspired investing workspace with ValuEdge-style portfolio analysis.</p></div>
-      <span className="invest-connection"><i /> Demo mode · brokerage not linked</span>
+      <span className="invest-connection"><i /> Live crypto feed · brokerage not linked</span>
     </div>
     <div className="invest-tabs" role="tablist" aria-label="Investing views">{tabs.map(t => <button key={t.id} className={tab===t.id?"selected":""} onClick={()=>setTab(t.id)} role="tab" aria-selected={tab===t.id}>{t.label}</button>)}</div>
     {tab === "overview" && <>
@@ -122,7 +121,7 @@ export default function InvestingTerminal() {
       </div>
       <div className="invest-metrics">
         <article><span>Tracked positions</span><strong>{holdings.length}</strong><small>Manually entered · not synced</small></article>
-        <article><span>Cost basis entered</span><strong>{money(totalCost,"CAD")}</strong><small>Mixed currencies are not converted</small></article>
+        <article><span>CAD cost basis</span><strong>{money(holdings.filter(h=>h.currency==="CAD").reduce((sum,h)=>sum+h.shares*h.averageCost,0),"CAD")}</strong><small>{money(holdings.filter(h=>h.currency==="USD").reduce((sum,h)=>sum+h.shares*h.averageCost,0),"USD")} USD · shown separately</small></article>
         <article><span>Watchlist symbols</span><strong>{watchlist.length}</strong><small>Saved on this device</small></article>
         <article><span>Research scenarios</span><strong>{candidates.length}</strong><small>Not analyst price targets</small></article>
       </div>
