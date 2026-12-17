@@ -134,7 +134,8 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
  const net=balances.net_value as JsonObject|undefined;
  const reportedNet=net?.currency===input.currency?Number(net.amount):settled;
  const netValue=Number.isFinite(reportedNet)&&reportedNet>0?reportedNet:settled;
- const maxOrderValue=Math.min(settled,netValue*0.10);
+ const deployableCash=Math.max(0,settled-netValue*0.50);
+ const maxOrderValue=Math.min(deployableCash,netValue*0.10);
  const gross=input.units*input.limitPrice;
  if(gross>maxOrderValue)throw new Error("Order exceeds the 10% per-position cash risk limit for this account.");
  const impact=await snapRequest<JsonObject>(env,"/trade/impact","POST",{
