@@ -54,7 +54,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 
 - Host-authoritative movement and enemy simulation, remote interpolation and up to eight peers per test server.
 - Three grove guardians, region enemies, Hollow Regent and timed Blight Warden.
-- Eight class paths with four abilities each, resource costs, cooldowns, healing, guard, evasion, mark-and-strike and damage effects.
+- Fifteen class paths with four abilities each, resource costs, cooldowns, healing, guard, evasion, mark-and-strike and damage effects.
 - Class-specific basic attack scaling, weapon power, armor mitigation and procedural locomotion/attack animations.
 - Inventory with moss bark, iron shards and healing tonics; enemy drops and gold rewards.
 - Class weapons sold by Tovin and Mossguard Cuirass crafted from three moss bark and two iron shards.
@@ -65,6 +65,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 
 - Client sign-up/sign-in uses Supabase Auth and a publishable key; the refresh token is stored in the Godot user:// configuration.
 - A dedicated server verifies each guest access token against Supabase Auth /auth/v1/user before associating that peer ID with the returned user ID.
+- Dedicated-server movement input, combat, class changes, interaction, crafting and consumables are rejected until that peer has a verified account session.
 - Dedicated-server saves use the verified guest JWT against the existing RLS-protected RPG tables. The client cannot choose the user_id written by the server.
 - Listen-server cloud saves remain host-account-only. Use dedicated mode for verified guest cloud persistence.
 - Never ship a Supabase service-role or secret key in the client. Do not attach real-money purchases or tradable economy value to this prototype until the server has a full security and transaction review.
