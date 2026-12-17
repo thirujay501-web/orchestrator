@@ -35,7 +35,7 @@ func configure_local(active: bool) -> void:
 
 func set_class_visual(next_class_id: String) -> void:
 	class_id = next_class_id
-	var colors := {"warrior": Color(0.55, 0.62, 0.72), "mage": Color(0.35, 0.58, 0.9), "rogue": Color(0.28, 0.72, 0.56), "dragon_lord": Color(0.82, 0.34, 0.18), "paladin": Color(0.92, 0.78, 0.34), "necromancer": Color(0.48, 0.32, 0.62), "ranger": Color(0.45, 0.62, 0.3), "soulweaver": Color(0.32, 0.72, 0.78)}
+	var colors := {"warrior": Color(0.55, 0.62, 0.72), "mage": Color(0.35, 0.58, 0.9), "rogue": Color(0.28, 0.72, 0.56), "dragon_lord": Color(0.82, 0.34, 0.18), "paladin": Color(0.92, 0.78, 0.34), "necromancer": Color(0.48, 0.32, 0.62), "ranger": Color(0.45, 0.62, 0.3), "soulweaver": Color(0.32, 0.72, 0.78), "deathknight": Color(0.22, 0.13, 0.24), "ninja": Color(0.14, 0.2, 0.25), "pirate": Color(0.62, 0.32, 0.2), "technomancer": Color(0.2, 0.68, 0.78), "dragonslayer": Color(0.72, 0.24, 0.16), "guardian": Color(0.68, 0.68, 0.48), "dragonrider": Color(0.84, 0.46, 0.2)}
 	var material := StandardMaterial3D.new()
 	material.albedo_color = colors.get(class_id, colors["warrior"])
 	material.metallic = 0.18
