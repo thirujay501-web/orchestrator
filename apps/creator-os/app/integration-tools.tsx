@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 type Person = { id:string; firstName:string; lastNameObfuscated:string; title:string; organization:string; website:string; hasEmail:boolean; hasCity:boolean; hasCountry:boolean };
+type BillingSubscription = { stripe_subscription_id:string; plan_key:string; status:string; current_period_end:string|null; cancel_at_period_end:boolean; updated_at:string };
 type Portfolio = { fetchedAt:string; accountCount:number; accounts:Array<{id:string;name:string;institution:string;kind:string;status:string;balances?:{netValue:unknown;cash:unknown[];buyingPower:unknown};positions?:Array<{symbol:unknown;quantity:unknown;marketValue:unknown;currency:unknown}>}>; note:string };
 
 export default function IntegrationTools({ getAccessToken }: { getAccessToken:()=>Promise<string|null> }) {
@@ -12,7 +13,7 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
   const [keyword,setKeyword]=useState("");
   const [portfolio,setPortfolio]=useState<Portfolio|null>(null);
   const [saved,setSaved]=useState<string[]>([]);
-  const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);
+  const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);\n  const [billingPlan,setBillingPlan]=useState("creator");\n  const [billingSubscriptions,setBillingSubscriptions]=useState<BillingSubscription[]>([]);
 
   async function tokenOrThrow() {
     const token=await getAccessToken();
@@ -40,6 +41,42 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
       setPortfolio(data);
       setMessage("Loaded "+data.accountCount+" brokerage account(s) from SnapTrade.");
     } catch(e) {setMessage(e instanceof Error?e.message:"Portfolio refresh failed.");}
+    finally {setBusy("");}
+  }
+  async function startStripeCheckout() {
+    setBusy("checkout");setMessage("");
+    try {
+      const token=await tokenOrThrow();
+      const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({appKey:billingPlan})});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Stripe Checkout could not be started.");
+      if(typeof data.url!=="string") throw new Error("Stripe did not return a Checkout URL.");
+      window.location.assign(data.url);
+    } catch(e) {setMessage(e instanceof Error?e.message:"Stripe Checkout failed.");}
+    finally {setBusy("");}
+  }
+  async function openStripePortal() {
+    setBusy("portal-stripe");setMessage("");
+    try {
+      const token=await tokenOrThrow();
+      const response=await fetch("/api/billing/portal",{method:"POST",headers:{Authorization:"Bearer "+token}});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Could not open Stripe Billing Portal.");
+      if(typeof data.url!=="string") throw new Error("Stripe did not return a portal URL.");
+      window.location.assign(data.url);
+    } catch(e) {setMessage(e instanceof Error?e.message:"Stripe Billing Portal failed.");}
+    finally {setBusy("");}
+  }
+  async function refreshBillingStatus() {
+    setBusy("billing-status");setMessage("");
+    try {
+      const token=await tokenOrThrow();
+      const response=await fetch("/api/billing/status",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Could not load billing status.");
+      setBillingSubscriptions(data.subscriptions||[]);
+      setMessage("Loaded "+(data.subscriptions?.length||0)+" subscription record(s) from Orchestrator.");
+    } catch(e) {setMessage(e instanceof Error?e.message:"Billing status refresh failed.");}
     finally {setBusy("");}
   }
   async function verifyStripeMasterKey() {
@@ -101,13 +138,28 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
     </div>
     <div style={{height:1,background:"var(--border)"}}/>
     <div>
-      <div className="eyebrow">STRIPE · READ ONLY</div>
-      <h2 style={{margin:"6px 0"}}>Verify Stripe master key</h2>
-      <p className="page-subtitle">Runs a server-side GET request to Stripe balance. No charges, payouts, or account changes. Only the response status, key mode, and request ID are shown.</p>
-      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}>
-        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void verifyStripeMasterKey()}>{busy==="stripe"?"Checking Stripe…":"Verify Stripe key"}</button>
+      <div className="eyebrow">STRIPE · SUBSCRIPTIONS</div>
+      <h2 style={{margin:"6px 0"}}>Billing and subscription management</h2>
+      <p className="page-subtitle">Start a hosted subscription checkout, manage an existing subscription in Stripe's customer portal, or refresh the subscription state recorded by signed webhooks. Live charges remain disabled until separately approved.</p>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12,alignItems:"center"}}>
+        <select aria-label="Subscription product" value={billingPlan} onChange={e=>setBillingPlan(e.target.value)} disabled={!!busy} style={{border:"1px solid var(--border)",borderRadius:10,padding:10,font:"inherit",background:"var(--background)",color:"inherit"}}>
+          <option value="creator">Creator Pro · CAD</option>
+          <option value="business">Business Pro · CAD</option>
+          <option value="factory">AI App Factory Pro · CAD</option>
+          <option value="wealth">Wealth Pro · CAD</option>
+          <option value="property">Property Pro · CAD</option>
+        </select>
+        <button className="button-primary" type="button" disabled={!!busy} onClick={()=>void startStripeCheckout()}>{busy==="checkout"?"Opening Checkout…":"Subscribe"}</button>
+        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void openStripePortal()}>{busy==="portal-stripe"?"Opening portal…":"Manage subscription"}</button>
+        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void refreshBillingStatus()}>{busy==="billing-status"?"Refreshing…":"Refresh billing status"}</button>
+        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void verifyStripeMasterKey()}>{busy==="stripe"?"Checking…":"Verify Stripe key"}</button>
       </div>
-      {stripeCheck&&<p role="status" style={{marginTop:10}}>HTTP {stripeCheck.stripeStatus} · {stripeCheck.keyMode} · Request ID: {stripeCheck.requestId||"not supplied"}</p>}
+      {billingSubscriptions.length>0&&<div style={{display:"grid",gap:8,marginTop:14}}>
+        {billingSubscriptions.map(sub=><article className="integration-card" key={sub.stripe_subscription_id}>
+          <div className="integration-copy"><h3>{sub.plan_key} · {sub.status}</h3><p>{sub.cancel_at_period_end?"Cancellation scheduled": "Subscription active state from latest webhook" } · {sub.current_period_end?"Period ends "+new Date(sub.current_period_end).toLocaleDateString():"Period end not reported"}</p></div>
+        </article>)}
+      </div>}
+      {stripeCheck&&<p role="status" style={{marginTop:10}}>Read-only key check: HTTP {stripeCheck.stripeStatus} · {stripeCheck.keyMode} · Request ID: {stripeCheck.requestId||"not supplied"}</p>}
     </div>
     <div style={{height:1,background:"var(--border)"}}/>
     <div>
