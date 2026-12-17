@@ -684,6 +684,10 @@ func _build_lobby() -> void:
 	sign_up_button.text = "Create account"
 	sign_up_button.pressed.connect(_create_account)
 	auth_row.add_child(sign_up_button)
+	var sign_out_button := Button.new()
+	sign_out_button.text = "Sign out"
+	sign_out_button.pressed.connect(_sign_out_account)
+	auth_row.add_child(sign_out_button)
 	account_status_label = Label.new()
 	account_status_label.text = "Sign in to enable cloud character saves. Offline/LAN play remains available."
 	account_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -739,6 +743,9 @@ func _sign_in_account() -> void:
 
 func _create_account() -> void:
 	CloudSave.sign_up(account_email_input.text, account_password_input.text)
+
+func _sign_out_account() -> void:
+	CloudSave.sign_out()
 
 func _on_auth_status_changed(ready: bool, message: String) -> void:
 	if is_instance_valid(account_status_label):
