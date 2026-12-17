@@ -116,3 +116,25 @@ body{background:radial-gradient(ellipse at 72% -10%,#1b2940 0%,transparent 42%),
 .profit-allocation-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .profit-allocation-footer p{max-width:650px;font-size:10px;line-height:1.6;color:#9eacc0;margin:0}
 @media(max-width:620px){.profit-split-grid{grid-template-columns:1fr}.profit-allocation-footer{align-items:flex-start;flex-direction:column}}
+
+.valuedge-research-panel{border-radius:15px;border-color:#35455e;background:linear-gradient(145deg,#162338,#101a29)}
+.valuedge-research-panel .section-head{align-items:flex-start}
+.valuedge-research-panel .section-head h3{font:600 16px 'Space Grotesk';margin:5px 0}
+.valuedge-actions{display:flex;gap:8px;flex-wrap:wrap}
+.valuedge-actions .button-primary{background:linear-gradient(120deg,#9d8bff,#7668ce);border:1px solid #b7a5ff;color:#0e1020;font-weight:700}
+.valuedge-actions .button-secondary{background:#1b2638;border-color:#3b4c65;color:#d3dded}
+.valuedge-results{display:grid;gap:8px}
+.valuedge-results-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.valuedge-results-heading strong{font:600 13px 'Space Grotesk'}
+.valuedge-results-heading small,.valuedge-research-panel small{font-size:9px;color:#98a9c0}
+.valuedge-candidate{display:grid;grid-template-columns:minmax(100px,1.3fr) repeat(3,minmax(90px,1fr));gap:12px;align-items:center;padding:12px;border:1px solid #2c3d55;border-radius:10px;background:#101b2a}
+.valuedge-candidate>div{display:grid;gap:4px;min-width:0}
+.valuedge-candidate>div:first-child strong{font:600 13px 'Space Grotesk'}
+.valuedge-candidate>div:first-child small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.valuedge-candidate span{font-size:9px;color:#8192aa}
+.valuedge-candidate strong{font-size:11px}
+.valuedge-candidate p{grid-column:1/-1;font-size:9px;color:#d0b78b;margin:0;line-height:1.5}
+.valuedge-message{font-size:10px;line-height:1.5;color:#c7d4e6;margin:0}
+.valuedge-disclaimer{font-size:9px;line-height:1.6;color:#8d9eb5;margin:0}
+.valuedge-research-panel .text-link{justify-self:start;background:none;border:0;color:#b8a6ff;padding:2px 0;font-size:10px}
+@media(max-width:700px){.valuedge-candidate{grid-template-columns:repeat(2,minmax(0,1fr))}.valuedge-candidate>div:first-child{grid-column:1/-1}.valuedge-candidate p{grid-column:1/-1}.valuedge-results-heading{align-items:flex-start;flex-direction:column}}
