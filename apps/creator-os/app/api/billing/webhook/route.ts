@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,7 +105,7 @@ async function subscriptionForRiskEvent(type: string, object: StripeObject, secr
   return subscriptionIdForEvent("invoice.paid", resolvedInvoice);
 }
 
-async function syncSubscription(admin: ReturnType<typeof createClient>, subscription: StripeObject, eventCreated: number) {
+async function syncSubscription(admin: SupabaseClient<any, "public", "public", any, any>, subscription: StripeObject, eventCreated: number) {
   const metadata = subscription.metadata || {};
   const userId = metadata.user_id;
   const workspaceId = metadata.workspace_id;
@@ -217,7 +217,7 @@ export async function POST(request: NextRequest) {
 
   const object = event.data.object as StripeObject;
   const objectId = stripeId(object.id);
-  const admin = createClient(url, serviceKey, {
+  const admin = createClient<any>(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
