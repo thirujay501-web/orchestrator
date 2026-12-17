@@ -1210,7 +1210,8 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 				unlocks["spirit_bond"] = true
 				unlocks["death_oath"] = true
 				story_flags_by_peer[peer_id] = unlocks
-			player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
+			if best_id in [101, 102, 103]:
+				player_kills[peer_id] = mini(QUEST_KILLS, int(player_kills.get(peer_id, 0)) + 1)
 			gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 100)) + (75 if best_id == 105 else (35 if best_id == 104 else 12))
 			var drops: Dictionary = inventory_by_peer.get(peer_id, {})
 			drops["moss_bark"] = int(drops.get("moss_bark", 0)) + 3
