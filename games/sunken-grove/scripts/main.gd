@@ -62,6 +62,7 @@ func _ready() -> void:
 	_build_world()
 	_build_lobby()
 	Matchmaker.session_found.connect(_on_match_found)
+	Matchmaker.join_ticket_ready.connect(_on_join_ticket_ready)
 	Matchmaker.matchmaking_status.connect(_on_matchmaking_status)
 	DedicatedAccounts.peer_data_loaded.connect(_on_remote_character_loaded)
 	DedicatedAccounts.peer_auth_failed.connect(_on_remote_auth_failed)
@@ -190,6 +191,7 @@ func join_session() -> void:
 	if host_address.is_empty():
 		_set_status("Enter the host IP address first")
 		return
+	Matchmaker.joining_session_id = ""
 	_join_address(host_address, PORT)
 
 func _join_address(host_address: String, port: int) -> void:
@@ -207,7 +209,7 @@ func _on_connected_to_server() -> void:
 	_set_status("Connected · loading shared grove")
 	rpc_id(1, "request_roster")
 	rpc_id(1, "request_class_change", _pending_class_id)
-	_send_account_token_to_host()
+	_request_account_join_ticket()
 
 func _on_connection_failed() -> void:
 	multiplayer.multiplayer_peer = null
@@ -993,7 +995,7 @@ func _on_auth_status_changed(ready: bool, message: String) -> void:
 	if is_instance_valid(account_status_label):
 		account_status_label.text = message
 	if ready:
-		_send_account_token_to_host()
+		_request_account_join_ticket()
 
 func _on_save_status_changed(ok: bool, message: String) -> void:
 	if is_instance_valid(account_status_label):
@@ -1447,18 +1449,22 @@ func _start_dedicated_server() -> void:
 	print("Sunken Grove dedicated server listening on UDP %d" % PORT)
 
 @rpc("any_peer", "call_remote", "reliable")
-func submit_auth_token(token: String) -> void:
+func submit_auth_ticket(ticket: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	if not avatars.has(peer_id):
 		return
-	DedicatedAccounts.verify_peer(peer_id, token)
+	DedicatedAccounts.verify_ticket(peer_id, ticket, Matchmaker.session_id)
 
-func _send_account_token_to_host() -> void:
-	if multiplayer.multiplayer_peer == null or multiplayer.is_server() or CloudSave.access_token.is_empty():
+func _request_account_join_ticket() -> void:
+	if multiplayer.multiplayer_peer == null or multiplayer.is_server() or CloudSave.access_token.is_empty() or Matchmaker.joining_session_id.is_empty():
 		return
-	rpc_id(1, "submit_auth_token", CloudSave.access_token)
+	Matchmaker.request_join_ticket(CloudSave.access_token)
+
+func _on_join_ticket_ready(ticket: String) -> void:
+	if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+		rpc_id(1, "submit_auth_ticket", ticket)
 
 func _on_remote_auth_failed(peer_id: int, message: String) -> void:
 	if multiplayer.multiplayer_peer != null and multiplayer.is_server() and peer_id > 1:
@@ -1507,7 +1513,8 @@ func _save_peer_character(peer_id: int) -> void:
 		DedicatedAccounts.save_peer(peer_id,character,quest,inventory)
 
 
-func _on_match_found(host: String, port: int, message: String) -> void:
+func _on_match_found(found_session_id: String, host: String, port: int, message: String) -> void:
+	Matchmaker.joining_session_id = found_session_id
 	_set_status(message + " Connecting…")
 	_join_address(host, port)
 
