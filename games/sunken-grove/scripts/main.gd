@@ -31,7 +31,7 @@ var class_resource: Dictionary = {}
 var skill_cooldowns: Dictionary = {}
 var marked_enemies: Dictionary = {}
 var guard_until: Dictionary = {}
-var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false}
+var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false, "drowned_hollow_unlocked": false, "hollow_regent_defeated": false}
 var story_flags_by_peer: Dictionary = {}
 var ability_clock := 0.0
 var dedicated_mode := false
@@ -461,6 +461,7 @@ func _server_attack(peer_id: int) -> void:
 			flags["grave_secret"] = true
 			flags["spirit_bond"] = true
 			flags["death_oath"] = true
+			flags["hollow_regent_defeated"] = true
 			story_flags_by_peer[peer_id] = flags
 		if best_id in [101, 102, 103]:
 			player_kills[peer_id] = mini(QUEST_KILLS, int(player_kills.get(peer_id, 0)) + 1)
@@ -498,6 +499,10 @@ func _server_interact(peer_id: int) -> void:
 		_send_hint(peer_id, "Returned to the Sunken Grove")
 		return
 	if avatar.global_position.distance_to(Vector3(-58, 0, -66)) < 9.0:
+		var dungeon_flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+		if not bool(dungeon_flags.get("drowned_hollow_unlocked", false)):
+			_send_hint(peer_id, "Drowned Hollow is sealed · defeat the three Grove guardians and return to the Wayfarer's Shrine.")
+			return
 		avatar.global_position = Vector3(55, 0.1, 70)
 		_send_hint(peer_id, "Entered the Drowned Hollow · follow the rune-lit causeway to the Hollow Regent")
 		return
@@ -540,7 +545,11 @@ func _server_interact(peer_id: int) -> void:
 		return
 	if int(player_kills.get(peer_id, 0)) >= QUEST_KILLS:
 		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + 100
+		var shrine_flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+		shrine_flags["drowned_hollow_unlocked"] = true
+		story_flags_by_peer[peer_id] = shrine_flags
 		player_kills[peer_id] = 0
+		_broadcast_inventory(peer_id)
 		if peer_id == multiplayer.get_unique_id():
 			quest_complete = false
 		_broadcast_player_progress(peer_id)
@@ -610,7 +619,12 @@ func _update_quest_ui() -> void:
 		return
 	var local_id := multiplayer.get_unique_id()
 	var xp := int(player_xp.get(local_id, 0))
-	if quest_complete:
+	var flags: Dictionary = story_flags_by_peer.get(local_id, {})
+	if bool(flags.get("hollow_regent_defeated", false)):
+		quest_label.text = "XP %d · CHAPTER I COMPLETE · Hollow Regent defeated" % xp
+	elif bool(flags.get("drowned_hollow_unlocked", false)):
+		quest_label.text = "XP %d · CHAPTER I · Enter Drowned Hollow and defeat the Hollow Regent [E]" % xp
+	elif quest_complete:
 		quest_label.text = "XP %d · QUEST COMPLETE · Return to the shrine [E]" % xp
 	else:
 		quest_label.text = "XP %d · QUEST · Clear the grove · %d / %d" % [xp, min(QUEST_KILLS, int(player_kills.get(local_id, 0))), QUEST_KILLS]
@@ -1215,6 +1229,7 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 				unlocks["grave_secret"] = true
 				unlocks["spirit_bond"] = true
 				unlocks["death_oath"] = true
+				unlocks["hollow_regent_defeated"] = true
 				story_flags_by_peer[peer_id] = unlocks
 			if best_id in [101, 102, 103]:
 				player_kills[peer_id] = mini(QUEST_KILLS, int(player_kills.get(peer_id, 0)) + 1)
