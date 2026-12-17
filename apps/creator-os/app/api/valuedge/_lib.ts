@@ -106,7 +106,7 @@ export async function refreshValuEdgeAccessToken(workspaceId: string, resource: 
     encrypted_access_token: encryptValuEdgeSecret(token.access_token),
     encrypted_refresh_token: typeof token.refresh_token === "string" ? encryptValuEdgeSecret(token.refresh_token) : row.encrypted_refresh_token,
     expires_at: expiresAt,
-    scopes: String(token.scope || "").split(/\\s+/).filter(Boolean),
+    scopes: String(token.scope || "").split(/\s+/).filter(Boolean),
     status: "connected",
     updated_at: new Date().toISOString(),
   }).eq("id", row.id);
@@ -141,7 +141,7 @@ export async function completeValuEdgeOAuth(code: string, state: string) {
     provider: "valuedge",
     account_handle: resource === "market-data" ? "ValuEdge Market Data" : "ValuEdge Trading Tools",
     external_account_id: resource,
-    scopes: String(token.scope || "openid profile offline_access").split(/\\s+/).filter(Boolean),
+    scopes: String(token.scope || "openid profile offline_access").split(/\s+/).filter(Boolean),
     encrypted_access_token: encryptValuEdgeSecret(token.access_token),
     encrypted_refresh_token: encryptValuEdgeSecret(token.refresh_token),
     expires_at: expiresAt,
