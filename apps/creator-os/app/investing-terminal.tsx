@@ -25,7 +25,6 @@ export default function InvestingTerminal() {
   const [risks, setRisks] = useState("");
   const [source, setSource] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("Demo workspace · no brokerage account connected");
 
   const totalCost = useMemo(() => holdings.reduce((sum, h) => sum + h.shares * h.averageCost, 0), [holdings]);
