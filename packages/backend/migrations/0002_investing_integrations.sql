@@ -66,3 +66,22 @@ CREATE TABLE IF NOT EXISTS snaptrade_order_previews (
 );
 CREATE INDEX IF NOT EXISTS snaptrade_order_previews_user_created_idx
   ON snaptrade_order_previews(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS valuedge_oauth_states (
+  state_hash text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  code_verifier_ciphertext text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS valuedge_oauth_states_expires_idx
+  ON valuedge_oauth_states(expires_at);
+
+CREATE TABLE IF NOT EXISTS valuedge_oauth_tokens (
+  user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+  access_token_ciphertext text NOT NULL,
+  refresh_token_ciphertext text,
+  expires_at timestamptz NOT NULL,
+  scope text NOT NULL DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
