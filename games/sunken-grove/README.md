@@ -55,7 +55,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 - Host-authoritative movement and enemy simulation, remote interpolation and up to eight peers per test server.
 - Three grove guardians, region enemies, Hollow Regent and timed Blight Warden. The opening quest counts only the three named Sunken Grove guardians; regional and boss kills grant their own rewards but cannot bypass that objective.
 - Fifteen class paths with four abilities each, resource costs, cooldowns, healing, guard, evasion, mark-and-strike and damage effects.
-- Class-specific basic attack scaling, weapon power, armor mitigation and procedural locomotion/attack animations.
+- Class-specific basic attack scaling, weapon power, armor mitigation, procedural locomotion/attack animations, coloured armour silhouettes and weapon profiles that distinguish staves, bows, polearms, daggers, maces and blades.
 - Inventory with moss bark, iron shards and healing tonics; enemy drops and gold rewards.
 - Class weapons sold by Tovin and Mossguard Cuirass crafted from three moss bark and two iron shards.
 - Character level/XP, vitality, world position, quest kills, inventory, equipment, gold, selected class and class-story unlock flags saved through Supabase.
@@ -91,4 +91,4 @@ The server registers itself and sends heartbeats. The registry is intentionally 
 - The world uses procedural greybox geometry and simple primitive characters. The new procedural locomotion/attack motion is an early animation pass, not production character animation.
 - Production character models, rigged animation sets, final environment art, VFX, music, SFX, voice, accessibility, localization, full quest chains, companion systems, guild persistence, parties, chat/moderation, robust matchmaking and scalable server orchestration remain future work.
 
-See the open-world roadmap at docs/sunken-grove-open-world-multiplayer-roadmap.md.
+See the [open-world roadmap](../../docs/sunken-grove-open-world-multiplayer-roadmap.md) and the [original art, animation and audio bible](ART_BIBLE.md).
