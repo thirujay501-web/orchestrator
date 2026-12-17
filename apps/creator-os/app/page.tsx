@@ -11,6 +11,7 @@ import BusinessJourney from "./business-journey";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
+import IntegrationTools from "./integration-tools";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
@@ -48,12 +49,13 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
 
 const initialStore: Store = Object.fromEntries(Object.keys(fieldHints).map((key) => [key, []]));
 
-function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate }: {
+function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate, getAccessToken }: {
   active: string; records: Store;
   addRecord: (module: string, title: string, detail: string) => void;
   removeRecord: (module: string, id: string) => void;
   updateStatus: (module: string, id: string, status: string) => void;
   onNavigate: (id: string) => void;
+  getAccessToken: () => Promise<string | null>;
 }) {
   const module = modules.find((item) => item.id === active) ?? modules[0];
   const [title, setTitle] = useState("");
@@ -72,11 +74,13 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["YouTube / vidIQ","HyperPwr (@pwrfulgg) is actively connected. vidIQ confirms owner access and publishing permission for the connected channel. The 616-subscriber / 419-video figures are the last supplied channel snapshot, not a live website feed.","Active in vidIQ · publish permission confirmed · website OAuth separate"],
         ["Instagram / vidIQ","PowerfulGamer30 is actively connected. Granted vidIQ scopes include business profile access, content publishing and insights. Website-side Meta OAuth is not configured.","Active in vidIQ · publishing + insights permission · website OAuth separate"],
         ["TikTok / vidIQ","PowerfulGamer30 is actively connected. Granted vidIQ scopes include video listing, upload and publishing. Website-side TikTok OAuth is not configured.","Active in vidIQ · upload + publish permission · website OAuth separate"],
-        ["Brokerage / ValuEdge","ValuEdge reports zero active brokerage connections and zero synchronized accounts. Its current free signup trial allows supported-broker checks; brokerage sync requires a paid ValuEdge plan. No upgrade was made.","Not connected · free tier does not include sync"],
+        ["Brokerage / SnapTrade + ValuEdge","Owner-restricted, read-only SnapTrade portal and portfolio routes are implemented. The saved ValuEdge snapshot still has no successful provider sync or positions. Complete the portal connection and test a fresh account read before treating the brokerage as connected.","Snapshot only · provider status unverified"],
+        ["Apollo CRM","Authenticated read-only prospect search and explicit manual CRM lead saving are implemented. Apollo credential validity and account-level permissions still require a live smoke test; no outreach is sent.","Search + manual CRM save · live test pending"],
+        ["Stripe (legacy webhook audit)","Orchestrator remains free. New paid checkout is disabled in the UI and API. Signed webhook reconciliation and read-only key verification remain available for legacy billing audit only; Stripe Tax and live charges are off.","Free service · webhook deployment/test pending"],
         ["OpusClip","The connected OpusClip organization is on the Free plan and explicitly reports that MCP / API access is unavailable. Manual use remains possible in OpusClip itself.","Free plan · API unavailable"],
-        ["Vercel AI Gateway","Gemini 2.5 Flash Lite is the active model. No automatic fallback is configured. The project spend cap is $5; usage remains metered within that cap.","Active · metered · $5 project cap"],
+        ["Vercel AI Gateway","The Gemini 2.5 Flash Lite API route is implemented with no automatic fallback. Live gateway authorization, a successful generation smoke test and the configured spend limit still need verification.","Configured in code · live test pending"],
         ["Neon PostgreSQL / Cloudflare Worker","Neon is configured in the shared backend architecture. The Worker health route is designed to run a real database SELECT 1 check, but its deployed version, secret binding and frontend use still need live verification.","Backend configured · Worker verification pending"],
-        ["Supabase Database / Auth","Supabase remains the current app sign-in and cloud-records provider. Email-link authentication is required to sync each user's private workspace. Existing data is being preserved during backend work.","Database configured · sign-in required"],
+        ["Supabase Database / Auth","Supabase remains the current app sign-in and cloud-records provider. Browser backups are now scoped by signed-in user and account-specific records merge into that user's cloud workspace. Email-link redirect settings and a live sign-in test still need verification.","Database configured · sign-in required"],
         ["Airbnb","Airbnb Host OS supports manual listing, reservation and turnover tracking. No Airbnb API connection or guest-data sync is active.","Tracker only · API not connected"],
         ["Turo","Turo Fleet supports manual vehicle, trip and maintenance tracking. No Turo API connection or trip-data sync is active.","Tracker only · API not connected"],
         ["Cloudflare R2","The storage bucket exists, but the app's R2 credentials, upload endpoint and access policies have not been verified. Do not upload private files until those are configured.","Bucket exists · app binding pending"],
@@ -84,6 +88,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
         ["Free Business Intelligence APIs","Business Empire can query Open-Meteo weather, Frankfurter reference FX, Nager.Date Canadian holidays and public GitHub repository metadata. No API keys or subscriptions are required for these public endpoints.","Available · free public APIs · cached · rate limits apply"],
       ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className={`status ${status.startsWith("Active") ? "ready" : "pending"}`}>{status}</span></article>)}
     </div>
+    <IntegrationTools getAccessToken={getAccessToken} />
     <div className="notice"><strong>Security and billing</strong><p>Social publishing permissions are confirmed inside vidIQ, not inside this website. Website OAuth tokens must be stored server-side before app-side publishing or analytics can run. No brokerage upgrade, OpusClip upgrade, paid service, or external publishing action has been authorized. Keep provider secrets out of browser code and workspace notes.</p></div>
   </section>;
   if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator Personal Workspace · Free-first configuration.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved locally and synced to the cloud after sign-in.</p><span className="status pending">Local backup enabled</span></article><article className="surface"><h3>Backend</h3><p>Supabase database is provisioned. Sign in from the dashboard header to connect this browser.</p><span className="status pending">Sign-in required</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Free-first</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
@@ -115,7 +120,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const cloud = useCloudSync(initialStore);
-  const { records, user, email, setEmail, status: cloudStatus, message: cloudMessage, cloudConfigured, sendSignInLink, signOut } = cloud;
+  const { records, user, email, setEmail, status: cloudStatus, message: cloudMessage, cloudConfigured, sendSignInLink, signOut, getAccessToken } = cloud;
   const filtered = useMemo(() => modules.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
   const groups = ["WORKSPACE", "BUSINESS", "AUTOMATION", "SYSTEM"];
   const current = modules.find((item) => item.id === active) ?? modules[0];
@@ -147,7 +152,7 @@ export default function Home() {
         <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">11 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>HyperPwr, PowerfulGamer30 Instagram and TikTok are linked in ChatGPT.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>{user ? "Your workspace is connected to the cloud." : "Your records are backed up on this device."}</strong><p>{user ? "Changes sync to Supabase while local backup remains enabled." : "Sign in above to enable secure cloud sync across devices."}</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
-      </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
+      </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} getAccessToken={getAccessToken} /></div>}
       <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified AI workspace</span><span>Free-first infrastructure <i>·</i> {user ? "Supabase cloud sync" : "Local backup mode"}</span></footer>
     </section>
   </main>;
