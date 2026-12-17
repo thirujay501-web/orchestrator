@@ -4,7 +4,7 @@ import {useCallback,useEffect,useState} from "react";
 
 type Candidate={market:string;symbol:string;name:string|null;price:number|null;fairValue:number|null;opportunityScore:number|null;currency:string|null;riskFlags:string[];priceAsOf?:string|null;fairValueUpdatedAt?:string|null};
 type Status={configured:boolean;marketDataConnected:boolean;tradingConnected:boolean;connections:Array<{resource:string;status:string;expiresAt:string|null;expired:boolean;updatedAt:string}>};
-type Scan={provider:string;retrievedAt:string;candidateCount:number;candidates:Candidate[];basis:string;ranking?:string;screens?:{tsx?:{total?:number|null;resultSetComplete?:boolean};us?:{total?:number|null;resultSetComplete?:boolean}}};
+type Scan={provider:string;retrievedAt:string;candidateCount:number;candidates:Candidate[];basis:string;ranking?:string;errors?:Array<{market:string;message:string}>;screens?:{tsx?:{total?:number|null;resultSetComplete?:boolean};us?:{total?:number|null;resultSetComplete?:boolean}}};
 
 export default function ValuEdgeResearch({getAccessToken,onOpenIntegrations}:{getAccessToken:()=>Promise<string|null>;onOpenIntegrations:()=>void}) {
  function formatMoney(value:number,currency:string|null){try{return new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"USD"}).format(value);}catch{return value.toFixed(2)+" "+(currency||"");}}
@@ -25,7 +25,7 @@ export default function ValuEdgeResearch({getAccessToken,onOpenIntegrations}:{ge
  }
  async function runScan(){
   setBusy("scan");setMessage("");setScan(null);
-  try{const access=await token();const response=await fetch("/api/valuedge/scan",{method:"POST",headers:{Authorization:"Bearer "+access}});const data=await response.json();if(!response.ok)throw new Error(data.error||"ValuEdge scan failed.");setScan(data);setMessage("Loaded "+data.candidateCount+" ranked candidates. Research only; no order was placed.");}
+  try{const access=await token();const response=await fetch("/api/valuedge/scan",{method:"POST",headers:{Authorization:"Bearer "+access}});const data=await response.json();if(!response.ok)throw new Error(data.error||"ValuEdge scan failed.");setScan(data);setMessage(data.candidateCount+" ranked candidates returned. Research only; no order was placed.");}
   catch(error){setMessage(error instanceof Error?error.message:"ValuEdge scan failed.");}finally{setBusy("");}
  }
  return <section className="surface valuedge-research-panel" style={{padding:18,display:"grid",gap:12}}>
@@ -40,6 +40,7 @@ export default function ValuEdgeResearch({getAccessToken,onOpenIntegrations}:{ge
   {message&&<p role="status" aria-live="polite" className="valuedge-message">{message}</p>}
   {scan&&<div className="valuedge-results">
    <div className="valuedge-results-heading"><strong>{scan.candidateCount} candidates</strong><small>Retrieved {new Date(scan.retrievedAt).toLocaleString()}</small></div>
+   {scan.errors?.length ? <div className="valuedge-scan-errors">{scan.errors.map(error=><p key={error.market}><strong>{error.market}:</strong> {error.message}</p>)}</div> : null}
    {scan.candidates.slice(0,12).map(candidate=><article className="valuedge-candidate" key={candidate.market+"-"+candidate.symbol}>
     <div><strong>{candidate.symbol}</strong><small>{candidate.name||candidate.market} · {candidate.market}</small></div>
     <div><span>Price</span><strong>{candidate.price===null?"—":formatMoney(candidate.price,candidate.currency)}</strong></div>
