@@ -9,6 +9,7 @@ config/description="An original third-person fantasy action RPG prototype with h
 
 [autoload]
 CloudSave="*res://scripts/supabase_backend.gd"
+ClassData="*res://scripts/class_catalog.gd"
 
 [display]
 window/size/viewport_width=1440
@@ -33,3 +34,7 @@ move_right={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":68)
 jump={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":32)]}
 sprint={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":4194325)]}
 interact={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":69)]}
+ability_1={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":49)]}
+ability_2={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":50)]}
+ability_3={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":51)]}
+ability_4={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":52)]}
