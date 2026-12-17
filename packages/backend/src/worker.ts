@@ -128,8 +128,11 @@ app.post("/api/integrations/snaptrade/orders/confirm",async c=>{
    try{
     const accountId=request?.account?.id;
     if(typeof accountId==="string"){
-     const providerOrders=await fetchSnapTradeAccountOrders(c.env,accountId,30);
-     brokerageOrder=providerOrders.find(o=>o.brokerage_order_id===order.brokerage_order_id)??null;
+     const claim=await sql`INSERT INTO snaptrade_order_reconciliation_state(user_id,account_id,last_attempt_at) VALUES(${userId},${accountId},now()) ON CONFLICT(user_id,account_id) DO UPDATE SET last_attempt_at=now() WHERE snaptrade_order_reconciliation_state.last_attempt_at<now()-interval '15 seconds' RETURNING account_id`;
+     if(claim.length){
+      const providerOrders=await fetchSnapTradeAccountOrders(c.env,accountId,30);
+      brokerageOrder=providerOrders.find(o=>o.brokerage_order_id===order.brokerage_order_id)??null;
+     }
     }
    }catch{}
    const orderResult={submission:order,brokerageOrder,reconciledAt:brokerageOrder?new Date().toISOString():null};
