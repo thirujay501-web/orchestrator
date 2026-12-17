@@ -139,7 +139,7 @@ const server = http.createServer(async (req, res) => {
       const [characters, quests, inventoryRows] = await Promise.all([characterResponse.json(), questResponse.json(), inventoryResponse.json()]);
       const character = characters[0] || { name: "Wanderer", level: 1, xp: 0, health: 100, position_x: 0, position_z: 8, quest_state: "available" };
       const quest = quests[0] || { progress: { kills: 0 }, status: "active" };
-      const inventory = { items: { moss_bark: 0, iron_shard: 0, healing_tonic: 2 }, equipment: { weapon: "training_blade", armor: "trail_leathers" }, gold: 100, class_id: "warrior", story_flags: {} };
+      const inventory = { items: { moss_bark: 0, iron_shard: 0, healing_tonic: 2 }, equipment: { weapon: "training_blade", armor: "trail_leathers" }, gold: 100, class_id: "warrior", story_flags: {}, guild_id: "" };
       for (const row of inventoryRows) {
         if (row.item_key === "wallet_equipment") {
           const meta = row.metadata || {};
@@ -147,6 +147,7 @@ const server = http.createServer(async (req, res) => {
           inventory.gold = Number(meta.gold ?? row.quantity ?? 100);
           inventory.class_id = meta.class_id || "warrior";
           inventory.story_flags = meta.story_flags || {};
+          inventory.guild_id = meta.guild_id || "";
         } else inventory.items[row.item_key] = Number(row.quantity || 0);
       }
       return send(res, 200, { character, quest_progress: quest.progress || { kills: 0 }, inventory });
@@ -157,7 +158,7 @@ const server = http.createServer(async (req, res) => {
     const characterRow = { ...character, user_id: account.user_id };
     const questRow = { user_id: account.user_id, quest_key: "clear_the_grove", status: Number(questProgress.kills || 0) >= 3 ? "complete" : "active", progress: questProgress };
     const gear = inventory.equipment || {};
-    const wallet = { weapon: gear.weapon || "training_blade", armor: gear.armor || "trail_leathers", class_id: inventory.class_id || "warrior", gold: Math.max(0, Number(inventory.gold || 100)), story_flags: inventory.story_flags || {} };
+    const wallet = { weapon: gear.weapon || "training_blade", armor: gear.armor || "trail_leathers", class_id: inventory.class_id || "warrior", gold: Math.max(0, Number(inventory.gold || 100)), story_flags: inventory.story_flags || {}, guild_id: inventory.guild_id || "" };
     const rows = [{ user_id: account.user_id, item_key: "wallet_equipment", quantity: Math.min(9999, wallet.gold), metadata: wallet }];
     for (const [itemKey, quantity] of Object.entries(inventory.items || {})) rows.push({ user_id: account.user_id, item_key: itemKey, quantity: Math.max(0, Math.min(9999, Number(quantity) || 0)), metadata: {} });
     const responses = await Promise.all([
