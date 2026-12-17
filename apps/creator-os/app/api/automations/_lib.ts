@@ -177,6 +177,8 @@ export async function enqueueScheduledRevenueJobs() {
   const admin = createValuEdgeAdmin();
   const today = new Date();
   if ([0, 6].includes(today.getUTCDay())) return [];
+  const utcMinuteOfDay = today.getUTCHours() * 60 + today.getUTCMinutes();
+  if (utcMinuteOfDay < 13 * 60 || utcMinuteOfDay >= 13 * 60 + 5) return [];
   const startOfDay = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())).toISOString();
   const { data: definitions, error } = await admin.from("automation_definitions")
     .select("id,workspace_id,trigger_config")
@@ -210,6 +212,18 @@ export async function enqueueScheduledRevenueJobs() {
 
 export async function processQueuedAutomationJobs(limit = 10) {
   const admin = createValuEdgeAdmin();
+  const staleAt = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const stale = await admin.from("automation_jobs").select("id,attempts,max_attempts")
+    .eq("status", "running").eq("job_type", "revenue_engine_launch").lt("updated_at", staleAt);
+  for (const job of stale.data || []) {
+    const attempts = Number(job.attempts || 0);
+    const maxAttempts = Number(job.max_attempts || 5);
+    await admin.from("automation_jobs").update({
+      status: attempts < maxAttempts ? "queued" : "failed",
+      last_error: attempts < maxAttempts ? "Previous worker timed out; the job was re-queued." : "Worker timed out after the maximum number of attempts.",
+      updated_at: new Date().toISOString(),
+    }).eq("id", job.id).eq("status", "running");
+  }
   const { data: jobs, error } = await admin.from("automation_jobs").select("id")
     .eq("status", "queued").eq("job_type", "revenue_engine_launch")
     .lte("run_at", new Date().toISOString()).order("run_at", { ascending: true }).limit(limit);
