@@ -393,7 +393,7 @@ func _update_health_ui(value: int) -> void:
 		health_label.text = "VITALITY · " + str(value) + " / 100"
 
 func _server_attack(peer_id: int) -> void:
-	if not multiplayer.is_server() or not avatars.has(peer_id):
+	if not multiplayer.is_server() or not avatars.has(peer_id) or not _peer_is_authorized(peer_id):
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(attack_cooldowns.get(peer_id, 0.0)) < 0.65:
@@ -472,7 +472,7 @@ func _server_attack(peer_id: int) -> void:
 	_update_quest_ui()
 
 func _server_interact(peer_id: int) -> void:
-	if not multiplayer.is_server() or not avatars.has(peer_id):
+	if not multiplayer.is_server() or not avatars.has(peer_id) or not _peer_is_authorized(peer_id):
 		return
 	var avatar: GrovePlayer = avatars[peer_id]
 	if avatar.global_position.distance_to(Vector3(-36, 0, -42)) < 8.0:
@@ -622,7 +622,7 @@ func submit_input(axis: Vector2, wants_jump: bool, wants_sprint: bool) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if not avatars.has(sender):
+	if not avatars.has(sender) or not _peer_is_authorized(sender):
 		return
 	pending_inputs[sender] = {"axis": axis.limit_length(1.0), "jump": wants_jump, "sprint": wants_sprint}
 
@@ -1062,7 +1062,7 @@ func request_class_change(class_id: String) -> void:
 		_server_select_class(multiplayer.get_remote_sender_id(), class_id)
 
 func _server_select_class(peer_id: int, class_id: String) -> void:
-	if not avatars.has(peer_id) or not ClassData.CLASSES.has(class_id):
+	if not avatars.has(peer_id) or not _peer_is_authorized(peer_id) or not ClassData.CLASSES.has(class_id):
 		return
 	var level := int(player_xp.get(peer_id, 0) / 100) + 1
 	if not ClassData.is_unlocked(class_id, level, story_flags_by_peer.get(peer_id, {})):
@@ -1116,7 +1116,7 @@ func request_skill(slot: int) -> void:
 		_server_use_skill(multiplayer.get_remote_sender_id(), slot)
 
 func _server_use_skill(peer_id: int, slot: int) -> void:
-	if not multiplayer.is_server() or not avatars.has(peer_id) or slot < 0 or slot > 3:
+	if not multiplayer.is_server() or not avatars.has(peer_id) or not _peer_is_authorized(peer_id) or slot < 0 or slot > 3:
 		return
 	var class_id := str(class_by_peer.get(peer_id, "warrior"))
 	var skill: Dictionary = ClassData.get_skill(class_id, slot)
@@ -1352,7 +1352,7 @@ func request_craft() -> void:
 		_server_craft(multiplayer.get_remote_sender_id())
 
 func _server_craft(peer_id: int) -> void:
-	if not avatars.has(peer_id):
+	if not avatars.has(peer_id) or not _peer_is_authorized(peer_id):
 		return
 	var avatar: GrovePlayer = avatars[peer_id]
 	if avatar.global_position.distance_to(Vector3(36, 0, 27)) > 8.0:
@@ -1375,6 +1375,8 @@ func _server_craft(peer_id: int) -> void:
 	_broadcast_inventory(peer_id)
 
 func _server_shop_purchase(peer_id: int) -> void:
+	if not avatars.has(peer_id) or not _peer_is_authorized(peer_id):
+		return
 	var avatar: GrovePlayer = avatars[peer_id]
 	if avatar.global_position.distance_to(Vector3(36, 0, 27)) > 7.0:
 		return
@@ -1433,6 +1435,11 @@ func _on_inventory_loaded(data: Dictionary) -> void:
 	_pending_class_id = str(data.get("class_id", "warrior"))
 	_apply_inventory_data(data)
 
+
+func _peer_is_authorized(peer_id: int) -> bool:
+	if not dedicated_mode or peer_id == 1:
+		return true
+	return DedicatedAccounts.sessions.has(peer_id)
 
 func _start_dedicated_server() -> void:
 	dedicated_mode = true
@@ -1656,7 +1663,7 @@ func request_use_tonic() -> void:
 		_server_use_tonic(multiplayer.get_remote_sender_id())
 
 func _server_use_tonic(peer_id: int) -> void:
-	if not multiplayer.is_server() or not avatars.has(peer_id):
+	if not multiplayer.is_server() or not avatars.has(peer_id) or not _peer_is_authorized(peer_id):
 		return
 	var items: Dictionary = inventory_by_peer.get(peer_id, {})
 	var count := int(items.get("healing_tonic", 0))
