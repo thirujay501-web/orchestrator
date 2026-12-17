@@ -10,6 +10,8 @@ import StockResearch from "./stock-research";
 import HREssayStudio from "./hr-studio";
 import BusinessJourney from "./business-journey";
 import RevenueEngine from "./revenue-engine";
+import MemoryVault from "./memory-vault";
+import ApolloProspecting from "./apollo-prospecting";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import ProjectLibrary from "./project-library";
@@ -26,6 +28,7 @@ const modules = [
   { id: "video", name: "Video Studio", icon: "▶", group: "WORKSPACE", desc: "Video ideas, clips and production queue" },
   { id: "social", name: "Social Manager", icon: "◎", group: "WORKSPACE", desc: "Plan and draft social posts" },
   { id: "business", name: "Business Empire", icon: "▦", group: "BUSINESS", desc: "Leads, customers and operations" },
+  { id: "apollo", name: "Apollo Prospecting", icon: "◎", group: "BUSINESS", desc: "Find decision-makers and add prospects to CRM" },
   { id: "wealth", name: "Investing & Wealth", icon: "↗", group: "BUSINESS", desc: "Portfolio, watchlists and market opportunity research" },
   { id: "hr", name: "HR Essay Studio", icon: "✎", group: "WORKSPACE", desc: "Essay writing, research and citations" },
   { id: "property", name: "Property Empire", icon: "⌂", group: "BUSINESS", desc: "Properties, tenants and rent tracking" },
@@ -35,6 +38,7 @@ const modules = [
   { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Workflow checklist and runbook" },
   { id: "ai", name: "AI Assistant", icon: "✦", group: "AUTOMATION", desc: "Free-model business copilot" },
   { id: "integrations", name: "Integrations", icon: "⌘", group: "SYSTEM", desc: "Connected services and setup status" },
+  { id: "memory", name: "Memory Vault", icon: "▤", group: "SYSTEM", desc: "Searchable private workspace memory" },
   { id: "settings", name: "Settings", icon: "⚙", group: "SYSTEM", desc: "Workspace and data preferences" },
 ];
 
@@ -67,6 +71,8 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
+  if (active === "memory") return <MemoryVault />;
+  if (active === "apollo") return <ApolloProspecting />;
   if (active === "projects") return <ProjectLibrary />;
   if (active === "game") return <GameStudio />;
   if (active === "guides") return <DecisionGuides />;
@@ -168,7 +174,7 @@ export default function Home() {
         <div className="stat-grid">{statValues.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className="stat-icon">{stat.icon}</span></div><div className="stat-value">{stat.value}</div><div className="stat-note">{stat.note}</div></article>)}</div>
         <RevenueEngine />
         <BusinessJourney records={records} addRecord={addRecord} onNavigate={navigate} />
-        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">11 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
+        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">Connected workspace tools</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Website social connections</strong><p>{websiteConnectionCount === null ? "Sign in to check website OAuth connections. vidIQ connections are separate." : websiteConnectionCount === 0 ? "No website OAuth accounts connected yet. Your vidIQ accounts remain separate." : `${websiteConnectionCount} website OAuth account${websiteConnectionCount === 1 ? "" : "s"} connected.`}</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>{user ? "Your internal workspace and cloud backup are enabled." : "Your internal workspace works without cloud access."}</strong><p>{user ? "New changes are stored locally first, then synced to Supabase with automatic retries." : "Your records remain on this device. Sign in when you want a cloud replica and cross-device access."}</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
       </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
