@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           python3 <<'PY'
-          import json, os, re, stat, zipfile
+          import json, re, stat, traceback, zipfile
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd()
@@ -36,59 +36,75 @@ jobs:
           archives = sorted(root.glob("*.zip"))
           if not archives:
               raise SystemExit("No root-level ZIP archives were found.")
+          print("Found", len(archives), "archives:", [p.name for p in archives])
 
           for archive in archives:
               slug = re.sub(r"[^a-z0-9]+", "-", archive.stem.lower()).strip("-") or "application"
               target = out / slug
               target.mkdir(parents=True, exist_ok=True)
-              count, bytes_written, skipped = 0, 0, []
-              with zipfile.ZipFile(archive) as zf:
-                  for info in zf.infolist():
-                      raw = info.filename.replace("\\", "/")
-                      p = PurePosixPath(raw)
-                      if p.is_absolute() or any(part in ("..", "") for part in p.parts):
-                          skipped.append({"path": raw, "reason": "unsafe path"})
-                          continue
-                      if not p.parts or any(part in skipped_dirs for part in p.parts):
-                          skipped.append({"path": raw, "reason": "generated/dependency directory"})
-                          continue
-                      name = p.name.lower()
-                      if name in secret_names or name.startswith(".env.") or name.endswith((".pem", ".key", ".p12", ".pfx")):
-                          skipped.append({"path": raw, "reason": "potential secret"})
-                          continue
-                      mode = info.external_attr >> 16
-                      if stat.S_ISLNK(mode):
-                          skipped.append({"path": raw, "reason": "symbolic link"})
-                          continue
-                      dest = target.joinpath(*p.parts)
-                      if info.is_dir():
-                          dest.mkdir(parents=True, exist_ok=True)
-                          continue
-                      if info.file_size > 95 * 1024 * 1024:
-                          skipped.append({"path": raw, "reason": "over GitHub's 100 MB file limit"})
-                          continue
-                      bytes_written += info.file_size
-                      if bytes_written > 1024 * 1024 * 1024:
-                          raise RuntimeError(f"Archive {archive.name} exceeds 1 GiB extracted-size safety limit")
-                      dest.parent.mkdir(parents=True, exist_ok=True)
-                      with zf.open(info) as src, open(dest, "wb") as dst:
-                          while True:
-                              chunk = src.read(1024 * 1024)
-                              if not chunk: break
-                              dst.write(chunk)
-                      count += 1
-              manifests = [str(p.relative_to(target)) for p in target.rglob("package.json") if "node_modules" not in p.parts]
-              report.append({
-                  "archive": archive.name, "destination": str(target.relative_to(root)),
-                  "files_extracted": count, "bytes_extracted": bytes_written,
-                  "package_manifests": manifests, "skipped": skipped
-              })
+              count, bytes_written, skipped, error = 0, 0, [], None
+              try:
+                  with zipfile.ZipFile(archive) as zf:
+                      bad = zf.testzip()
+                      if bad:
+                          raise RuntimeError("CRC check failed for " + bad)
+                      for info in zf.infolist():
+                          raw = info.filename.replace("\\", "/")
+                          p = PurePosixPath(raw)
+                          if p.is_absolute() or any(part in ("..", "") for part in p.parts):
+                              skipped.append({"path": raw, "reason": "unsafe path"})
+                              continue
+                          if not p.parts or any(part in skipped_dirs for part in p.parts):
+                              skipped.append({"path": raw, "reason": "generated/dependency directory"})
+                              continue
+                          name = p.name.lower()
+                          if name in secret_names or name.startswith(".env.") or name.endswith((".pem", ".key", ".p12", ".pfx")):
+                              skipped.append({"path": raw, "reason": "potential secret"})
+                              continue
+                          mode = info.external_attr >> 16
+                          if stat.S_ISLNK(mode):
+                              skipped.append({"path": raw, "reason": "symbolic link"})
+                              continue
+                          dest = target.joinpath(*p.parts)
+                          if info.is_dir():
+                              dest.mkdir(parents=True, exist_ok=True)
+                              continue
+                          if info.file_size > 95 * 1024 * 1024:
+                              skipped.append({"path": raw, "reason": "over GitHub's 100 MB file limit"})
+                              continue
+                          bytes_written += info.file_size
+                          if bytes_written > 1024 * 1024 * 1024:
+                              raise RuntimeError("Archive exceeds 1 GiB extracted-size safety limit")
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          with zf.open(info) as src, open(dest, "wb") as dst:
+                              while True:
+                                  chunk = src.read(1024 * 1024)
+                                  if not chunk: break
+                                  dst.write(chunk)
+                          count += 1
+                  manifests = [str(p.relative_to(target)) for p in target.rglob("package.json") if "node_modules" not in p.parts]
+                  report.append({"archive": archive.name, "destination": str(target.relative_to(root)), "files_extracted": count, "bytes_extracted": bytes_written, "package_manifests": manifests, "skipped": skipped, "error": error})
+                  print(f"Extracted {archive.name}: {count} files, {bytes_written} bytes")
+              except Exception as exc:
+                  error = str(exc)
+                  report.append({"archive": archive.name, "destination": str(target.relative_to(root)), "files_extracted": count, "bytes_extracted": bytes_written, "package_manifests": [], "skipped": skipped, "error": error})
+                  print("FAILED", archive.name, error)
+                  traceback.print_exc()
 
           report_path = root / "imports" / "ZIP-EXTRACTION-REPORT.json"
           report_path.write_text(json.dumps(report, indent=2) + "\\n")
           print(report_path.read_text())
+          if all(item["error"] for item in report):
+              raise SystemExit("All archive extractions failed.")
           PY
-      - name: Commit extracted application source
+      - name: Upload extracted sources as a backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orchestrator-extracted-applications
+          path: imports/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Commit extracted application source to staging branch
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
@@ -99,4 +115,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore: extract archived applications into import staging"
-          git push origin HEAD:wealth-paper-bot
+          git push origin HEAD:refs/heads/extracted-apps-staging
