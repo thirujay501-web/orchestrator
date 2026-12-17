@@ -185,3 +185,16 @@
 @media(max-width:1050px){.invest-live-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.invest-live-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.invest-broker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.invest-broker-grid{grid-template-columns:1fr}}
+
+.invest-broker-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px}
+.invest-broker-actions>span{font-size:8px;color:var(--muted);flex:1 1 220px}
+.invest-secondary{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:8px;padding:9px 12px;font-size:9px;cursor:pointer}
+.invest-secondary:disabled,.invest-primary:disabled{opacity:.55;cursor:wait}
+.invest-connected-accounts{display:grid;gap:8px;margin-top:15px}
+.invest-connected-accounts h4{font-size:10px;margin:0}
+.invest-connected-accounts article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px;border:1px solid var(--line);border-radius:9px;background:rgba(10,16,27,.55)}
+.invest-connected-accounts article>div:first-child{display:grid;gap:3px}
+.invest-connected-accounts article b{font-size:10px}.invest-connected-accounts article small{font-size:8px;color:var(--muted)}
+.invest-connected-accounts article>strong{font-size:11px;white-space:nowrap}
+.invest-account-positions{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
+.invest-account-positions span{font-size:8px;color:var(--muted);padding:4px 7px;background:rgba(255,255,255,.04);border-radius:6px}
