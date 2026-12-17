@@ -36,6 +36,7 @@ var inventory_by_peer: Dictionary = {}
 var equipment_by_peer: Dictionary = {}
 var gold_by_peer: Dictionary = {}
 var inventory_label: Label
+var skill_label: Label
 var inventory_panel: PanelContainer
 var enemy_clock := 0.0
 var status_label: Label
@@ -838,6 +839,9 @@ func _build_lobby() -> void:
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(quest_label)
+	skill_label = Label.new()
+	skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud_stack.add_child(skill_label)
 	hint_label = Label.new()
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(hint_label)
@@ -854,9 +858,9 @@ func _build_lobby() -> void:
 	class_title.text = "CHOOSE YOUR CLASS"
 	stack.add_child(class_title)
 	class_select = OptionButton.new()
-	for class_id in ["warrior", "mage", "rogue"]:
+	for class_id in ["warrior", "mage", "rogue", "dragon_lord", "paladin", "necromancer", "ranger", "soulweaver"]:
 		var class_data: Dictionary = ClassData.get_class(class_id)
-		class_select.add_item("%s · %s" % [class_data.name, class_data.role])
+		class_select.add_item("%s · %s · Lv %d%s" % [class_data.name, class_data.role, int(class_data.unlock), " · story" if int(class_data.unlock) > 1 else ""])
 		class_select.set_item_metadata(class_select.item_count - 1, class_id)
 	stack.add_child(class_select)
 	var apply_class := Button.new()
@@ -972,6 +976,7 @@ func _server_select_class(peer_id: int, class_id: String) -> void:
 	else:
 		rpc_id(peer_id, "receive_class_change", class_id)
 	rpc("sync_class_change", peer_id, class_id)
+	_broadcast_inventory(peer_id)
 
 @rpc("authority", "call_remote", "reliable")
 func sync_class_change(peer_id: int, class_id: String) -> void:
@@ -993,8 +998,14 @@ func _update_class_ui() -> void:
 	var peer_id := multiplayer.get_unique_id()
 	var class_id := str(class_by_peer.get(peer_id, _pending_class_id))
 	var data: Dictionary = ClassData.get_class(class_id)
+	var skills: Array = data.skills
+	var skill_names: Array[String] = []
+	for index in range(skills.size()):
+		skill_names.append("%d:%s" % [index + 1, str(skills[index].name)])
 	if is_instance_valid(class_label):
 		class_label.text = "%s · %s · Resource %d / 100" % [data.name, data.role, int(class_resource.get(peer_id, 100.0))]
+	if is_instance_valid(skill_label):
+		skill_label.text = "%s · %s · %s · %s" % [skill_names[0], skill_names[1], skill_names[2], skill_names[3]]
 
 @rpc("any_peer", "call_remote", "reliable")
 func request_skill(slot: int) -> void:
@@ -1268,6 +1279,7 @@ func _apply_inventory_data(data: Dictionary) -> void:
 	_update_class_ui()
 
 func _on_inventory_loaded(data: Dictionary) -> void:
+	_pending_class_id = str(data.get("class_id", "warrior"))
 	_apply_inventory_data(data)
 
 
