@@ -33,3 +33,31 @@ A five-minute Cron Trigger claims up to 20 due automation_jobs using row locks. 
 
 ## Production hardening still required
 Configure verified email, password reset, OAuth, rate limiting, upload validation/scanning, organization-level authorization, monitoring, backups, webhook signature verification, retention/export/deletion and restore tests. Never expose database or auth secrets in client-side code.
+
+
+## Investing integrations (read-only sync and research)
+
+- `POST /api/integrations/snaptrade/portal` creates a short-lived SnapTrade Connection Portal URL for Wealthsimple or moomoo using `trade-if-available`.
+- `POST /api/integrations/snaptrade/sync` retrieves brokerage authorizations, accounts, per-account balances and positions, then persists a user-scoped snapshot in Neon.
+- `GET /api/integrations/snaptrade/snapshot` reads the last persisted snapshot.
+- `POST /api/investing/scan` calls the ValuEdge Market Data MCP and saves a dated, source-aware opportunity research ranking.
+- `GET /api/investing/scan/latest` reads the latest saved scan.
+- The Wealth Empire integration UI is at `/integrations`.
+
+### Required Worker secrets and rollout
+
+SnapTrade credentials previously configured in Vercel are not automatically available to this Cloudflare Worker. Configure these as Cloudflare Worker secrets/vars, not `NEXT_PUBLIC_*` values:
+
+- `SNAPTRADE_CLIENT_ID`
+- `SNAPTRADE_CONSUMER_KEY`
+- `SNAPTRADE_ALLOWED_USER_ID` — the authenticated Orchestrator user ID authorized to see the single-owner Personal SnapTrade account. The app shows this ID after sign-in.
+- `APP_WEB_URL` — canonical Wealth Empire app origin, if a return redirect is desired.
+- `VALUEDGE_MCP_ACCESS_TOKEN` — optional OAuth bearer token for ValuEdge tools that require separate app authorization. A ChatGPT ValuEdge connection is not shared with Orchestrator.
+
+Apply `migrations/0002_investing_integrations.sql` to the same Neon database used by the Worker, after a backup. Deploy the Worker and the Vercel app from the same branch, then sign in, open `/integrations`, complete each brokerage's hosted login/MFA flow, and run a provider sync. A provider response must succeed before the UI calls the account connected. Account balances and positions can be delayed/cached depending on SnapTrade plan and broker; freshness metadata must be shown.
+
+This integration deliberately does not submit trades. `trade-if-available` requests trade permission but can fall back to read-only; live order previews, explicit order confirmation, broker-specific trading permissions, and order-state reconciliation must be implemented and tested separately before enabling order submission. Never treat buying power as settled cash unless SnapTrade reports `basis=settled`; do not combine currencies.
+
+ValuEdge MCP tools are research-only and do not place broker orders. The ChatGPT ValuEdge connector authorization cannot be reused by the Orchestrator deployment; private screening/technical/backtest tools require separate ValuEdge OAuth authorization for the app. The scanner's momentum/volume score is a research ranking, not a recommendation or probability of profit. Market data may be end-of-day or stale and must retain source dates.
+
+Automated market scanning is currently user-triggered. The five-minute Worker cron still handles existing automation jobs and daily paper decisions; do not add frequent market scans until ValuEdge authorization, rate limits and a cost-aware schedule have been verified.
