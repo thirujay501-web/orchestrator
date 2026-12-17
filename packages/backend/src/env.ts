@@ -9,7 +9,10 @@ export interface Env {
   SNAPTRADE_CLIENT_ID?:string;
   SNAPTRADE_CONSUMER_KEY?:string;
   SNAPTRADE_ALLOWED_USER_ID?:string;
+  SNAPTRADE_OWNER_USER_ID?:string;
   APP_WEB_URL?:string;
   VALUEDGE_OAUTH_CLIENT_ID?:string;
   VALUEDGE_TOKEN_ENCRYPTION_KEY?:string;
+  TOKEN_ENCRYPTION_KEY?:string;
+  APOLLO_API_KEY?:string;
 }
