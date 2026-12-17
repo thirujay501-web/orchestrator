@@ -7,3 +7,10 @@ This branch targets the Neon / Cloudflare Worker backend, not Supabase. No live 
 4. Deploy the Worker with its existing database/auth configuration and cron trigger. Configure the web app's NEXT_PUBLIC_API_URL to the Worker URL and allowed origins to the actual web origin. Sign in through the existing Orchestrator auth flow.
 5. Open /paper on Wealth Empire, enter a manual snapshot and target weights, enable and save. Reload from a second signed-in device to verify persistence. The scheduled Worker records at most one proposal per user per UTC day.
 6. Disable the bot and save to stop future proposals. Verify the next scheduled run and inspect Worker logs if no decision appears. This is not live trading.
+
+
+## Historical backtest engine
+
+The branch also includes an authenticated `POST /api/wealth/paper/backtest` endpoint and a UI under `/paper`. It accepts daily OHLC bars per symbol (1–10 symbols, 22–1000 ordered bars each) and runs a 5/20-day simple-moving-average crossover with next-available-bar-open execution, configurable fees and slippage. Position size is capped at 10% of marked equity and total exposure at 50%; it is long-only, cash-only, and never borrows or shorts. A zero balance produces zero positions and zero profit, not synthetic capital.
+
+Run the backtest tests with `node --test packages/wealth-paper/*.test.mjs`. Results include marked-to-market equity, realized trade fills, fees, net profit/loss and maximum drawdown. The endpoint does not fetch market data or persist backtest runs. A user must supply valid historical OHLC bars; live market-data ingestion, FX/tax treatment, broker sync and live execution are not implemented. Backtest results are historical and cannot guarantee future or positive returns.
