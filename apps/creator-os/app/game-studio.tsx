@@ -60,7 +60,7 @@ export default function GameStudio(){
       const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#101b2c");sky.addColorStop(.68,"#283449");sky.addColorStop(1,"#4a3a38");ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
       for(let i=0;i<24;i++){const x=(i*173)%W;ctx.fillStyle=i%3?"#c6c5b4":"#e8c98a";ctx.globalAlpha=.18+(i%4)*.08;ctx.fillRect(x,35+(i*47)%210,2,2);}ctx.globalAlpha=1;
       ctx.save();const cameraX=Math.max(0,Math.min(1040,p.x-390));ctx.translate(-cameraX,0);\n      ctx.fillStyle="#182a2b";for(let i=0;i<17;i++){const x=i*128-20;ctx.beginPath();ctx.moveTo(x,FLOOR);ctx.lineTo(x+52,105+(i%3)*36);ctx.lineTo(x+112,FLOOR);ctx.fill();}
-      ctx.fillStyle="#273332";ctx.fillRect(0,FLOOR,2100,H-FLOOR);ctx.fillStyle="#5d5546";ctx.fillRect(0,FLOOR,W,8);
+      ctx.fillStyle="#273332";ctx.fillRect(0,FLOOR,2100,H-FLOOR);ctx.fillStyle="#5d5546";ctx.fillRect(0,FLOOR,2100,8);
       for(let i=0;i<48;i++){ctx.fillStyle=i%2?"#3d4942":"#4a5145";ctx.fillRect(i*43,420+(i%3)*13,27,3);}
       // Original hero silhouette
       ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.facing,1);
@@ -76,7 +76,7 @@ export default function GameStudio(){
       if(e.hp>0){ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle="#090d14";ctx.beginPath();ctx.ellipse(0,4,34,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=e.phase?"#613c48":"#41485c";ctx.fillRect(-23,-75,46,68);ctx.fillStyle="#242b3a";ctx.beginPath();ctx.arc(0,-87,22,0,Math.PI*2);ctx.fill();ctx.fillStyle="#e9a36e";ctx.fillRect(-12,-91,6,4);ctx.fillRect(7,-91,6,4);ctx.fillStyle="#8b9ba8";ctx.fillRect(-34,-67,13,45);ctx.fillStyle="#aeb5b9";ctx.fillRect(22,-68,9,5);ctx.fillRect(30,-74,4,17);
       if(e.telegraph<.48&&e.stunned<=0){ctx.strokeStyle="#e78a76";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-44,52,-.9,.9);ctx.stroke();}
       if(e.stunned>0){ctx.fillStyle="#e8d59a";ctx.font="bold 18px sans-serif";ctx.fillText("STAGGER", -42,-120);}ctx.restore();}
-      ctx.fillStyle="#e6e0d1";ctx.font="12px sans-serif";ctx.fillText("THE SUNKEN GROVE",28,34);
+      ctx.restore();\n      ctx.fillStyle="#e6e0d1";ctx.font="12px sans-serif";ctx.fillText("THE SUNKEN GROVE",28,34);
       ctx.fillStyle="#17202c";ctx.fillRect(28,48,190,7);ctx.fillStyle="#c5a56d";ctx.fillRect(28,48,190*(p.hp/100),7);
       ctx.fillStyle="#17202c";ctx.fillRect(W-250,28,210,8);ctx.fillStyle="#a95d68";ctx.fillRect(W-250,28,210*(Math.max(0,e.hp)/e.maxHp),8);
       ctx.fillStyle="#d5d9df";ctx.font="10px sans-serif";ctx.fillText("VITALITY",28,68);ctx.fillText(e.hp>0?(e.phase?"PHASE II · HOLLOW REGENT":"ASHEN WARDEN"):"GATE SEALED",W-250,20);
