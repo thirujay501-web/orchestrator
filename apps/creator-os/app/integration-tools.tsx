@@ -13,7 +13,9 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
   const [keyword,setKeyword]=useState("");
   const [portfolio,setPortfolio]=useState<Portfolio|null>(null);
   const [saved,setSaved]=useState<string[]>([]);
-  const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);\n  const [billingPlan,setBillingPlan]=useState("creator");\n  const [billingSubscriptions,setBillingSubscriptions]=useState<BillingSubscription[]>([]);
+  const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);
+  const [billingPlan,setBillingPlan]=useState("creator");
+  const [billingSubscriptions,setBillingSubscriptions]=useState<BillingSubscription[]>([]);
 
   async function tokenOrThrow() {
     const token=await getAccessToken();
