@@ -4,6 +4,8 @@ services:
       context: ./matchmaker
     environment:
       MATCHMAKER_SECRET: ${MATCHMAKER_SECRET:?Set MATCHMAKER_SECRET in .env}
+      SUPABASE_URL: https://xgpmbwifqufseshnzaen.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY in .env}
       SESSION_TTL_SECONDS: "75"
     ports:
       - "8080:8080/tcp"
