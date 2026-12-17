@@ -15,7 +15,8 @@
     "react-dom": "19.2.3",
     "@supabase/supabase-js": "^2.90.0",
     "@supabase/ssr": "0.12.7",
-    "inngest": "4.28.0"
+    "inngest": "4.28.0",
+    "snaptrade-typescript-sdk": "^13.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
