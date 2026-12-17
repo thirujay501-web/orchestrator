@@ -201,19 +201,28 @@ export function useCloudSync(initialStore: Store) {
     const item: RecordItem = { id: crypto.randomUUID(), title, detail, status: defaultStatus, createdAt: new Date().toLocaleDateString() };
     setRecords((prev) => ({ ...prev, [module]: [...(prev[module] ?? []), item] }));
     if (supabase && workspaceId && user) {
-      const response = await fetch("/api/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ records: [{
-          id: item.id, module, title, detail, status: defaultStatus, createdAt: item.createdAt,
-        }] }),
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
+      try {
+        const response = await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ records: [{
+            id: item.id, module, title, detail, status: defaultStatus, createdAt: item.createdAt,
+          }] }),
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}));
+          setStatus("Cloud sync error");
+          setMessage("Record saved locally, but cloud sync failed: " + (result.error ?? response.statusText));
+        } else {
+          const result = await response.json();
+          setStatus("Synced to Supabase");
+          if (result.automationDispatch === "delivery_failed_retry_sync") {
+            setMessage("Record synced. Background event delivery failed; retry the sync to dispatch it.");
+          }
+        }
+      } catch {
         setStatus("Cloud sync error");
-        setMessage("Record saved locally, but cloud sync failed: " + (result.error ?? response.statusText));
-      } else {
-        setStatus("Synced to Supabase");
+        setMessage("Record saved locally, but the cloud sync endpoint could not be reached.");
       }
     }
   }, [supabase, workspaceId, user]);
