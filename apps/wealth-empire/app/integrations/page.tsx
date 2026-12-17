@@ -12,6 +12,7 @@ type BacktestRun={id:string;preview_id:string;result:unknown;created_at:string};
 type SnapSymbol={id:string;symbol:string;rawSymbol:string;description:string;currency:string;exchange:string;exchangeName:string;securityType:string};
 type OrderPreview={previewId:string;order:{symbol:string;currency:string;side:string;orderType:string;timeInForce:string;units:number;limitPrice:number;estimatedCost:number;estimatedCommission:number;estimatedForexFees:number;settledBuyingPower:number;maxOrderValue:number;account:{id:string;name:string|null;institutionName:string|null;currency:string|null}};impact:unknown;expiresAt:string};
 type OrderRecord={id:string;status:string;order_request:OrderPreview["order"];order_result:unknown;created_at:string;expires_at:string;confirmed_at:string|null};
+type ApolloPerson={id:string;firstName:string;lastNameObfuscated:string;title:string;organization:string;website:string;hasEmail:boolean;hasCity:boolean;hasCountry:boolean};
 const money=(amount:string|number|undefined,currency:string|undefined)=>amount==null?"Not reported":new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"CAD",maximumFractionDigits:2}).format(Number(amount));
 export default function Integrations(){
  const [status,setStatus]=useState<Status|null>(null);
@@ -34,6 +35,9 @@ export default function Integrations(){
  const [userId,setUserId]=useState("");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState("");
+ const [apolloQuery,setApolloQuery]=useState("");
+ const [apolloPeople,setApolloPeople]=useState<ApolloPerson[]>([]);
+ const [apolloTotal,setApolloTotal]=useState(0);
  async function load(){
   try{
    const [s,me,saved,latest,history,orderHistory]=await Promise.all([
@@ -125,6 +129,12 @@ export default function Integrations(){
   catch(e){setMessage(e instanceof Error?e.message:"Backtest run failed.");}
   finally{setBusy("");}
  }
+ async function searchApollo(){
+  setBusy("apollo");setMessage("");setApolloPeople([]);setApolloTotal(0);
+  try{const r=await orchestratorFetch<{people:ApolloPerson[];total:number}>("/api/integrations/apollo/search",{method:"POST",body:JSON.stringify({keywords:apolloQuery})});setApolloPeople(r.people??[]);setApolloTotal(r.total??0);setMessage("Apollo search completed. No contacts were saved and no outreach was sent.");}
+  catch(e){setMessage(e instanceof Error?e.message:"Apollo search failed.");}
+  finally{setBusy("");}
+ }
  async function runScan(){
   setBusy("scan");setMessage("");
   try{const r=await orchestratorFetch<{result:Scan}>("/api/investing/scan",{method:"POST",body:"{}"});setScan(r.result);setMessage("ValuEdge market scan completed and saved to cloud.");}
@@ -136,10 +146,18 @@ export default function Integrations(){
   <p>Connect supported brokerages through SnapTrade, sync account data, and scan market evidence through ValuEdge. All account amounts stay in their native currencies. No order is placed by syncing or scanning.</p>
   <p role="status">{message}</p>
   <section className="panel">
+   <h2>Apollo prospect research</h2>
+   <p>Search Apollo directly through Orchestrator's authenticated Vercel backend. Results are limited to public profile and company details returned by your Apollo plan; email addresses and phone numbers are not exposed here.</p>
+   <label>Keywords, industry or company <input value={apolloQuery} onChange={e=>setApolloQuery(e.target.value)} placeholder="e.g. Canadian property management"/></label>
+   <button disabled={busy!==""||apolloQuery.trim().length<2} onClick={()=>void searchApollo()}>{busy==="apollo"?"Searching Apollo…":"Search Apollo"}</button>
+   {apolloPeople.length>0&&<><p>{apolloTotal.toLocaleString()} matching records · showing {apolloPeople.length}</p>{apolloPeople.map(person=><article key={person.id} style={{borderTop:"1px solid #34405a",paddingTop:8,marginTop:8}}><h3>{person.firstName} {person.lastNameObfuscated}</h3><p>{person.title||"Role not reported"} · {person.organization||"Company not reported"}</p>{person.website&&<p><a href={person.website} target="_blank" rel="noreferrer">{person.website}</a></p>}<p>Email availability: {person.hasEmail?"Apollo indicates email data may be available on your plan":"Not indicated"} · Location fields: {person.hasCity||person.hasCountry?"Available":"Not reported"}</p></article>)}</>}
+   {apolloPeople.length===0&&apolloQuery.trim().length>1&&busy!=="apollo"&&<p>No Apollo results loaded yet. Run a search to see matching records.</p>}
+  </section>
+  <section className="panel">
    <h2>SnapTrade brokerage connections</h2>
-   <p>SnapTrade backend credentials: {status?.snaptrade.configured?"configured":"not configured on the Cloudflare Worker"}</p>
+   <p>SnapTrade backend credentials: {status?.snaptrade.configured?"configured":"not configured in Vercel"}</p>
    <p>Orchestrator owner allowlist: {status?.snaptrade.ownerAuthorized?"authorized":"not configured for this signed-in account"}</p>
-   {!status?.snaptrade.ownerAuthorized&&userId&&<p>Set the Cloudflare Worker secret <code>SNAPTRADE_ALLOWED_USER_ID</code> to this Orchestrator user ID: <code>{userId}</code></p>}
+   {!status?.snaptrade.ownerAuthorized&&userId&&<p>Set the Vercel environment variable <code>SNAPTRADE_OWNER_USER_ID</code> to this Orchestrator user ID: <code>{userId}</code></p>}
    <div className="actions">
     <button disabled={busy!==""||!status?.snaptrade.configured||!status?.snaptrade.ownerAuthorized} onClick={()=>void connect("WEALTHSIMPLE")}>Connect Wealthsimple</button>
     <button disabled={busy!==""||!status?.snaptrade.configured||!status?.snaptrade.ownerAuthorized} onClick={()=>void connect("MOOMOO")}>Connect moomoo</button>
