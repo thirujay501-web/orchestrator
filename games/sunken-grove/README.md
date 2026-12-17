@@ -50,4 +50,6 @@ This is an early playable multiplayer vertical slice. Account authentication and
 - Add reconnect, rate limits, input sanity checks, abuse reporting and server logs.
 - Test 2–4 player co-op under latency and packet loss before raising concurrency.
 
+A headless Godot import and launch smoke-test workflow is defined in `.github/workflows/godot-validation.yml`; its first run is still pending GitHub runner availability.
+
 See [the expansion roadmap](../../docs/sunken-grove-open-world-multiplayer-roadmap.md).
