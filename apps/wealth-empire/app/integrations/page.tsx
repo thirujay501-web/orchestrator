@@ -147,7 +147,7 @@ export default function Integrations(){
   <p role="status">{message}</p>
   <section className="panel">
    <h2>Apollo prospect research</h2>
-   <p>Search Apollo from the Vercel backend. Results are limited to public profile and company details returned by your Apollo plan; email addresses and phone numbers are not exposed here.</p>
+   <p>Search Apollo directly through Orchestrator's authenticated Vercel backend. Results are limited to public profile and company details returned by your Apollo plan; email addresses and phone numbers are not exposed here.</p>
    <label>Keywords, industry or company <input value={apolloQuery} onChange={e=>setApolloQuery(e.target.value)} placeholder="e.g. Canadian property management"/></label>
    <button disabled={busy!==""||apolloQuery.trim().length<2} onClick={()=>void searchApollo()}>{busy==="apollo"?"Searching Apollo…":"Search Apollo"}</button>
    {apolloPeople.length>0&&<><p>{apolloTotal.toLocaleString()} matching records · showing {apolloPeople.length}</p>{apolloPeople.map(person=><article key={person.id} style={{borderTop:"1px solid #34405a",paddingTop:8,marginTop:8}}><h3>{person.firstName} {person.lastNameObfuscated}</h3><p>{person.title||"Role not reported"} · {person.organization||"Company not reported"}</p>{person.website&&<p><a href={person.website} target="_blank" rel="noreferrer">{person.website}</a></p>}<p>Email availability: {person.hasEmail?"Apollo indicates email data may be available on your plan":"Not indicated"} · Location fields: {person.hasCity||person.hasCountry?"Available":"Not reported"}</p></article>)}</>}
