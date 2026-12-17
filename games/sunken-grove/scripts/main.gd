@@ -136,6 +136,7 @@ func host_session() -> void:
 		return
 	multiplayer.multiplayer_peer = enet
 	_spawn_avatar(1)
+	_server_select_class(1, _pending_class_id)
 	_start_server_world()
 	lobby_panel.hide()
 	hud_layer.show()
@@ -159,6 +160,7 @@ func _on_connected_to_server() -> void:
 	hud_layer.show()
 	_set_status("Connected · loading shared grove")
 	rpc_id(1, "request_roster")
+	rpc_id(1, "request_class_change", _pending_class_id)
 
 func _on_connection_failed() -> void:
 	multiplayer.multiplayer_peer = null
@@ -232,6 +234,7 @@ func _start_server_world() -> void:
 		_spawn_enemy(101, "Grove Stalker", Vector3(8, 0, -8), 3)
 		_spawn_enemy(102, "Mossfang", Vector3(-14, 0, -20), 3)
 		_spawn_enemy(103, "Hollow Sentinel", Vector3(24, 0, -32), 5)
+		_spawn_enemy(104, "Hollow Regent", Vector3(70, 0, 70), 24)
 	quest_active = true
 	quest_complete = false
 	_update_quest_ui()
@@ -242,18 +245,18 @@ func _spawn_enemy(enemy_id: int, enemy_name: String, at: Vector3, health: int) -
 	root.position = at
 	var body := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.65
-	mesh.height = 2.1
+	mesh.radius = 1.5 if enemy_id == 104 else 0.65
+	mesh.height = 4.8 if enemy_id == 104 else 2.1
 	body.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.45, 0.19, 0.16) if enemy_id != 103 else Color(0.34, 0.28, 0.48)
+	material.albedo_color = Color(0.16, 0.035, 0.055) if enemy_id == 104 else (Color(0.45, 0.19, 0.16) if enemy_id != 103 else Color(0.34, 0.28, 0.48))
 	material.roughness = 0.78
 	body.material_override = material
 	body.position.y = 1.05
 	root.add_child(body)
 	var marker := Label3D.new()
 	marker.text = "%s · %d HP" % [enemy_name, health]
-	marker.position.y = 2.5
+	marker.position.y = 5.0 if enemy_id == 104 else 2.5
 	marker.font_size = 20
 	marker.modulate = Color(0.96, 0.76, 0.62)
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -271,7 +274,7 @@ func _simulate_enemies(delta: float) -> void:
 			continue
 		var node: Node3D = enemy.node
 		var closest_peer := -1
-		var closest_distance := 18.0
+		var closest_distance := 30.0 if enemy_id == 104 else 18.0
 		for player_key in avatars.keys():
 			var peer_id := int(player_key)
 			var avatar: GrovePlayer = avatars[peer_id]
@@ -285,14 +288,14 @@ func _simulate_enemies(delta: float) -> void:
 		var offset := target.global_position - node.global_position
 		if closest_distance > 1.65:
 			var direction := Vector3(offset.x, 0.0, offset.z).normalized()
-			node.position += direction * 2.1 * delta
+			node.position += direction * (3.0 if enemy_id == 104 else 2.1) * delta
 			node.look_at(Vector3(target.global_position.x, node.global_position.y, target.global_position.z))
 		else:
 			var now := Time.get_ticks_msec() / 1000.0
 			var timer_key := str(enemy_id) + ":" + str(closest_peer)
 			if now - float(enemy_attack_timers.get(timer_key, 0.0)) >= 1.5:
 				enemy_attack_timers[timer_key] = now
-				var incoming := 15
+				var incoming := 22 if enemy_id == 104 else 15
 				if float(guard_until.get(closest_peer, 0.0)) > now:
 					incoming = 5
 				player_health[closest_peer] = max(0, int(player_health.get(closest_peer, 100)) - incoming)
@@ -359,7 +362,10 @@ func _server_attack(peer_id: int) -> void:
 		enemy.node.visible = false
 		enemy.respawn = 18.0
 		enemies[best_id] = enemy
-		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (50 if best_id == 103 else 25)
+		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (250 if best_id == 104 else (50 if best_id == 103 else 25))
+		if best_id == 104:
+			story_flags["grave_secret"] = true
+			story_flags["spirit_bond"] = true
 		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
 		_send_hint(peer_id, "%s defeated · +%d XP" % [enemy.name, 50 if best_id == 103 else 25])
 		if int(player_kills[peer_id]) >= QUEST_KILLS:
@@ -605,6 +611,8 @@ func _build_world() -> void:
 	_add_landmark(Vector3(30, 0, 24), "Mossfall Outpost", Color(0.55, 0.39, 0.25), Vector3(5.0, 2.6, 4.0))
 	_add_landmark(Vector3(-36, 0, -42), "The Old Watchtower", Color(0.38, 0.46, 0.53), Vector3(3.0, 7.0, 3.0))
 	_add_trees()
+	_build_mossfall_settlement()
+	_build_sunken_cave()
 	_add_label("THE SUNKEN GROVE  ·  REGION 01", Vector3(0, 8, -30), 32, Color(0.84, 0.79, 0.62))
 	_add_label("WAYFARER'S SHRINE", Vector3(0, 4.4, -18), 18, Color(0.78, 0.88, 0.78))
 	_add_label("MOSSFALL OUTPOST", Vector3(30, 4.0, 24), 18, Color(0.9, 0.75, 0.55))
