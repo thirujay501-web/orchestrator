@@ -10,7 +10,7 @@
 - Subscription state synchronization to `workspace_subscriptions`.
 - Product entitlement synchronization to `workspace_entitlements`.
 - Out-of-order subscription event protection using Stripe event creation timestamps.
-- Audit retention for refund, dispute, and early-fraud warning events. These events are recorded for review; the handler does not automatically refund customers or revoke access based on a risk signal.
+- Audit retention for refund, dispute, and early-fraud warning events, including a best-effort link to the related Stripe Subscription through Charge → Invoice / PaymentIntent. These events are recorded for review; the handler does not automatically refund customers or revoke access based on a risk signal.
 
 ## Webhook events to register
 
@@ -48,6 +48,7 @@ Use the matching Stripe environment (test or live) when creating the endpoint. C
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY` (server-only; never use a `NEXT_PUBLIC_` prefix)
 - `STRIPE_WEBHOOK_SECRET`
+- Optional: `STRIPE_PORTAL_CONFIGURATION_ID` (the connected live Stripe account already has an active default portal configuration)
 - `STRIPE_SECRET_KEY` (needed to reconcile Checkout and invoice events to the canonical subscription object)
 - `STRIPE_PRICE_CREATOR_PRO_CAD`
 - `STRIPE_PRICE_BUSINESS_PRO_CAD`
@@ -60,7 +61,7 @@ Use separate Stripe test and live credentials, Price IDs, and webhook signing se
 
 ## Database
 
-Migration `20261217180415_stripe_webhook_delivery_audit.sql` adds object ID, event creation time, mode, error detail, and indexes to the existing private `stripe_webhook_events` ledger. The webhook uses the Supabase service-role key server-side; no public table policy is added.
+Migrations `20261217180415_stripe_webhook_delivery_audit.sql` and `20261217180734_stripe_risk_event_subscription_links.sql` add object ID, event creation time, mode, error detail, related subscription ID, and indexes to the existing private `stripe_webhook_events` ledger. The webhook uses the Supabase service-role key server-side; no public table policy is added.
 
 ## Checkout configuration caveat
 
