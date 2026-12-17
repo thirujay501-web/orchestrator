@@ -88,3 +88,10 @@ CREATE TABLE IF NOT EXISTS valuedge_oauth_tokens (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, resource)
 );
+
+CREATE TABLE IF NOT EXISTS snaptrade_order_reconciliation_state (
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  account_id uuid NOT NULL,
+  last_attempt_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, account_id)
+);
