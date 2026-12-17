@@ -32,8 +32,13 @@ async function callValuEdgeTool(name: string, args: Json, accessToken: string): 
     signal: AbortSignal.timeout(20_000),
   });
   const raw = await response.text();
-  if (response.status === 401 || response.status === 403) throw new Error("ValuEdge authorization expired or lacks market-data access. Reconnect the market-data resource.");
-  if (!response.ok) throw new Error("ValuEdge market-data request failed (" + response.status + ").");
+  if (response.status === 401) throw new Error("ValuEdge authorization expired or was not accepted. Reconnect the research resource.");
+  if (response.status === 403) {
+    const detail = raw.toLowerCase();
+    if (/plan|allowance|limit|trial|subscription/.test(detail)) throw new Error("Your ValuEdge plan or remaining allowance does not include this screen.");
+    throw new Error("ValuEdge denied access to this research resource. Check the approved permissions and reconnect if needed.");
+  }
+  if (!response.ok) throw new Error("ValuEdge research request failed (" + response.status + ").");
   const parsed = parseMcpBody(raw) as Json | null;
   if (parsed && parsed.error) throw new Error("ValuEdge rejected the market-data request.");
   const result = parsed?.result as Json | undefined;
@@ -108,13 +113,15 @@ function normalizeRow(row: Json, market: "TSX" | "US") {
 }
 
 export async function runValuEdgeMarketScan(accessToken: string) {
-  const [tsxResult, usResult, marketContext] = await Promise.all([
+  const outcomes = await Promise.allSettled([
     callValuEdgeTool("screen_stocks", { preset_id: "quality-undervalued", limit: 12, market: "TSX" }, accessToken),
     callValuEdgeTool("screen_stocks", { preset_id: "quality-undervalued", limit: 12, market: "US" }, accessToken),
     callValuEdgeTool("get_stock_market_data", {}, accessToken),
   ]);
-  const tsx = getScreenRows(tsxResult);
-  const us = getScreenRows(usResult);
+  const errors = outcomes.flatMap((outcome, index) => outcome.status === "rejected" ? [{ market: ["TSX screen", "US screen", "market context"][index], message: outcome.reason instanceof Error ? outcome.reason.message : "Provider request failed." }] : []);
+  const tsx = getScreenRows(outcomes[0].status === "fulfilled" ? outcomes[0].value : null);
+  const us = getScreenRows(outcomes[1].status === "fulfilled" ? outcomes[1].value : null);
+  const marketContext = outcomes[2].status === "fulfilled" ? outcomes[2].value : null;
   const candidates = [
     ...tsx.rows.map(row => normalizeRow(row, "TSX")),
     ...us.rows.map(row => normalizeRow(row, "US")),
