@@ -192,6 +192,7 @@ func _on_peer_connected(peer_id: int) -> void:
 		return
 	for existing_id in avatars.keys():
 		rpc_id(peer_id, "spawn_avatar", int(existing_id))
+		rpc_id(peer_id, "sync_class_change", int(existing_id), str(class_by_peer.get(existing_id, "warrior")))
 	_spawn_avatar(peer_id)
 	rpc("spawn_avatar", peer_id)
 	_send_enemy_roster(peer_id)
@@ -944,6 +945,15 @@ func _server_select_class(peer_id: int, class_id: String) -> void:
 		_update_class_ui()
 	else:
 		rpc_id(peer_id, "receive_class_change", class_id)
+	rpc("sync_class_change", peer_id, class_id)
+
+@rpc("authority", "call_remote", "reliable")
+func sync_class_change(peer_id: int, class_id: String) -> void:
+	class_by_peer[peer_id] = class_id
+	if avatars.has(peer_id):
+		(avatars[peer_id] as GrovePlayer).set_class_visual(class_id)
+	if peer_id == multiplayer.get_unique_id():
+		_update_class_ui()
 
 @rpc("authority", "call_remote", "reliable")
 func receive_class_change(class_id: String) -> void:
@@ -1207,13 +1217,14 @@ func _server_shop_purchase(peer_id: int) -> void:
 	gear["weapon"] = weapon_id
 	equipment_by_peer[peer_id] = gear
 	_send_hint(peer_id, "Purchased %s · equipped" % weapon.name)
-	_update_inventory_ui()
+	_broadcast_inventory(peer_id)
 
 
 func _broadcast_inventory(peer_id: int) -> void:
 	var data := {"items": inventory_by_peer.get(peer_id, {}), "equipment": equipment_by_peer.get(peer_id, {}), "gold": int(gold_by_peer.get(peer_id, 100)), "class_id": str(class_by_peer.get(peer_id, "warrior"))}
 	if peer_id == multiplayer.get_unique_id():
 		_apply_inventory_data(data)
+		_save_local_character()
 	else:
 		rpc_id(peer_id, "receive_inventory", data)
 
