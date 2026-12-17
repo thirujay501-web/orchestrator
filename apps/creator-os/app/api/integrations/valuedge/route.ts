@@ -55,16 +55,7 @@ async function callValuEdge(name: string, args: Record<string, unknown>) {
   return { authenticated: true, data: result?.structuredContent ?? result?.content ?? result };
 }
 
-export async function GET(request: NextRequest) {
-  if (request.nextUrl.searchParams.get("auth-discovery") === "1") {
-    const probe = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": PROTOCOL, "Mcp-Method": "tools/call", "Mcp-Name": "get_my_portfolio" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_my_portfolio", arguments: {}, _meta: { "io.modelcontextprotocol/protocolVersion": PROTOCOL, "io.modelcontextprotocol/clientInfo": { name: "orchestrator", version: "1.0.0" }, "io.modelcontextprotocol/clientCapabilities": {} } } }),
-      cache: "no-store",
-    });
-    return NextResponse.json({ status: probe.status, wwwAuthenticate: probe.headers.get("www-authenticate"), resourceMetadata: probe.headers.get("www-authenticate")?.match(/resource_metadata="([^"]+)"/)?.[1] ?? null, body: (await probe.text()).slice(0, 3000) }, { headers: { "Cache-Control": "no-store" } });
-  }
+export async function GET() {
   try {
     const result = await callValuEdge("search_securities", { query: "TSX:RY" });
     return NextResponse.json({
