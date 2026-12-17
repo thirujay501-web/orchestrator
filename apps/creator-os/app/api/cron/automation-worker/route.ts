@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { enqueueScheduledRevenueJobs, processQueuedAutomationJobs } from "../../automations/_lib";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET;
