@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PLAN_ENV = {
+  starter: "STRIPE_PRICE_ID_STARTER",
+  growth: "STRIPE_PRICE_ID_GROWTH",
+  scale: "STRIPE_PRICE_ID_SCALE",
+} as const;
+
+export async function GET() {
+  const secret = process.env.STRIPE_SECRET_KEY;
+  if (!secret) return NextResponse.json({ plans: [], configured: false, message: "Stripe server credentials are not configured." });
+  const plans = await Promise.all(Object.entries(PLAN_ENV).map(async ([key, envName]) => {
+    const priceId = process.env[envName];
+    if (!priceId) return { key, configured: false };
+    const response = await fetch(`https://api.stripe.com/v1/prices/${encodeURIComponent(priceId)}?expand[]=product`, {
+      headers: { Authorization: `Bearer ${secret}` }, cache: "no-store",
+    });
+    const price = await response.json().catch(() => ({}));
+    if (!response.ok || !price.active || !price.recurring) return { key, configured: false, message: "Price is missing, inactive or not recurring." };
+    const product = typeof price.product === "object" ? price.product : null;
+    return {
+      key,
+      configured: true,
+      name: product?.name || (key[0].toUpperCase() + key.slice(1)),
+      description: product?.description || "",
+      currency: price.currency,
+      unitAmount: price.unit_amount ?? null,
+      interval: price.recurring.interval,
+      intervalCount: price.recurring.interval_count,
+    };
+  }));
+  return NextResponse.json({ plans, configured: plans.some((plan) => plan.configured) }, { headers: { "Cache-Control": "no-store" } });
+}
