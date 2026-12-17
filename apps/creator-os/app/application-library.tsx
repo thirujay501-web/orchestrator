@@ -27,7 +27,7 @@ export default function ApplicationLibrary({onOpen}:{onOpen:(id:string)=>void}) 
   return <section className="module-page app-library">
     <div className="library-hero">
       <div><div className="eyebrow">ORCHESTRATOR · APP CATALOG</div><h1>Application Library</h1><p>One home for all 17 original application archives. Every project is mapped to the closest current Orchestrator workspace, with a direct link to its original ZIP. Standalone runtime ports are tracked separately and are not marked complete prematurely.</p></div>
-      <div className="library-count"><strong>{apps.length}</strong><span>legacy projects</span><small>{connected} mapped to active workspaces</small></div>
+      <div className="library-count"><strong>{apps.length}</strong><span>legacy projects</span><small>{mapped} mapped to current workspaces</small></div>
     </div>
     <div className="library-summary"><div><strong>{apps.length}</strong><span>Catalogued projects</span></div><div><strong>{mapped}</strong><span>Workspace mappings</span></div><div><strong>0</strong><span>Standalone legacy ports complete</span></div></div>
     <div className="library-grid">{apps.map((app,index)=><article className="library-card" key={app.name}>
