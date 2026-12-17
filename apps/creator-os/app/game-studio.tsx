@@ -13,15 +13,17 @@ export default function GameStudio(){
   const hero=useRef<Hero>({x:210,y:FLOOR,hp:100,stamina:100,xp:0,level:1,potions:3,facing:1,attack:0,dodge:0,parry:0,block:false,invuln:0});
   const foe=useRef<Foe>({x:700,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0});
   const keys=useRef(new Set<string>());
+  const pressed=useRef(new Set<string>());
   const [hud,setHud]=useState<Hud>(initialHud);
   const [paused,setPaused]=useState(false);
   const [className,setClassName]=useState("Warden");
   const [journal,setJournal]=useState(false);
-  const [mobile,setMobile]=useState(false);
-  const trigger=useCallback((key:string)=>{keys.current.add(key);},[]);
-  const restart=useCallback(()=>{hero.current={x:210,y:FLOOR,hp:100,stamina:100,xp:0,level:1,potions:3,facing:1,attack:0,dodge:0,parry:0,block:false,invuln:0};foe.current={x:700,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0};keys.current.clear();setHud(initialHud);setPaused(false);},[]);
+  
+  const trigger=useCallback((key:string)=>{keys.current.add(key);pressed.current.add(key);},[]);
+  const release=useCallback((key:string)=>{keys.current.delete(key);},[]);
+  const restart=useCallback(()=>{hero.current={x:210,y:FLOOR,hp:100,stamina:100,xp:0,level:1,potions:3,facing:1,attack:0,dodge:0,parry:0,block:false,invuln:0};foe.current={x:700,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0};keys.current.clear();pressed.current.clear();setHud(initialHud);setPaused(false);},[]);
   useEffect(()=>{
-    const down=(e:KeyboardEvent)=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();if(!e.repeat)keys.current.add(k);if(k==="escape")setPaused(v=>!v);};
+    const down=(e:KeyboardEvent)=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();if(!e.repeat){keys.current.add(k);pressed.current.add(k);}if(k==="escape")setPaused(v=>!v);};
     const up=(e:KeyboardEvent)=>{keys.current.delete(e.key.toLowerCase());};
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);
     return()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);};
@@ -40,9 +42,9 @@ export default function GameStudio(){
         p.block=k.has("shift")||k.has("l");
         if((k.has("j")||k.has("x"))&&p.attack<=0&&p.stamina>=10){p.attack=.28;p.stamina-=10;if(Math.abs(p.x-e.x)<125&&e.hp>0&&e.stunned<=0){e.hp=Math.max(0,e.hp-(className==="Ranger"?19:24)+(p.level-1)*3);e.stunned=.12;}}
         if((k.has("k")||k.has("z"))&&p.dodge<=0&&p.stamina>=25){p.dodge=.42;p.invuln=.32;p.stamina-=25;p.x=Math.max(40,Math.min(900,p.x+p.facing*125));}
-        if(k.has("l")&&p.parry<=0&&p.stamina>=12){p.parry=.22;p.stamina-=12;}
-        if(k.has("q")&&p.potions>0&&p.hp<100){p.potions--;p.hp=Math.min(100,p.hp+38);setHud(v=>({...v,potions:p.potions,message:"You drink a field tonic. Health restored."}));}
-        if(k.has("e")&&e.hp<=0&&!hud.won){p.xp+=120;p.level=Math.floor(p.xp/120)+1;e.hp=e.maxHp=260;e.x=720;e.phase=0;e.telegraph=1.8;e.stunned=0;setHud(v=>({...v,xp:p.xp,level:p.level,kills:v.kills+1,foeName:"The Hollow Regent",foeHp:260,foeMax:260,message:"The gate opens. The Hollow Regent emerges — beware the second phase."}));}
+        if(pressed.current.has("l")&&p.parry<=0&&p.stamina>=12){p.parry=.22;p.stamina-=12;}
+        if(pressed.current.has("q")&&p.potions>0&&p.hp<100){p.potions--;p.hp=Math.min(100,p.hp+38);setHud(v=>({...v,potions:p.potions,message:"You drink a field tonic. Health restored."}));}
+        if(pressed.current.has("e")&&e.hp<=0&&!hud.won){p.xp+=120;p.level=Math.floor(p.xp/120)+1;e.hp=e.maxHp=260;e.x=720;e.phase=0;e.telegraph=1.8;e.stunned=0;setHud(v=>({...v,xp:p.xp,level:p.level,kills:v.kills+1,foeName:"The Hollow Regent",foeHp:260,foeMax:260,message:"The gate opens. The Hollow Regent emerges — beware the second phase."}));}
         if(e.hp>0){
           e.stunned=Math.max(0,e.stunned-dt);
           const dist=Math.abs(p.x-e.x);if(dist>105)e.x+=(p.x>e.x?1:-1)*75*dt;
@@ -50,6 +52,7 @@ export default function GameStudio(){
           if(e.telegraph<=0&&e.stunned<=0){if(dist<155&&p.invuln<=0){if(p.parry>0){e.stunned=1.1;setHud(v=>({...v,message:"PERFECT PARRY — the boss is staggered!"}));}else{p.hp=Math.max(0,p.hp-(p.block?8:18));if(p.block)p.stamina=Math.max(0,p.stamina-18);setHud(v=>({...v,message:p.block?"Guard absorbed part of the blow.":"You were struck! Watch the attack tell."}));}}e.telegraph=e.hp<e.maxHp*.45?1.0:1.65;}
           if(e.hp<e.maxHp*.45)e.phase=1;
         }
+        pressed.current.clear();
         if(p.hp<=0)setHud(v=>({...v,lost:true,message:"You have fallen. Rest at the shrine and try another build."}));
         if(e.hp<=0&&hud.kills>=1&&!hud.won)setHud(v=>({...v,won:true,message:"The Hollow Regent falls. The forest remembers your victory."}));
       }
@@ -93,7 +96,7 @@ export default function GameStudio(){
     <div className="rpg-hud-grid"><article className="rpg-panel"><div className="rpg-panel-head"><b>HUNTER STATUS</b><span>LVL {hud.level} · {className}</span></div>{bar("VITALITY",hud.hp,"#d36f78")}{bar("STAMINA",hud.stamina,"#78b89a")}<div className="rpg-xp"><span>EXPERIENCE</span><b>{hud.xp} / {hud.level*120} XP</b><i><em style={{width:`${Math.min(100,(hud.xp%(hud.level*120))/(hud.level*120)*100)}%`}}/></i></div><div className="rpg-loot"><span>Field tonics</span><b>{hud.potions}</b></div></article>
       <article className="rpg-panel"><div className="rpg-panel-head"><b>ENCOUNTER</b><span>{hud.kills?"BOSS GATE":"FOREST PATH"}</span></div><h3>{hud.foeName}</h3><div className="rpg-bossbar"><i><em style={{width:`${hud.foeMax?hud.foeHp/hud.foeMax*100:0}%`}}/></i></div><p>{hud.message}</p><div className="rpg-objective"><span>Current objective</span><b>{hud.kills?"Defeat the Hollow Regent":"Defeat the Ashen Warden"}</b></div></article>
       <article className="rpg-panel"><div className="rpg-panel-head"><b>FIELD GUIDE</b><span>COMBAT TIPS</span></div><ul className="rpg-tips"><li>Red arc means a heavy strike is coming.</li><li>Roll through the attack to gain brief invulnerability.</li><li>Parry just before impact to stagger the foe.</li><li>Guard reduces damage but drains stamina.</li></ul></article></div>
-    <div className="rpg-mobile-pad"><button onPointerDown={()=>trigger("a")}>◀</button><button onPointerDown={()=>trigger("d")}>▶</button><button onPointerDown={()=>trigger("j")}>Attack</button><button onPointerDown={()=>trigger("k")}>Dodge</button><button onPointerDown={()=>trigger("l")}>Parry</button><button onPointerDown={()=>trigger("q")}>Tonic</button></div>
+    <div className="rpg-mobile-pad"><button onPointerDown={()=>trigger("a")} onPointerUp={()=>release("a")} onPointerLeave={()=>release("a")}>◀</button><button onPointerDown={()=>trigger("d")} onPointerUp={()=>release("d")} onPointerLeave={()=>release("d")}>▶</button><button onPointerDown={()=>trigger("j")} onPointerUp={()=>release("j")} onPointerLeave={()=>release("j")}>Attack</button><button onPointerDown={()=>trigger("k")} onPointerUp={()=>release("k")} onPointerLeave={()=>release("k")}>Dodge</button><button onPointerDown={()=>trigger("l")} onPointerUp={()=>release("l")} onPointerLeave={()=>release("l")}>Parry</button><button onPointerDown={()=>trigger("q")} onPointerUp={()=>release("q")} onPointerLeave={()=>release("q")}>Tonic</button></div>
     <p className="rpg-footnote">Prototype build · Original placeholder visuals and original game logic. Progress is currently session-local and resets with a new run; cloud saves, multiplayer, audio, final art and additional chapters are not yet implemented.</p>
   </section>;
 }
