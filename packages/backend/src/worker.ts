@@ -6,7 +6,7 @@ import type { Env } from "./env";
 import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
 import { runHistoricalBacktest } from "./paper-backtest.js";
 import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured } from "./snaptrade";
-import { runValuEdgeMarketScan } from "./valuedge";
+import { runValuEdgeMarketScan, previewValuEdgeBacktest, runValuEdgeBacktest } from "./valuedge";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
 app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&origins.includes(o)?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
@@ -82,6 +82,41 @@ app.post("/api/investing/scan",async c=>{
   return c.json({ok:true,result});
  }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge market scan failed"},502)}
 });
+
+app.post("/api/investing/backtests/preview",async c=>{
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const symbol=typeof body.symbol==="string"?body.symbol.trim().toUpperCase():"";
+ const years=Number(body.lookbackYears);
+ if(!/^[A-Z0-9][A-Z0-9.\\-]{0,17}$/.test(symbol)||![3,5,10].includes(years))return c.json({error:"Provide a supported ticker and a 3, 5 or 10 year lookback."},400);
+ try{
+  const prepared=await previewValuEdgeBacktest(c.env,symbol,years as 3|5|10);
+  const id=crypto.randomUUID(),userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
+  await sql`INSERT INTO valuedge_backtest_previews(id,user_id,symbol,config,strategy,preview_fingerprint,request_id,preview) VALUES(${id},${userId},${symbol},${JSON.stringify(prepared.config)}::jsonb,${JSON.stringify(prepared.strategy)}::jsonb,${prepared.previewFingerprint},${prepared.requestId},${JSON.stringify(prepared.preview)}::jsonb)`;
+  return c.json({previewId:id,symbol,lookbackYears:years,preview:prepared.preview,expiresInMinutes:120});
+ }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge backtest preview failed"},502)}
+});
+app.post("/api/investing/backtests/run",async c=>{
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const previewId=typeof body.previewId==="string"?body.previewId:"";
+ if(!/^[0-9a-f-]{36}$/i.test(previewId))return c.json({error:"Invalid preview ID"},400);
+ const userId=c.get("userId"),sql=neon(c.env);
+ try{
+  const existing=await sql`SELECT id,result,created_at FROM valuedge_backtest_runs WHERE user_id=${userId} AND preview_id=${previewId} LIMIT 1`;
+  if(existing.length)return c.json({run:existing[0],reused:true});
+  const rows=await sql`SELECT id,symbol,config,strategy,preview_fingerprint,request_id,expires_at FROM valuedge_backtest_previews WHERE id=${previewId} AND user_id=${userId} LIMIT 1`;
+  const p=rows[0];if(!p)return c.json({error:"Backtest preview not found"},404);
+  if(new Date(p.expires_at).getTime()<Date.now())return c.json({error:"Backtest preview expired. Create a fresh preview."},410);
+  const result=await runValuEdgeBacktest(c.env,{symbol:p.symbol,config:p.config,strategy:p.strategy,previewFingerprint:p.preview_fingerprint,requestId:p.request_id});
+  const saved=await sql`INSERT INTO valuedge_backtest_runs(user_id,preview_id,request_id,result) VALUES(${userId},${previewId},${p.request_id},${JSON.stringify(result)}::jsonb) ON CONFLICT(request_id) DO UPDATE SET result=EXCLUDED.result RETURNING id,result,created_at`;
+  return c.json({run:saved[0],reused:false});
+ }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge backtest run failed"},502)}
+});
+app.get("/api/investing/backtests",async c=>{
+ const sql=neon(c.env);
+ try{const rows=await sql`SELECT id,preview_id,result,created_at FROM valuedge_backtest_runs WHERE user_id=${c.get("userId")} ORDER BY created_at DESC LIMIT 20`;return c.json({runs:rows})}
+ catch{return c.json({error:"Backtest persistence is not ready. Apply migration 0002_investing_integrations.sql."},503)}
+});
+
 app.get("/api/investing/scan/latest",async c=>{
  const sql=neon(c.env.DATABASE_URL);
  try{const rows=await sql`SELECT id,result,created_at FROM market_scan_runs WHERE user_id=${c.get("userId")} ORDER BY created_at DESC LIMIT 1`;return c.json(rows[0]??{result:null,created_at:null})}
