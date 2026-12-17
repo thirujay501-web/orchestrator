@@ -175,7 +175,7 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
     void refreshValuEdgeStatus();void refreshApolloStatus();
   },[getAccessToken]);
 
-  return <section className="surface" style={{padding:20,marginTop:18,display:"grid",gap:18}}>
+  return <section className="surface integration-tools-panel" style={{padding:20,marginTop:18,display:"grid",gap:18}}>
     <div>
       <div className="eyebrow">BROKERAGE · READ ONLY</div>
       <h2 style={{margin:"6px 0"}}>SnapTrade connection</h2>
