@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient, type User } from "@supabase/supabase-js";
+import { createBrowserClient, type User } from "@supabase/ssr";
 
 export type RecordItem = {
   id: string;
@@ -32,9 +32,7 @@ export function useCloudSync(initialStore: Store) {
   const supabase = useMemo(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    return url && key ? createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    }) : null;
+    return url && key ? createBrowserClient(url, key) : null;
   }, []);
   const [records, setRecords] = useState<Store>(initialStore);
   const [loaded, setLoaded] = useState(false);
@@ -127,8 +125,16 @@ export function useCloudSync(initialStore: Store) {
             }))
           );
           if (rows.length) {
-            const inserted = await supabase!.from("app_records").insert(rows);
-            if (inserted.error) throw inserted.error;
+            const response = await fetch("/api/sync", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ records: rows.map((row) => ({
+                id: row.id, module: row.record_type, title: row.title,
+                detail: String(row.data.detail ?? ""), status: String(row.data.status ?? "open"),
+                createdAt: String(row.data.createdAt ?? new Date().toISOString()),
+              })) }),
+            });
+            if (!response.ok) throw new Error("Cloud migration failed (" + response.status + ").");
           }
           if (active) {
             setRecords(local);
@@ -173,7 +179,7 @@ export function useCloudSync(initialStore: Store) {
     setMessage("");
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: window.location.origin + "/auth/callback?next=/" },
     });
     if (error) {
       setStatus("Sign-in link could not be sent");
