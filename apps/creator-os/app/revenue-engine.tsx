@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type RevenueTask = { title: string; detail: string; status: string; approvalRequired?: boolean };
+type BillingPlan = { key: string; configured: boolean; name?: string; description?: string; currency?: string; unitAmount?: number | null; interval?: string; intervalCount?: number };
 type RevenueRun = {
   id: string;
   status: string;
@@ -17,6 +18,9 @@ export default function RevenueEngine() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [plans, setPlans] = useState<BillingPlan[]>([]);
+  const [billingBusy, setBillingBusy] = useState("");
+  const [billingMessage, setBillingMessage] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -29,7 +33,10 @@ export default function RevenueEngine() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    fetch("/api/billing/plans", { cache: "no-store" }).then((response) => response.json()).then((data) => setPlans(data.plans ?? [])).catch(() => setPlans([]));
+  }, [refresh]);
 
   async function launch() {
     if (busy) return;
@@ -45,6 +52,30 @@ export default function RevenueEngine() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function checkout(plan: string) {
+    if (billingBusy) return;
+    setBillingBusy(plan); setBillingMessage("");
+    try {
+      const response = await fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Checkout is unavailable.");
+      window.location.assign(data.url);
+    } catch (e) { setBillingMessage(e instanceof Error ? e.message : "Could not open checkout."); }
+    finally { setBillingBusy(""); }
+  }
+
+  async function manageBilling() {
+    if (billingBusy) return;
+    setBillingBusy("portal"); setBillingMessage("");
+    try {
+      const response = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Billing portal is unavailable.");
+      window.location.assign(data.url);
+    } catch (e) { setBillingMessage(e instanceof Error ? e.message : "Could not open billing portal."); }
+    finally { setBillingBusy(""); }
   }
 
   const latest = runs[0];
@@ -78,6 +109,20 @@ export default function RevenueEngine() {
         <span className="status pending">{task.approvalRequired ? "Approval needed" : task.status}</span>
       </article>)}
     </div>}
+    <div style={{ borderTop: "1px solid var(--line)", marginTop: 18, paddingTop: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <div><strong style={{ fontSize: 14 }}>Subscription checkout</strong><p style={{ color: "var(--muted)", fontSize: 11, margin: "4px 0 0" }}>Prices are read directly from your configured Stripe recurring Price IDs.</p></div>
+        <button type="button" className="button-secondary" onClick={manageBilling} disabled={!!billingBusy}>{billingBusy === "portal" ? "Opening…" : "Manage billing"}</button>
+      </div>
+      <div className="integration-grid" style={{ marginTop: 12 }}>
+        {plans.map((plan) => <article key={plan.key} className="integration-card" style={{ alignItems: "flex-start", flexDirection: "column" }}>
+          <strong>{plan.name || (plan.key[0].toUpperCase() + plan.key.slice(1))}</strong>
+          {plan.configured ? <><strong style={{ fontSize: 18 }}>{plan.unitAmount == null ? "Custom price" : new Intl.NumberFormat("en-CA", { style: "currency", currency: (plan.currency || "cad").toUpperCase() }).format(plan.unitAmount / 100)}{plan.interval ? " / " + (plan.intervalCount && plan.intervalCount > 1 ? plan.intervalCount + " " : "") + plan.interval : ""}</strong><p style={{ fontSize: 11 }}>{plan.description || "Orchestrator subscription"}</p><button className="button-primary" type="button" disabled={!!billingBusy} onClick={() => void checkout(plan.key)}>{billingBusy === plan.key ? "Opening checkout…" : "Subscribe"}</button></> : <span className="status pending">Stripe price not configured</span>}
+        </article>)}
+      </div>
+      {plans.length === 0 && <p style={{ color: "var(--muted)", fontSize: 11, marginTop: 8 }}>Stripe credentials or recurring Price IDs are not configured yet.</p>}
+      {billingMessage && <p role="alert" style={{ color: "#e6a4b0", fontSize: 11, marginTop: 8 }}>{billingMessage}</p>}
+    </div>
     <p style={{ color: "var(--muted)", fontSize: 10, lineHeight: 1.6, marginTop: 12 }}>
       External execution stays off until each integration is verified and separately enabled. Customer outreach must follow applicable Canadian anti-spam and privacy rules; checkout must be verified by Stripe webhooks; financial results must come from reconciled records.
     </p>
