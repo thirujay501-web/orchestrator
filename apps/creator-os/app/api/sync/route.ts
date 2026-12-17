@@ -28,17 +28,22 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  let body: { records?: IncomingRecord[] };
+  let body: { records?: IncomingRecord[]; deleteIds?: string[] };
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }); }
 
-  if (!Array.isArray(body.records)) {
-    return NextResponse.json({ error: "records must be an array" }, { status: 400 });
+  const incoming = body.records ?? [];
+  const deleteIds = body.deleteIds ?? [];
+  if (!Array.isArray(incoming) || !Array.isArray(deleteIds)) {
+    return NextResponse.json({ error: "records and deleteIds must be arrays" }, { status: 400 });
   }
-  if (body.records.length > 500) {
-    return NextResponse.json({ error: "Maximum 500 records per sync" }, { status: 413 });
+  if (incoming.length > 500 || deleteIds.length > 500) {
+    return NextResponse.json({ error: "Maximum 500 changes per sync" }, { status: 413 });
   }
-  if (body.records.length === 0) return NextResponse.json({ synced: 0, dispatched: 0 });
+  if (incoming.length === 0 && deleteIds.length === 0) return NextResponse.json({ synced: 0, deleted: 0, dispatched: 0 });
+  if (deleteIds.some((id) => !UUID.test(String(id)))) {
+    return NextResponse.json({ error: "Every delete id must be a valid UUID" }, { status: 400 });
+  }
 
   const { data: workspace, error: workspaceError } = await supabase
     .from("workspaces").select("id").eq("owner_id", user.id).limit(1).maybeSingle();
@@ -46,7 +51,7 @@ export async function POST(request: Request) {
   if (!workspace) return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
 
   const rows = [];
-  for (const record of body.records) {
+  for (const record of incoming) {
     if (!record || typeof record !== "object" || !UUID.test(String(record.id ?? ""))) {
       return NextResponse.json({ error: "Every record must have a valid UUID id" }, { status: 400 });
     }
@@ -73,16 +78,34 @@ export async function POST(request: Request) {
     });
   }
 
-  const { data: inserted, error } = await supabase
-    .from("app_records")
-    .upsert(rows, { onConflict: "id" })
-    .select("id");
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  let deleted = 0;
+  if (deleteIds.length) {
+    const removal = await supabase.from("app_records").delete()
+      .in("id", deleteIds).eq("workspace_id", workspace.id);
+    if (removal.error) return NextResponse.json({ error: removal.error.message }, { status: 500 });
+    deleted = deleteIds.length;
+  }
 
-  // Dispatch with deterministic event IDs so a retried sync can safely re-send the same event.
+  // Identify genuinely new IDs before upsert so retries/edits do not re-trigger creation workflows.
+  const incomingIds = rows.map((row) => row.id);
+  let existingIds = new Set<string>();
+  if (incomingIds.length) {
+    const existing = await supabase.from("app_records").select("id")
+      .eq("workspace_id", workspace.id).in("id", incomingIds);
+    if (existing.error) return NextResponse.json({ error: existing.error.message }, { status: 500 });
+    existingIds = new Set((existing.data ?? []).map((row) => row.id));
+  }
+
+  if (rows.length) {
+    const { error } = await supabase.from("app_records").upsert(rows, { onConflict: "id" });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  const newlyCreated = rows.filter((row) => !existingIds.has(row.id));
+
+  // Dispatch only genuinely new records; later retries and edits remain idempotent.
   let dispatched = 0;
   let dispatchFailed = false;
-  if (inserted?.length && process.env.INNGEST_EVENT_KEY) {
+  if (newlyCreated.length && process.env.INNGEST_EVENT_KEY) {
     const { data: automations } = await supabase
       .from("automation_definitions")
       .select("id")
@@ -92,7 +115,7 @@ export async function POST(request: Request) {
       .contains("trigger_config", { event: "record.created" });
 
     if (automations?.length) {
-      const events = inserted.flatMap((record) => automations.map((automation) => ({
+      const events = newlyCreated.flatMap((record) => automations.map((automation) => ({
         id: `${record.id}:${automation.id}`,
         name: "orchestrator/record.created" as const,
         data: { workspaceId: workspace.id, recordId: record.id, automationId: automation.id },
@@ -108,7 +131,8 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     synced: rows.length,
-    inserted: inserted?.length ?? 0,
+    inserted: newlyCreated.length,
+    deleted,
     dispatched,
     automationDispatch: !process.env.INNGEST_EVENT_KEY ? "not_configured" : dispatchFailed ? "delivery_failed_retry_sync" : "enabled",
   });
