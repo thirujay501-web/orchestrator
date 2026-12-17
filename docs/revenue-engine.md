@@ -63,6 +63,8 @@ Server-side environment variables:
 
 Create the recurring CAD Prices in Stripe first. Do not invent or assume customer-facing prices. Set each Price ID in Vercel's server-side environment variables; never expose the secret key in a `NEXT_PUBLIC_` variable.
 
+Public page: `/pricing` displays the five configured CAD subscription prices, supports magic-link sign-in, and then opens authenticated Stripe Checkout. The workspace Revenue Engine links to this page.
+
 Routes:
 - `GET /api/billing/plans`: reads the five configured Orchestrator CAD recurring prices from Stripe.
 - `POST /api/billing/checkout`: authenticated subscription checkout; only accepts the three configured plan keys.
@@ -128,4 +130,4 @@ Require explicit approval and audit logs:
 
 ## Current limitations
 
-This implementation is not a fully autonomous money-making system. The launch pack is a tracked work plan. It does not automatically source prospects or send campaigns. Stripe endpoints are code-only until credentials, CAD Price IDs, webhook registration and deployment are configured and tested. No production build, deployment, payment or customer sale is claimed by this document.
+This implementation is not a fully autonomous money-making system. The launch pack is a tracked work plan. It does not automatically source prospects or send campaigns. The pricing page and checkout code are committed, but live checkout remains disabled, the webhook is not registered, paid entitlements are not yet provisioned, and a production build/deployment has not been verified. No payment or customer sale is claimed by this document.
