@@ -938,7 +938,7 @@ func _save_local_character() -> void:
 	var avatar: GrovePlayer = avatars[local_id]
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
-	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")))
+	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")), story_flags)
 
 func _apply_selected_class() -> void:
 	if class_select == null:
@@ -1275,6 +1275,7 @@ func _apply_inventory_data(data: Dictionary) -> void:
 	equipment_by_peer[peer_id] = data.get("equipment", {"weapon": "training_blade", "armor": "trail_leathers"})
 	gold_by_peer[peer_id] = int(data.get("gold", 100))
 	class_by_peer[peer_id] = str(data.get("class_id", class_by_peer.get(peer_id, "warrior")))
+	story_flags = data.get("story_flags", story_flags)
 	_update_inventory_ui()
 	_update_class_ui()
 
@@ -1329,10 +1330,12 @@ func _on_remote_character_loaded(peer_id: int, data: Dictionary) -> void:
 	gold_by_peer[peer_id] = int(inventory_data.get("gold", 100))
 	var class_id := str(inventory_data.get("class_id", "warrior"))
 	class_by_peer[peer_id] = class_id if ClassData.CLASSES.has(class_id) else "warrior"
+	story_flags = inventory_data.get("story_flags", story_flags)
 	avatar.set_class_visual(str(class_by_peer[peer_id]))
 	rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
 	rpc_id(peer_id, "receive_progress", {"xp":int(player_xp[peer_id]),"kills":int(player_kills[peer_id]),"complete":int(player_kills[peer_id]) >= QUEST_KILLS})
 	rpc_id(peer_id, "receive_class_change", str(class_by_peer[peer_id]))
+	rpc("sync_class_change", peer_id, str(class_by_peer[peer_id]))
 	_broadcast_inventory(peer_id)
 	_send_hint(peer_id, "Account verified · your cloud character is loaded.")
 
@@ -1343,11 +1346,11 @@ func _save_peer_character(peer_id: int) -> void:
 	var xp := int(player_xp.get(peer_id, 0))
 	var character := {"name":"Wanderer","level":clampi(int(xp / 100) + 1,1,1000),"xp":clampi(xp % 100,0,99),"health":clampi(int(player_health.get(peer_id,100)),0,100),"position_x":clampf(avatar.global_position.x,-10000.0,10000.0),"position_z":clampf(avatar.global_position.z,-10000.0,10000.0),"quest_state":"complete" if int(player_kills.get(peer_id,0)) >= QUEST_KILLS else "active","stalker_defeated":int(player_kills.get(peer_id,0)) >= QUEST_KILLS}
 	var quest := {"kills":clampi(int(player_kills.get(peer_id,0)),0,QUEST_KILLS)}
-	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior"))}
+	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior")),"story_flags":story_flags.duplicate(true)}
 	if peer_id == 1:
 		if not CloudSave.user_id.is_empty():
 			CloudSave.save_character("Wanderer",int(character.level),xp,int(character.health),avatar.global_position,int(quest.kills))
-			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id))
+			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id),story_flags)
 	else:
 		DedicatedAccounts.save_peer(peer_id,character,quest,inventory)
 
