@@ -132,7 +132,8 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
  const settled=Number(buyingPower?.amount);
  if(!buyingPower||!Number.isFinite(settled)||settled<=0)throw new Error("No settled cash buying power was reported in the security's currency. Orders are blocked rather than using margin or unsettled funds.");
  const net=balances.net_value as JsonObject|undefined;
- const netValue=net?.currency===input.currency?Number(net.amount):settled;
+ const reportedNet=net?.currency===input.currency?Number(net.amount):settled;
+ const netValue=Number.isFinite(reportedNet)&&reportedNet>0?reportedNet:settled;
  const maxOrderValue=Math.min(settled,netValue*0.10);
  const gross=input.units*input.limitPrice;
  if(gross>maxOrderValue)throw new Error("Order exceeds the 10% per-position cash risk limit for this account.");
@@ -145,10 +146,10 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
  if(!tradeId)throw new Error("SnapTrade did not return a checked trade ID.");
  const impacts=Array.isArray(impact.trade_impacts)?impact.trade_impacts as JsonObject[]:[];
  const matching=impacts.find(x=>x.currency===input.currency)||impacts[0];
- const commission=Number(matching?.estimated_commission??0),forexFees=Number(matching?.forex_fees??0);
- const remaining=matching?.remaining_cash==null?null:Number(matching.remaining_cash);
+ const commission=matching?.estimated_commission==null?NaN:Number(matching.estimated_commission),forexFees=matching?.forex_fees==null?0:Number(matching.forex_fees);
+ const remaining=matching?.remaining_cash==null?NaN:Number(matching.remaining_cash);
  const estimatedCost=gross+commission+forexFees;
- if(!Number.isFinite(commission)||!Number.isFinite(forexFees)||remaining!==null&&(!Number.isFinite(remaining)||remaining<0))throw new Error("SnapTrade's order-impact result is incomplete or shows negative remaining cash. Order blocked.");
+ if(!Number.isFinite(commission)||!Number.isFinite(forexFees)||!Number.isFinite(remaining)||remaining<0)throw new Error("SnapTrade order-impact result is incomplete or shows negative remaining cash. Order blocked.");
  if(estimatedCost>maxOrderValue+0.000001)throw new Error("Estimated cost including provider fees exceeds the 10% per-position cash risk limit.");
  return {
   tradeId,
