@@ -12,6 +12,7 @@ import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 import IntegrationTools from "./integration-tools";
+import IntegrationsWorkspace from "./integrations-workspace";
 import ApplicationLibrary from "./application-library";
 
 const modules = [
@@ -70,30 +71,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} onNavigate={onNavigate} /></section>;
   if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
-  if (active === "integrations") return <section className="module-page">
-    <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
-    <div className="integration-grid">
-      {[
-        ["YouTube / vidIQ","HyperPwr (@pwrfulgg) is actively connected. vidIQ confirms owner access and publishing permission for the connected channel. The 616-subscriber / 419-video figures are the last supplied channel snapshot, not a live website feed.","Active in vidIQ · publish permission confirmed · website OAuth separate"],
-        ["Instagram / vidIQ","PowerfulGamer30 is actively connected. Granted vidIQ scopes include business profile access, content publishing and insights. Website-side Meta OAuth is not configured.","Active in vidIQ · publishing + insights permission · website OAuth separate"],
-        ["TikTok / vidIQ","PowerfulGamer30 is actively connected. Granted vidIQ scopes include video listing, upload and publishing. Website-side TikTok OAuth is not configured.","Active in vidIQ · upload + publish permission · website OAuth separate"],
-        ["Brokerage / SnapTrade + ValuEdge","Owner-restricted SnapTrade read-only portal and account refresh are available. The SnapTrade personal login endpoint has been corrected. ValuEdge now has separate encrypted OAuth connections for market data and backtesting tools. Authorize each provider resource and run a fresh sync before treating it as connected.","Portal + OAuth available · account sync requires authorization"],
-        ["Apollo CRM","Authenticated Apollo prospect search and explicit manual CRM lead saving use server-side Vercel credentials and the signed-in Supabase account. Run a search to verify the key and plan permissions; no outreach is sent.","Vercel key configured · live search test available"],
-        ["Stripe (legacy webhook audit)","Orchestrator remains free. New paid checkout is disabled in the UI and API. Signed webhook reconciliation and read-only key verification remain available for legacy billing audit only; Stripe Tax and live charges are off.","Free service · webhook deployment/test pending"],
-        ["OpusClip","The connected OpusClip organization is on the Free plan and explicitly reports that MCP / API access is unavailable. Manual use remains possible in OpusClip itself.","Free plan · API unavailable"],
-        ["Vercel AI Gateway","The Gemini 2.5 Flash Lite API route is implemented with no automatic fallback. Live gateway authorization, a successful generation smoke test and the configured spend limit still need verification.","Configured in code · live test pending"],
-        ["Vercel Serverless APIs","The live Creator OS app runs its authenticated API routes on Vercel. Supabase Auth and database access are verified separately from provider credentials; integration routes report their own live status.","Vercel API routes · provider checks per integration"],
-        ["Supabase Database / Auth","Supabase remains the current app sign-in and cloud-records provider. Browser backups are now scoped by signed-in user and account-specific records merge into that user's cloud workspace. Email-link redirect settings and a live sign-in test still need verification.","Database configured · sign-in required"],
-        ["Airbnb","Airbnb Host OS supports manual listing, reservation and turnover tracking. No Airbnb API connection or guest-data sync is active.","Tracker only · API not connected"],
-        ["Turo","Turo Fleet supports manual vehicle, trip and maintenance tracking. No Turo API connection or trip-data sync is active.","Tracker only · API not connected"],
-        ["Cloudflare R2","The storage bucket exists, but the app's R2 credentials, upload endpoint and access policies have not been verified. Do not upload private files until those are configured.","Bucket exists · app binding pending"],
-        ["Free Creator Research APIs","Creator Growth Engine queries Hacker News Algolia, GDELT global news, Wikipedia search and Google Trends Canada public feed. Gemini can turn the collected signals into a draft content plan through the existing Gateway route.","Available · free public APIs · rate limits apply"],
-        ["Free Business Intelligence APIs","Business Empire can query Open-Meteo weather, Frankfurter reference FX, Nager.Date Canadian holidays and public GitHub repository metadata. No API keys or subscriptions are required for these public endpoints.","Available · free public APIs · cached · rate limits apply"],
-      ].map(([name,desc,status]) => <article className="integration-card" key={name}><div className="integration-mark">{name.slice(0,1)}</div><div className="integration-copy"><h3>{name}</h3><p>{desc}</p></div><span className={`status ${status.startsWith("Active") ? "ready" : "pending"}`}>{status}</span></article>)}
-    </div>
-    <IntegrationTools getAccessToken={getAccessToken} />
-    <div className="notice"><strong>Security and billing</strong><p>Social publishing permissions are confirmed inside vidIQ, not inside this website. Website OAuth tokens must be stored server-side before app-side publishing or analytics can run. No brokerage upgrade, OpusClip upgrade, paid service, or external publishing action has been authorized. Keep provider secrets out of browser code and workspace notes.</p></div>
-  </section>;
+  if (active === "integrations") return <IntegrationsWorkspace getAccessToken={getAccessToken} />;
   if (active === "settings") return <section className="module-page"><div className="eyebrow">SYSTEM</div><h1>Settings</h1><p className="page-subtitle">Orchestrator workspace · Pro plans and above.</p><div className="settings-grid"><article className="surface"><h3>Workspace storage</h3><p>Records are saved locally and synced to the cloud after sign-in.</p><span className="status pending">Local backup enabled</span></article><article className="surface"><h3>Backend</h3><p>Supabase database is provisioned. Sign in from the dashboard header to connect this browser.</p><span className="status pending">Sign-in required</span></article><article className="surface"><h3>Plan</h3><p>Vercel Hobby and free-tier services only. No paid upgrade was purchased.</p><span className="status ready">Pro+ access</span></article><article className="surface"><h3>Data safety</h3><p>Do not enter passwords, API keys, banking credentials or sensitive personal information into local notes.</p><span className="status ready">Browser-only</span></article></div></section>;
   if (active === "overview") return null;
   const hint = fieldHints[active];
