@@ -85,6 +85,7 @@ function screenRows(value:unknown){
  return {root,data,rows:Array.isArray(data.rows)?data.rows as Json[]:[]};
 }
 function finiteNumber(value:unknown):number|null{
+ if(value===null||value===undefined||value==="")return null;
  const n=typeof value==="number"?value:Number(value);
  return Number.isFinite(n)?n:null;
 }
