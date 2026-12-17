@@ -17,7 +17,7 @@ function parseMcpBody(raw: string): unknown {
 async function callValuEdgeTool(name: string, args: Json, accessToken: string): Promise<unknown> {
   const allowed = new Set(["screen_stocks", "get_stock_market_data", "get_market_movers", "get_stock_quotes", "get_historical_stock_prices"]);
   if (!allowed.has(name)) throw new Error("This ValuEdge tool is not enabled in Orchestrator.");
-  const response = await fetch("https://valuedge.app/mcp/market-data", {
+  const response = await fetch("https://valuedge.app/mcp", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
