@@ -172,7 +172,7 @@ function findStringDeep(value:unknown,keys:string[],depth=0):string|null{
  return null;
 }
 
-export async function previewValuEdgeBacktest(env:Env,symbol:string,lookbackYears:3|5|10,accessToken?:string){
+export async function previewValuEdgeBacktest(env:object,symbol:string,lookbackYears:3|5|10,accessToken?:string){
  const config={lookback_years:lookbackYears,initial_cash:1000,allocation_percent:25,commission_bps:10,slippage_bps:10,risk_exit_mode:"daily_ohlc_conservative" as const};
  const strategy={kind:"sma_cross" as const,fast:20,slow:50};
  const preview=await callValuEdgeTool(env,"trading","preview_backtest",{symbol,config,strategy},accessToken) as Json;
@@ -181,11 +181,11 @@ export async function previewValuEdgeBacktest(env:Env,symbol:string,lookbackYear
  return {symbol,config,strategy,previewFingerprint:fingerprint.toLowerCase(),preview,requestId:crypto.randomUUID()};
 }
 
-export async function runValuEdgeBacktest(env:Env,input:{symbol:string;config:Json;strategy:Json;previewFingerprint:string;requestId:string},accessToken?:string){
+export async function runValuEdgeBacktest(env:object,input:{symbol:string;config:Json;strategy:Json;previewFingerprint:string;requestId:string},accessToken?:string){
  return callValuEdgeTool(env,"trading","run_backtest",{symbol:input.symbol,config:input.config,strategy:input.strategy,preview_fingerprint:input.previewFingerprint,request_id:input.requestId},accessToken);
 }
 
-export async function getValuEdgeQuotes(env:Env,symbols:string[],accessToken?:string){
+export async function getValuEdgeQuotes(env:object,symbols:string[],accessToken?:string){
  if(!symbols.length||symbols.length>8)throw new Error("Provide between 1 and 8 listings.");
  return callValuEdgeTool(env,"market-data","get_stock_quotes",{symbols},accessToken);
 }
