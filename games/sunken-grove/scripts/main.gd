@@ -34,6 +34,9 @@ var story_flags_by_peer: Dictionary = {}
 var ability_clock := 0.0
 var dedicated_mode := false
 var region_by_peer: Dictionary = {}
+var guild_by_peer: Dictionary = {}
+var guild_rosters: Dictionary = {"mossfall_wardens": []}
+var guild_label: Label
 var world_event_clock := 0.0
 var world_event_active := false
 var inventory_by_peer: Dictionary = {}
@@ -473,6 +476,7 @@ func _server_interact(peer_id: int) -> void:
 		var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 		flags["dawn_vow"] = true
 		story_flags_by_peer[peer_id] = flags
+		_join_guild(peer_id)
 		_send_hint(peer_id, "Elder Mara: The old watch still stands. Prove your courage. Paladin path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(26, 0, 30)) < 7.0:
@@ -879,6 +883,9 @@ func _build_lobby() -> void:
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(quest_label)
+	guild_label = Label.new()
+	guild_label.text = "GUILD · unaffiliated"
+	hud_stack.add_child(guild_label)
 	skill_label = Label.new()
 	skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(skill_label)
@@ -1476,3 +1483,33 @@ func _start_world_event() -> void:
 		_spawn_enemy(105, "Blight Warden", Vector3(120, 0, -95), 30)
 	for peer_id in avatars.keys():
 		_send_hint(int(peer_id), "WORLD EVENT · Blight Warden awakened in Emberfall Highlands!")
+
+
+func _join_guild(peer_id: int) -> void:
+	var guild_id := "mossfall_wardens"
+	if not guild_rosters.has(guild_id):
+		guild_rosters[guild_id] = []
+	var roster: Array = guild_rosters[guild_id]
+	if not roster.has(peer_id):
+		roster.append(peer_id)
+	guild_rosters[guild_id] = roster
+	guild_by_peer[peer_id] = guild_id
+	_send_hint(peer_id, "Guild joined · Mossfall Wardens · %d members online" % roster.size())
+	if peer_id == multiplayer.get_unique_id():
+		_update_guild_ui()
+	else:
+		rpc_id(peer_id, "receive_guild_status", "Mossfall Wardens", roster.size())
+
+func _update_guild_ui() -> void:
+	if not is_instance_valid(guild_label):
+		return
+	var guild_id := str(guild_by_peer.get(multiplayer.get_unique_id(), ""))
+	if guild_id.is_empty():
+		guild_label.text = "GUILD · unaffiliated"
+	else:
+		guild_label.text = "GUILD · Mossfall Wardens · %d online" % guild_rosters.get(guild_id, []).size()
+
+@rpc("authority", "call_remote", "reliable")
+func receive_guild_status(guild_name: String, online_count: int) -> void:
+	if is_instance_valid(guild_label):
+		guild_label.text = "GUILD · %s · %d online" % [guild_name, online_count]
