@@ -1,55 +1,87 @@
-# Legends of the Sunken Grove — Godot multiplayer foundation
+# Legends of the Sunken Grove
 
-This folder starts the standalone game client alongside Orchestrator. The browser canvas prototype remains available in Creator OS as a combat reference.
+A separate Godot 4 third-person fantasy action RPG inside the Orchestrator repository. The game uses DragonFable's breadth of class archetypes as a reference, but all code, abilities, quests, lore, environments and visual assets here are original. No DragonFable or Elden Ring source code or proprietary assets are copied.
 
-## Run it
+## Run the client
 
-1. Install **Godot 4.3 or newer**.
-2. In Godot, import `games/sunken-grove/project.godot`.
-3. Press **F6/F5** to run the main scene/project.
-4. Optionally sign in or create an account in the lobby to enable host-side cloud character saves. Confirm your email first if Supabase email confirmation is enabled.
-5. Click **Host co-op world** in one running instance.
-6. In a second instance, enter the host's LAN IP and click **Join friend's world**.
-7. Allow UDP port **2456** through the host firewall/router for internet play.
+1. Install Godot 4.3 or newer.
+2. Import games/sunken-grove/project.godot.
+3. Run the project (F6/F5).
+4. Optionally create or sign in to an Orchestrator/Supabase account in the lobby. Confirm the email first if email confirmation is enabled.
+5. Choose a class and host a co-op session, join a friend's IP, or use **Find public co-op world** when a matchmaker endpoint is configured.
 
-Controls: WASD move, Space jump, Shift sprint, F melee attack, E interact at the Wayfarer's Shrine. This is a playable co-op combat/quest slice, not the full game.
+### Controls
 
-## Current implementation
+- WASD: move; Space: jump; Shift: sprint.
+- F: basic attack; 1–4: class abilities; E: interact with shrine, NPCs, dungeon entrances and region gates.
+- I: inventory; C: craft at Tovin's forge.
+- The host/server validates attacks, ability costs/cooldowns, enemy damage, loot and crafting.
 
-- Standalone Godot 4 project, separate from the Next.js Orchestrator dashboard.
-- Procedurally assembled forest hub with three named landmarks, ambient fog, directional lighting and a day-light cycle.
-- Third-person player scene with a follow camera.
-- ENet host/join flow, up to eight peers, peer join/leave handling and roster synchronization.
-- Server-authoritative movement simulation: clients submit bounded movement input; the host simulates all connected characters and broadcasts snapshots. Clients cannot submit damage, loot, currency or quest rewards.
-- Remote avatar interpolation and local camera ownership.
-- Three server-spawned enemy guardians with pursuit behaviour, timed melee damage, health bars, defeat and timed respawn.
-- Server-validated melee requests with range, facing and cooldown checks; clients cannot choose targets or submit damage values.
-- A shared-region quest loop: defeat the three guardians, return to the shrine, claim a bonus XP reward.
-- Server-owned XP/kill progress replicated to the relevant player, plus player vitality and shrine respawn.
-- Supabase email/password sign-up and sign-in in the lobby, refresh-token restoration, and authenticated cloud character records.
-- Character level/XP, health, world position and `clear_the_grove` quest kill progress are saved to the existing `rpg_characters` and `rpg_quest_progress` tables under per-user RLS.
-- Automatic save after progression changes and a 30-second host autosave interval; offline play remains available.
+## Class paths
 
-## Prototype boundaries
+Eight original playable class paths are implemented, based on the variety of base and advanced class roles found in DragonFable:
 
-This is an early playable multiplayer vertical slice. Account authentication and cloud saves are implemented for the listen-server host, but the flow has not yet been run inside Godot. Guest players can authenticate but their cloud character data is deliberately not applied or saved: a dedicated server must verify each guest JWT and load/save that player under their own identity. The current host still controls session gameplay and is not a production trust boundary. The game also lacks matchmaking, NAT traversal, dedicated hosting, inventory/equipment, crafting, dialogue, voice/chat, hardened anti-cheat, moderation, and production art/audio. Internet sessions require a reachable host address and UDP port forwarding. Do not expose this test server publicly as a production service.
+| Class | Role | Identity |
+|---|---|---|
+| Warrior | Vanguard | Combos, heavy strikes, guard and endurance |
+| Mage | Elementalist | Fire, ice, lightning and resource recovery |
+| Rogue | Skirmisher | Mobility, evasion, poison and marked-target burst |
+| Dragon Lord | Draconic Champion | Dragonfire, scale guard and high-impact strikes |
+| Paladin | Warden | Radiant damage, healing and protection |
+| Necromancer | Soul Binder | Grave magic, spectral attacks and life drain |
+| Ranger | Pathfinder | Long-range shots, snares and target marking |
+| Soulweaver | Spirit Channeler | Spirit strikes, echo guard and life resonance |
 
-## Account and cloud-save setup
+Warrior, Mage and Rogue are the starting classes. Ranger unlocks through level progression. Dragon Lord and Paladin have NPC story unlocks in the first region. Necromancer and Soulweaver unlock after defeating the Hollow Regent. Each class has four abilities, a role, a resource pool, class movement tuning and a distinct visual tint. This is an original adaptation of class-role variety, not a reproduction of DragonFable's exact skill data or balance.
 
-- The game uses the project publishable key, which is safe for client use; no service-role or secret key is shipped.
-- Supabase Auth issues the user access token. The game stores only the refresh token in the local Godot `user://` config and refreshes the session on launch. A sign-out control is available in the lobby.
-- RLS on `rpg_characters` and `rpg_quest_progress` scopes rows to `auth.uid()`. The existing database schema and policies were checked before wiring the client.
-- Character saves are not yet protected against a modified host client. Do not attach tradable items, purchases, competitive rankings or real-money value to these fields until a dedicated authoritative server verifies sessions and owns progression writes.
-- Test account creation, email confirmation, sign-in, refresh, first-character creation, reload and save round-trip in a Godot 4.3+ runtime before calling this feature verified.
+## Current playable world
 
-## Multiplayer security and next gates
+- **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower.
+- **Mossfall settlement:** five greybox buildings, a campfire, Elder Mara, Scout Ilyra and Tovin the Smith. NPC interactions unlock class paths and provide vendor/crafting access.
+- **Drowned Hollow:** cave entrance, dungeon chamber and the Hollow Regent boss.
+- **Emberfall Highlands:** a connected volcanic region with Cinderfang and Basalt Brute.
+- **Ashen Coast:** a connected coastal region with Salt Wraith and Drowned Marauder.
+- **World event:** the Blight Warden appears in Emberfall on a timed cycle. Defeating it grants a larger reward; members of the Mossfall Wardens guild who are online receive a small participation reward.
+- **Guild prototype:** speak to Elder Mara to join the session's Mossfall Wardens. Membership and roster are currently in-memory for the active server session; a durable guild/membership service is still required.
 
-- Add short-lived server-issued session tickets tied to authenticated Orchestrator accounts before account linking.
-- Move from listen-server hosting to dedicated headless authoritative servers before public competitive/economy features.
-- Validate all combat, loot, crafting, trading, progression and currency server-side.
-- Add reconnect, rate limits, input sanity checks, abuse reporting and server logs.
-- Test 2–4 player co-op under latency and packet loss before raising concurrency.
+## Combat, inventory and progression
 
-A headless Godot import and launch smoke-test workflow is defined in `.github/workflows/godot-validation.yml`; its first run is still pending GitHub runner availability.
+- Host-authoritative movement and enemy simulation, remote interpolation and up to eight peers per test server.
+- Three grove guardians, region enemies, Hollow Regent and timed Blight Warden.
+- Eight class paths with four abilities each, resource costs, cooldowns, healing, guard, evasion, mark-and-strike and damage effects.
+- Class-specific basic attack scaling, weapon power, armor mitigation and procedural locomotion/attack animations.
+- Inventory with moss bark, iron shards and healing tonics; enemy drops and gold rewards.
+- Class weapons sold by Tovin and Mossguard Cuirass crafted from three moss bark and two iron shards.
+- Character level/XP, vitality, world position, quest kills, inventory, equipment, gold, selected class and class-story unlock flags saved through Supabase.
+- Existing rpg_characters, rpg_quest_progress and rpg_inventory tables are reused with row-level security scoped to the authenticated user.
 
-See [the expansion roadmap](../../docs/sunken-grove-open-world-multiplayer-roadmap.md).
+## Accounts and multiplayer security
+
+- Client sign-up/sign-in uses Supabase Auth and a publishable key; the refresh token is stored in the Godot user:// configuration.
+- A dedicated server verifies each guest access token against Supabase Auth /auth/v1/user before associating that peer ID with the returned user ID.
+- Dedicated-server saves use the verified guest JWT against the existing RLS-protected RPG tables. The client cannot choose the user_id written by the server.
+- Listen-server cloud saves remain host-account-only. Use dedicated mode for verified guest cloud persistence.
+- Never ship a Supabase service-role or secret key in the client. Do not attach real-money purchases or tradable economy value to this prototype until the server has a full security and transaction review.
+
+## Dedicated server and matchmaking
+
+A headless Godot server mode and a lightweight matchmaking registry are included.
+
+1. Copy .env.server.example to .env.
+2. Set MATCHMAKER_SECRET to a long random secret and PUBLIC_HOST to the server's reachable DNS name or IP.
+3. Configure sunken_grove/matchmaker_url in project.godot to the public HTTP(S) URL of the matchmaker for client builds. The default http://127.0.0.1:8080 is local development only.
+4. From this directory, run docker compose up --build -d.
+5. Open UDP 2456 for game traffic and TCP 8080 for the matchmaker endpoint.
+6. Clients can use **Find public co-op world** to discover an available registered server.
+
+The server registers itself and sends heartbeats. The registry is intentionally a small single-process in-memory prototype: sessions disappear on restart, and it does not yet provide Redis/Postgres durability, multi-region fleets, autoscaling, DDoS protection, reservation tickets, party formation, reconnect handoff or orchestration. Do not expose it as a production service without those controls.
+
+## Verification status and limitations
+
+- Godot 4.3 headless import and launch smoke-test workflow: .github/workflows/godot-validation.yml.
+- The latest workflow attempt did not start a runner (runner_id: 0, no job steps). Godot is not installed in the editing environment, so **no Godot import, parse, runtime or multiplayer test has passed yet**.
+- The code and container/matchmaker configuration are committed to the feature branch, but no server has been deployed and no production endpoint is configured.
+- The world uses procedural greybox geometry and simple primitive characters. The new procedural locomotion/attack motion is an early animation pass, not production character animation.
+- Production character models, rigged animation sets, final environment art, VFX, music, SFX, voice, accessibility, localization, full quest chains, companion systems, guild persistence, parties, chat/moderation, robust matchmaking and scalable server orchestration remain future work.
+
+See the open-world roadmap at docs/sunken-grove-open-world-multiplayer-roadmap.md.
