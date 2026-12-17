@@ -139,5 +139,6 @@ export async function runValuEdgeMarketScan(accessToken: string) {
       us: { total: us.data.total ?? null, resultSetComplete: us.data.resultSetComplete ?? false, coverage: us.data.coverage ?? null },
     },
     marketContext,
+    errors,
   };
 }
