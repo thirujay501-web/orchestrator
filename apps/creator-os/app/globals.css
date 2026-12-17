@@ -107,3 +107,12 @@ body{background:radial-gradient(ellipse at 72% -10%,#1b2940 0%,transparent 42%),
 .integration-tools-panel .button-primary{background:linear-gradient(120deg,#9d8bff,#7668ce);border:1px solid #b7a5ff;color:#0e1020;font-weight:700}
 .integration-tools-panel .button-secondary{background:#1b2638;border-color:#3b4c65;color:#d3dded}
 .integration-tools-panel small{color:#9aaac0}
+
+.profit-allocation-panel{border-color:#554a79!important;background:radial-gradient(circle at 90% 0%,#4a3b6b44,transparent 35%),linear-gradient(145deg,#172337,#111a28)!important}
+.profit-split-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.profit-split-grid>div{padding:15px;border:1px solid #34445c;border-radius:11px;background:#101b2a;display:grid;gap:8px}
+.profit-split-grid span{font-size:10px;color:#9eacc0}
+.profit-split-grid strong{font:600 22px 'Space Grotesk';color:#e6e9f8}
+.profit-allocation-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.profit-allocation-footer p{max-width:650px;font-size:10px;line-height:1.6;color:#9eacc0;margin:0}
+@media(max-width:620px){.profit-split-grid{grid-template-columns:1fr}.profit-allocation-footer{align-items:flex-start;flex-direction:column}}
