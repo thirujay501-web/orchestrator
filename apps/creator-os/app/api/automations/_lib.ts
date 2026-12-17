@@ -18,7 +18,7 @@ export async function getOrCreateRevenueDefinition(auth: RequestAuth, workspaceI
       workspace_id: workspaceId,
       name: REVENUE_ENGINE_NAME,
       trigger_type: "manual",
-      trigger_config: { source: "revenue_engine", version: 2, frequency: "weekdays", time: "08:00", timezone: "America/Toronto" },
+      trigger_config: { source: "revenue_engine", version: 2, frequency: "weekdays", time: "pre-market", timezone: "America/Toronto" },
       steps: DEFAULT_STEPS,
       is_active: false,
     }).select("*").single();
