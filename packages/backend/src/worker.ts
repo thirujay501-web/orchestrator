@@ -294,7 +294,7 @@ app.get("/api/files/:product/*",async c=>{const key=c.req.param("*");if(!key||ke
 async function runDueJobs(env:Env){const sql=neon(env.DATABASE_URL);const due=await sql`UPDATE automation_jobs SET status='processing',locked_at=now(),attempts=attempts+1,updated_at=now() WHERE id IN (SELECT id FROM automation_jobs WHERE status='queued' AND run_at<=now() AND attempts<max_attempts ORDER BY run_at LIMIT 20 FOR UPDATE SKIP LOCKED) RETURNING id,job_type,attempts,max_attempts`;for(const job of due){if(job.job_type==="noop"){await sql`UPDATE automation_jobs SET status='completed',locked_at=null,updated_at=now() WHERE id=${job.id}`}else{await sql`UPDATE automation_jobs SET status=CASE WHEN attempts>=max_attempts THEN 'failed' ELSE 'queued' END,run_at=now()+make_interval(secs=>LEAST(3600,power(2,attempts)::int*30)),locked_at=null,last_error='No handler registered for job type',updated_at=now() WHERE id=${job.id}`}}}
 async function runScheduledMarketScan(env:Env){
  try{
-  const ownerId=env.SNAPTRADE_ALLOWED_USER_ID;
+  const ownerId=env.SNAPTRADE_ALLOWED_USER_ID||env.SNAPTRADE_OWNER_USER_ID;
   if(!ownerId)return;
   const now=new Date();
   const weekday=now.getUTCDay(),hour=now.getUTCHours();
