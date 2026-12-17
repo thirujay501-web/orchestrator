@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import CommerceControlCenter from "./commerce-control-center";
 
 type Saved = { id: string; title: string; detail: string; status: string; createdAt: string };
-type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void; updateStatus: (module: string, id: string, status: string) => void };
+type Props = { records: Saved[]; addRecord: (module: string, title: string, detail: string) => void; removeRecord: (module: string, id: string) => void; updateStatus: (module: string, id: string, status: string) => void; isPrivate: boolean };
 type Idea = { name: string; buyer: string; angle: string; caution: string };
 
 const ideas: Idea[] = [
@@ -19,7 +19,7 @@ const ideas: Idea[] = [
 const money = (n: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 2 }).format(Number.isFinite(n) ? n : 0);
 const number = (value: string, fallback = 0) => { const parsed = Number(value); return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback; };
 
-export default function SupplierSourcing({ records, addRecord, removeRecord, updateStatus }: Props) {
+export default function SupplierSourcing({ records, addRecord, removeRecord, updateStatus, isPrivate }: Props) {
   const [product, setProduct] = useState("");
   const [supplier, setSupplier] = useState("");
   const [unitCost, setUnitCost] = useState("3");
@@ -114,6 +114,8 @@ export default function SupplierSourcing({ records, addRecord, removeRecord, upd
 
   const suggestions = aiIdeas.length ? aiIdeas : ideas;
   const filtered = filter === "All" ? records : records.filter((item) => item.status === filter);
+
+  if (!isPrivate) return <section className="module-page"><div className="notice"><strong>Private Supplier Business</strong><p>Sign in to your Orchestrator account to access sourcing assessments, retailer price research and saved supplier records. This workspace is restricted to the authenticated account.</p></div></section>;
 
   return <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
     <div className="page-heading" style={{ marginBottom: 0 }}><div><div className="eyebrow">BUSINESS EMPIRE · SOURCING & COMMERCE</div><h2>Supplier Business</h2><p>Find product hypotheses, compare supplier quotes and model realistic unit economics before committing capital.</p></div></div>

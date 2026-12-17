@@ -55,8 +55,8 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
 
 const initialStore: Store = Object.fromEntries(Object.keys(fieldHints).map((key) => [key, []]));
 
-function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate }: {
-  active: string; records: Store;
+function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate, isAuthenticated }: {
+  active: string; records: Store; isAuthenticated: boolean;
   addRecord: (module: string, title: string, detail: string) => void;
   removeRecord: (module: string, id: string) => void;
   updateStatus: (module: string, id: string, status: string) => void;
@@ -74,7 +74,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     <div className="notice"><strong>Reusable platform foundation</strong><p>Game Studio separates world routes, AI NPC services, player persistence and realtime networking so additional game worlds can reuse the same account and service layers. Production-grade authoritative combat, matchmaking, realistic asset packs and payments remain future milestones.</p></div>
   </section>;
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
-  if (active === "supplier") return <section className="module-page"><SupplierSourcing records={records.supplier ?? []} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} /></section>;
+  if (active === "supplier") return <section className="module-page"><SupplierSourcing records={records.supplier ?? []} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} isPrivate={isAuthenticated} /></section>;
   if (active === "guides") return <DecisionGuides />;
   if (active === "market") return <><AppSuggestions active="market" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} /></>;
   if (active === "wealth") return <section className="module-page"><AppSuggestions active="wealth" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
@@ -163,7 +163,7 @@ export default function Home() {
         <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).length} modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>HyperPwr, PowerfulGamer30 Instagram and TikTok are linked in ChatGPT.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>{user ? "Your workspace is connected to the cloud." : "Your records are backed up on this device."}</strong><p>{user ? "Changes sync to Supabase while local backup remains enabled." : "Sign in above to enable secure cloud sync across devices."}</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
-      </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
+      </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} isAuthenticated={!!user} /></div>}
       <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified AI workspace</span><span>Free-first infrastructure <i>·</i> {user ? "Supabase cloud sync" : "Local backup mode"}</span></footer>
     </section>
   </main>;
