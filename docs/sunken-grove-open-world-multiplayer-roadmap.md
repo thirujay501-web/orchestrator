@@ -49,7 +49,8 @@ The current Next.js canvas game remains a combat proof of concept. A separate Go
 - [ ] Build one polished region with a settlement, wilderness loop, cave/dungeon and boss arena.
 - Add third-person movement, camera collision, climbing/jumping where appropriate, responsive combat, enemy behaviours, dialogue, quests, loot and checkpoints.
 - Add sound, music, animation, lighting, weather and day/night.
-- Save character and quest progress to the backend.
+- [x] Add Supabase email/password account flow and host-side character/quest save integration (runtime verification pending).
+- [ ] Verify account creation, email confirmation, token refresh and save/reload round-trip in Godot; then add dedicated-server-verified guest saves.
 
 **Gate:** a new player can complete a 30–60 minute loop, leave, return and retain valid progress.
 
@@ -75,6 +76,6 @@ The current Next.js canvas game remains a combat proof of concept. A separate Go
 
 ## Scope and honest status
 
-The browser-based Sunken Grove module remains a local combat prototype. The new Godot project is an early greybox co-op slice, not a production game. It has no dedicated server, authenticated account linking, matchmaking, durable character saves, persistent economy, social systems, audio pipeline or production art. Its listen-server host is for controlled tests only. This plan is architecture and delivery scope, not a claim that those systems have already been built or deployed.
+The browser-based Sunken Grove module remains a local combat prototype. The new Godot project is an early greybox co-op slice, not a production game. It now contains a Supabase account flow and host-side durable character/quest save code, but this has not been runtime-tested in Godot; guest saves still require dedicated-server JWT verification. It has no dedicated server, matchmaking, persistent economy, social systems, audio pipeline or production art. Its listen-server host is for controlled tests only. This plan is architecture and delivery scope, not a claim that those systems have already been built or deployed.
 
 A GTA-scale production cannot be delivered in one commit. Build a complete, testable vertical slice first, then expand content and concurrency based on measured performance, budget and player feedback.
