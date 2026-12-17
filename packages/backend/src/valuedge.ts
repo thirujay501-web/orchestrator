@@ -107,12 +107,17 @@ function normalizeScreenRow(row:Json,market:"TSX"|"US"){
  if(finiteNumber(fundamentals.revenueGrowthYoy)!==null&&Number(fundamentals.revenueGrowthYoy)<0)risks.push("Latest reported revenue growth is negative");
  if(finiteNumber(fundamentals.epsGrowthYoy)!==null&&Number(fundamentals.epsGrowthYoy)<0)risks.push("Latest reported EPS growth is negative");
  if(margin!==null&&margin>0.5)risks.push("Very large modelled margin of safety; inspect valuation assumptions");
+ if(finiteNumber(row.momentumScore)!==null&&Number(row.momentumScore)<40)risks.push("Provider momentum score is weak despite the overall opportunity score");
+ if(row.capitulationDetected===true)risks.push("Provider detected a recent capitulation event; check volatility and event risk");
+ if(finiteNumber(fundamentals.currentRatio)!==null&&Number(fundamentals.currentRatio)<1)risks.push("Current ratio is below 1; check short-term liquidity");
+ if(finiteNumber(fundamentals.debtEquity)!==null&&Number(fundamentals.debtEquity)>2)risks.push("Debt-to-equity exceeds 2; check leverage risk");
+ if(finiteNumber(row.beta)!==null&&Number(row.beta)>1.5)risks.push("Beta exceeds 1.5; higher market sensitivity");
  const fairDate=typeof row.fairValueUpdatedAt==="string"?new Date(row.fairValueUpdatedAt).getTime():NaN;
  if(Number.isFinite(fairDate)&&Date.now()-fairDate>30*86400000)risks.push("Fair-value model is more than 30 days old");
  return {
   market,symbol:row.symbol,name:row.companyName??null,exchange:row.exchangeShortName??row.exchange??null,
   currency:row.currency??row.priceCurrency??null,sector:row.sector??null,industry:row.industry??null,
-  price:finiteNumber(row.price),fairValue:finiteNumber(row.fairValue),marginOfSafety:margin,
+  price:finiteNumber(row.price),fairValue:finiteNumber(row.fairValue),marginOfSafety:margin,marketCap:finiteNumber(row.marketCap),beta:finiteNumber(row.beta),valuationStatus:row.valuationStatus??null,opportunityLabel:row.opportunityLabel??null,capitulationDetected:row.capitulationDetected===true,capitulationDate:row.capitulationDate??null,
   opportunityScore:score,safetyScore:finiteNumber(row.safetyScore),qualityScore:finiteNumber(row.qualityScore),
   valueScore:finiteNumber(row.valueScore),growthScore:finiteNumber(row.growthScore),momentumScore:finiteNumber(row.momentumScore),
   scoreBreakdown:row.opportunityScoreBreakdown??null,
