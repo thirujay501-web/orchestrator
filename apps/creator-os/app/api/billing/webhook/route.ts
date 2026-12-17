@@ -57,6 +57,14 @@ export async function POST(request: NextRequest) {
       const workspace = await admin.from("workspaces").select("id,owner_id").eq("id", workspaceId).maybeSingle();
       if (workspace.error || !workspace.data || workspace.data.owner_id !== userId) throw new Error("Subscription workspace ownership could not be verified.");
       const periodEnd = Number(subscription.current_period_end);
+      const previous = await admin.from("workspace_subscriptions")
+        .select("stripe_event_created")
+        .eq("stripe_subscription_id", subscriptionId)
+        .maybeSingle();
+      if (previous.error) throw previous.error;
+      const isStaleEvent = previous.data && Number(event.created) < Number(previous.data.stripe_event_created);
+
+      if (!isStaleEvent) {
       const saved = await admin.from("workspace_subscriptions").upsert({
         workspace_id: workspaceId,
         user_id: userId,
@@ -82,6 +90,7 @@ export async function POST(request: NextRequest) {
         updated_at: new Date().toISOString(),
       }, { onConflict: "workspace_id,app_key,source_subscription_id" });
       if (entitlement.error) throw entitlement.error;
+      }
     }
     const marked = await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString() }).eq("id", event.id);
     if (marked.error) throw marked.error;
