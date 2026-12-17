@@ -1,6 +1,7 @@
 import { serve } from "inngest/next";
 import { createClient } from "@supabase/supabase-js";
 import { inngest } from "../../../lib/inngest/client";
+import { REVENUE_ENGINE_TASKS } from "../../../lib/revenue-engine";
 
 export const runtime = "nodejs";
 
@@ -107,19 +108,7 @@ const launchRevenueEngine = inngest.createFunction(
       return data;
     });
     try {
-      const tasks = [
-        { stage: 1, title: "Choose the first ideal customer profile", detail: "Start with one Ontario small-business segment. Define industry, size, buyer role, urgent problem and exclusion criteria. Validate this choice with real customer conversations.", approvalRequired: false },
-        { stage: 2, title: "Validate demand before scaling", detail: "Interview at least 10 target buyers, record repeated pain points and alternatives, and seek pilot commitments. Research signals are hypotheses, not proof of willingness to pay.", approvalRequired: false },
-        { stage: 3, title: "Package and price the offer", detail: "Define SaaS plans, implementation scope, support level, CAD pricing, delivery cost and target contribution margin. Review tax treatment with an accountant.", approvalRequired: true },
-        { stage: 4, title: "Prepare the sales landing page and demo", detail: "Explain the customer problem, product outcomes, limitations, onboarding steps and a truthful demonstration. Do not publish unverified performance or revenue claims.", approvalRequired: true },
-        { stage: 5, title: "Configure Stripe products and checkout", detail: "Create approved CAD products and prices, configure hosted checkout and customer portal, verify signed webhooks, and test refunds and failed payments in test mode before live payments.", approvalRequired: true },
-        { stage: 6, title: "Set up the CRM pipeline", detail: "Track prospect source, fit, consent basis, stage, next action, owner, expected value and outcome. Deduplicate records and restrict customer-data access.", approvalRequired: false },
-        { stage: 7, title: "Build a verified prospect list", detail: "Use lawful, relevant business sources and record source, collection date and contact permissions. Do not scrape personal contact details or assume a public email grants marketing consent.", approvalRequired: true },
-        { stage: 8, title: "Draft compliant sales outreach", detail: "Prepare personalized messages for human review. Verify CASL consent or a valid exception, identify the sender, include a working unsubscribe mechanism and suppress opt-outs before any send.", approvalRequired: true },
-        { stage: 9, title: "Create customer onboarding and fulfilment", detail: "Prepare post-payment onboarding, workspace provisioning, welcome instructions, support ownership, service milestones and cancellation/refund escalation.", approvalRequired: false },
-        { stage: 10, title: "Measure real profit and retention", detail: "Reconcile payments, refunds, chargebacks, direct costs, payroll, software, taxes and overhead. Track contribution margin, net profit, MRR, churn, CAC, LTV and cash runway.", approvalRequired: false },
-        { stage: 11, title: "Run a weekly scale review", detail: "Scale only channels with verified conversion and positive unit economics. Set spending caps, review failed automations and retain a manual stop switch.", approvalRequired: true },
-      ];
+      const tasks = REVENUE_ENGINE_TASKS;
       const created = await step.run("create-revenue-engine-checklist", async () => {
         const now = new Date().toISOString();
         const rows = tasks.map((task) => ({
