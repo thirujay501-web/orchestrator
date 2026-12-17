@@ -308,6 +308,7 @@ func _server_attack(peer_id: int) -> void:
 		if int(player_kills[peer_id]) >= QUEST_KILLS:
 			quest_complete = true
 			_send_hint(peer_id, "Quest complete: clear the grove · return to the shrine")
+		_broadcast_player_progress(peer_id)
 		rpc("enemy_defeated", best_id)
 	rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
 	_update_quest_ui()
@@ -323,6 +324,7 @@ func _server_interact(peer_id: int) -> void:
 		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + 100
 		player_kills[peer_id] = 0
 		quest_complete = false
+		_broadcast_player_progress(peer_id)
 		_send_hint(peer_id, "Shrine blessing received · +100 bonus XP · the grove stirs again")
 	else:
 		_send_hint(peer_id, "Quest: defeat the three corrupted guardians, then return here")
@@ -362,13 +364,33 @@ func _set_hint(message: String) -> void:
 	if is_instance_valid(hint_label):
 		hint_label.text = message
 
+func _broadcast_player_progress(peer_id: int) -> void:
+	var data := {"xp": int(player_xp.get(peer_id, 0)), "kills": int(player_kills.get(peer_id, 0)), "complete": quest_complete}
+	if peer_id == multiplayer.get_unique_id():
+		_receive_progress(data)
+	else:
+		rpc_id(peer_id, "receive_progress", data)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_progress(data: Dictionary) -> void:
+	_receive_progress(data)
+
+func _receive_progress(data: Dictionary) -> void:
+	var local_id := multiplayer.get_unique_id()
+	player_xp[local_id] = int(data.get("xp", 0))
+	player_kills[local_id] = int(data.get("kills", 0))
+	quest_complete = bool(data.get("complete", false))
+	_update_quest_ui()
+
 func _update_quest_ui() -> void:
 	if not is_instance_valid(quest_label):
 		return
+	var local_id := multiplayer.get_unique_id()
+	var xp := int(player_xp.get(local_id, 0))
 	if quest_complete:
-		quest_label.text = "QUEST COMPLETE · Return to the Wayfarer's Shrine [E]"
+		quest_label.text = "XP %d · QUEST COMPLETE · Return to the shrine [E]" % xp
 	else:
-		quest_label.text = "QUEST · Clear the corrupted grove · %d / %d" % [min(QUEST_KILLS, int(player_kills.get(multiplayer.get_unique_id(), 0))), QUEST_KILLS]
+		quest_label.text = "XP %d · QUEST · Clear the grove · %d / %d" % [xp, min(QUEST_KILLS, int(player_kills.get(local_id, 0))), QUEST_KILLS]
 
 @rpc("any_peer", "call_remote", "reliable")
 func request_roster() -> void:
