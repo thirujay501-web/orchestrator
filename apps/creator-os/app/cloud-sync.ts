@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient, type User } from "@supabase/supabase-js";
+import { type User } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "./supabase-client";
 
 export type RecordItem = {
   id: string;
@@ -23,25 +24,19 @@ type CloudRow = {
 const STORAGE_KEY = "orchestrator-workspace-v1";
 const APP_KEYS: Record<string, string> = {
   creator: "creator", video: "creator", social: "creator",
-  business: "business", supplier: "business", turo: "business", airbnb: "property",
+  business: "business", turo: "business", airbnb: "property",
   wealth: "wealth", property: "property", factory: "factory",
   automations: "business",
 };
 
 export function useCloudSync(initialStore: Store) {
-  const supabase = useMemo(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    return url && key ? createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    }) : null;
-  }, []);
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [records, setRecords] = useState<Store>(initialStore);
   const [loaded, setLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState(supabase ? "Checking sign-in…" : "Supabase environment variables missing");
+  const [status, setStatus] = useState("Checking sign-in…");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -55,7 +50,7 @@ export function useCloudSync(initialStore: Store) {
   }, [initialStore]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setStatus("Supabase environment variables missing"); return; }
     let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
 export const revalidate = 60;
 
 const ROOT = "https://pro-api.coinmarketcap.com/public-api";
