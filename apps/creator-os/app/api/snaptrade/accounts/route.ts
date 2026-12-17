@@ -33,6 +33,7 @@ export async function GET() {
       }
       return {
         id: account.id,
+        connectionId: account.connection_id ?? null,
         name: account.name ?? account.number ?? "Brokerage account",
         institution: account.institution_name ?? account.institution?.name ?? "Connected institution",
         kind: account.kind ?? "unknown",
