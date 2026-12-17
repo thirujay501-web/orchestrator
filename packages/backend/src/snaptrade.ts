@@ -93,12 +93,10 @@ export async function fetchSnapTradeSnapshot(env: Env) {
       positions: rows(positions)
     };
   }));
-  const safeConnections = connections.map(c => ({
-    id: c.id ?? null,
-    brokerageName: (c.brokerage as JsonObject | undefined)?.name ?? c.brokerage_name ?? null,
-    disabled: c.disabled ?? null,
-    createdDate: c.created_date ?? null
-  }));
+  const safeConnections = connections.map(c => {
+    const brokerage=c.brokerage as JsonObject|undefined;
+    return {id:c.id??null,brokerageName:brokerage?.name??c.brokerage_name??null,brokerageSlug:brokerage?.slug??null,allowsTrading:brokerage?.allows_trading??null,connectionType:c.type??"unknown",disabled:c.disabled??null,createdDate:c.created_date??null,dataFreshnessMode:c.data_freshness_mode??null};
+  });
   return {
     provider: "snaptrade",
     fetchedAt: new Date().toISOString(),
