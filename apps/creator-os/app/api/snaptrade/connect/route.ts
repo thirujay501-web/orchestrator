@@ -13,10 +13,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Add TOKEN_ENCRYPTION_KEY to the Vercel server environment before connecting a brokerage." }, { status: 503 });
   }
 
-  let broker: string | undefined;\n  let reconnect: string | undefined;
+  let broker: string | undefined;
+  let reconnect: string | undefined;
+  let reconnect: string | undefined;
   try {
     const body = await request.json();
-    broker = typeof body?.broker === "string" ? body.broker.trim().toUpperCase() : undefined;\n    reconnect = typeof body?.connectionId === "string" ? body.connectionId : undefined;
+    broker = typeof body?.broker === "string" ? body.broker.trim().toUpperCase() : undefined;
+    reconnect = typeof body?.connectionId === "string" ? body.connectionId : undefined;
+    reconnect = typeof body?.connectionId === "string" ? body.connectionId : undefined;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
@@ -48,8 +52,9 @@ export async function POST(request: NextRequest) {
     const login = await client.authentication.loginSnapTradeUser({
       userId: snaptradeUserId,
       userSecret,
-      connectionType: "read",
+      connectionType: "trade-if-available",
       ...(broker ? { broker } : {}),
+      ...(reconnect ? { reconnect } : {}),
       customRedirect: new URL("/?module=wealth&brokerage=connected", request.nextUrl.origin).toString(),
     });
     if (!("redirectURI" in login.data) || !login.data.redirectURI) {
