@@ -90,6 +90,7 @@ app.post("/api/integrations/snaptrade/orders/preview",async c=>{
  const userId=c.get("userId");
  if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials are not configured."},503);
  if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
+ const sql=neon(c.env.DATABASE_URL);
  let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
  const accountId=typeof body.accountId==="string"?body.accountId:"";
  const symbolId=typeof body.symbolId==="string"?body.symbolId:"";
@@ -99,8 +100,10 @@ app.post("/api/integrations/snaptrade/orders/preview",async c=>{
  const units=Number(body.units),limitPrice=Number(body.limitPrice);
  if(!/^[0-9a-f-]{36}$/i.test(accountId)||!/^[0-9a-f-]{36}$/i.test(symbolId)||!/^[A-Z0-9.-]{1,18}$/.test(symbol)||!/^[A-Z]{3}$/.test(currency))return c.json({error:"Invalid account or security selection."},400);
  try{
+  const recent=await sql`SELECT created_at FROM snaptrade_order_previews WHERE user_id=${userId} AND account_id=${accountId} ORDER BY created_at DESC LIMIT 1`;
+  if(recent.length&&Date.now()-new Date(recent[0].created_at).getTime()<15*1000)return c.json({error:"A checked order preview was just created for this account. Wait 15 seconds before previewing another."},429);
   const prepared=await previewSnapTradeBuy(c.env,{accountId,symbolId,symbol,currency,securityType,units,limitPrice});
-  const id=crypto.randomUUID(),sql=neon(c.env.DATABASE_URL);
+  const id=crypto.randomUUID();
   const orderRequest={...prepared.order,estimatedCost:prepared.estimatedCost,estimatedCommission:prepared.estimatedCommission,estimatedForexFees:prepared.estimatedForexFees,settledBuyingPower:prepared.settledBuyingPower,maxOrderValue:prepared.maxOrderValue,account:prepared.account};
   await sql`INSERT INTO snaptrade_order_previews(id,user_id,trade_id,account_id,order_request,impact,expires_at) VALUES(${id},${userId},${prepared.tradeId},${accountId},${JSON.stringify(orderRequest)}::jsonb,${JSON.stringify(prepared.impact)}::jsonb,${prepared.expiresAt})`;
   return c.json({previewId:id,order:orderRequest,impact:prepared.impact,expiresAt:prepared.expiresAt,confirmationRequired:true});
