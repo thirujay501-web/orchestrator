@@ -26,7 +26,7 @@ export default function BrokeragePortfolio({getAccessToken}:{getAccessToken:()=>
  useEffect(()=>{void refresh();},[refresh]);
  const renderAmount=(value:unknown,currency?:string|null)=>{
   if(value===null||value===undefined)return "Not reported";
-  if(typeof value==="number")return new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"CAD"}).format(value);
+  if(typeof value==="number"){try{return new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"CAD"}).format(value);}catch{return value.toFixed(2)+" "+(currency||"");}}
   if(typeof value==="object")return JSON.stringify(value);
   return String(value);
  };
