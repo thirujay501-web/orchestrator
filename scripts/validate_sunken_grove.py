@@ -47,7 +47,7 @@ for class_id in class_ids:
 for class_id in class_ids:
     require(f'"class": "{class_id}"' in catalog, f"{class_id} has no class weapon entry")
 
-require("if best_id in [101, 102, 103]:" in main, "main quest must count only the three Sunken Grove guardians")
+require(main.count("if best_id in [101, 102, 103]:") >= 2, "both melee and skill kills must count only the three Sunken Grove guardians")
 require('Vector3(82, 0, 70), 24' in main, "Hollow Regent should be staged inside the boss court")
 require('Vector3(55, 0.1, 70)' in main, "dungeon entry spawn should be separated from the boss")
 require("func _add_dungeon_wall" in main, "dungeon collision-wall helper is missing")
