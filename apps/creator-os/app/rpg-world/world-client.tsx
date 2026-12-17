@@ -524,6 +524,6 @@ export default function RPGWorldClient() {
       <div className="story-panel"><span className="story-mark">✧</span><div className="story-copy"><b>THE SHATTERED VALE {aiBusy ? "· ELDER ROWAN IS SPEAKING" : ""}</b><p>{dialogue}</p><form className="npc-chat" onSubmit={event => { event.preventDefault(); const message = npcMessage.trim(); if (message && !aiBusy) { setNpcMessage(""); void askElder(message); } }}><input value={npcMessage} onChange={event => setNpcMessage(event.target.value)} maxLength={400} placeholder={cloudUserId ? "Ask Elder Rowan anything…" : "Sign in to chat with AI characters"} disabled={!cloudUserId || aiBusy} /><button type="submit" disabled={!cloudUserId || aiBusy || !npcMessage.trim()}>{aiBusy ? "Thinking…" : "Ask Rowan"}</button></form></div></div>
       <div className="controls-panel"><b>CONTROLS</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move <kbd>SPACE</kbd> Jump</p><p><kbd>E</kbd> Interact <kbd>F</kbd> Attack <kbd>ESC</kbd> Menu</p></div>
     </section>
-    <div className="rpg-disclaimer">EARLY ACCESS PROTOTYPE · Local character save · Realtime presence when connected · Game progress is not yet stored server-side</div>
+    <div className="rpg-disclaimer">EARLY ACCESS PROTOTYPE · Signed-in cloud character, inventory and quest saves · Local backup fallback · Realtime visual multiplayer (not server-authoritative)</div>
   </main>;
 }
