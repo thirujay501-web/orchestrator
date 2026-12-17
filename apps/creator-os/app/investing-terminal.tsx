@@ -8,6 +8,35 @@ type LiveCoin = { id:number; name:string; symbol:string; price:number|null; chan
 
 const money = (value: number, currency: string) => new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 
+function SnapTradeCliPanel() {
+  const [copied, setCopied] = useState("");
+  const commands = [
+    { label: "Install CLI", value: "npm install -g @snaptrade/snaptrade-cli" },
+    { label: "Open / authenticate", value: "snaptrade" },
+    { label: "Check authentication", value: "snaptrade status" },
+    { label: "List supported brokers", value: "snaptrade brokers" },
+    { label: "List brokerage connections", value: "snaptrade connections" },
+    { label: "List accounts", value: "snaptrade accounts" },
+    { label: "Read all positions", value: "snaptrade positions --all" },
+  ];
+  const copyCommand = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(value);
+      window.setTimeout(() => setCopied(""), 1800);
+    } catch {
+      setCopied("Copy unavailable — select the command and copy it manually.");
+    }
+  };
+  return <div className="invest-cli-panel">
+    <div className="invest-cli-heading"><div><span className="eyebrow">DEVELOPER TOOL</span><h4>SnapTrade CLI · local diagnostics</h4><p>Use the official terminal tool to verify your SnapTrade profile and brokerage data. Orchestrator continues to use its secure server-side API for the website.</p></div><a href="https://github.com/passiv/snaptrade-cli" target="_blank" rel="noreferrer">Official GitHub ↗</a></div>
+    <div className="invest-cli-commands">{commands.map(command => <div className="invest-cli-command" key={command.label}><div><small>{command.label}</small><code>{command.value}</code></div><button type="button" onClick={() => void copyCommand(command.value)}>{copied === command.value ? "Copied" : "Copy"}</button></div>)}</div>
+    <p className="invest-cli-safety">Run these commands in your own computer’s terminal, not in this webpage or on Vercel. Authenticate with your own SnapTrade profile; never paste your consumer key into Orchestrator chat or browser code. This dashboard remains read-only and does not expose trade or order commands.</p>
+    {copied && !commands.some(command => command.value === copied) && <small role="status">{copied}</small>}
+  </div>;
+}
+
+
 export default function InvestingTerminal() {
   const [tab, setTab] = useState<"overview" | "watchlist" | "research" | "positions">("overview");
   const [hydrated, setHydrated] = useState(false);
@@ -133,7 +162,7 @@ export default function InvestingTerminal() {
   return <section className="invest-terminal">
     <div className="invest-head">
       <div><div className="eyebrow">WEALTH EMPIRE · INVESTING</div><h2>Portfolio & Market Intelligence</h2><p>Wealthsimple-inspired investing workspace with ValuEdge-style portfolio analysis.</p></div>
-      <span className="invest-connection"><i /> Live crypto feed · brokerage not linked</span>
+      <span className="invest-connection"><i /> Live crypto feed · {brokerAccounts.length ? "brokerage connected" : "brokerage not linked"}</span>
     </div>
     <div className="invest-tabs" role="tablist" aria-label="Investing views">{tabs.map(t => <button key={t.id} className={tab===t.id?"selected":""} onClick={()=>setTab(t.id)} role="tab" aria-selected={tab===t.id}>{t.label}</button>)}</div>
     {tab === "overview" && <>
@@ -155,6 +184,7 @@ export default function InvestingTerminal() {
         </div>
         <div className="invest-broker-actions"><button className="invest-primary" type="button" onClick={connectBrokerage} disabled={brokerLoading}>{brokerLoading ? "Connecting…" : "Connect brokerage securely"}</button><button className="invest-secondary" type="button" onClick={refreshBrokerAccounts} disabled={brokerLoading}>{brokerLoading ? "Refreshing…" : "Refresh accounts"}</button><span>{brokerStatus}</span></div>
         {brokerAccounts.length > 0 && <div className="invest-connected-accounts"><h4>Connected accounts</h4>{brokerAccounts.map(account => <article key={account.id}><div><b>{account.name}</b><small>{account.institution} · {account.kind}</small></div><strong>{account.netValue == null ? "Value unavailable" : new Intl.NumberFormat("en-CA",{style:"currency",currency:account.currency || "CAD"}).format(Number(account.netValue))}</strong>{account.positions?.length > 0 && <div className="invest-account-positions">{account.positions.map((position:any,index:number)=><span key={index}>{position.symbol} · {position.units ?? "—"} units</span>)}</div>}</article>)}</div>}
+        <SnapTradeCliPanel />
         <p className="invest-broker-note">Broker linking uses SnapTrade's hosted authorization and MFA portal. Orchestrator requests read-only access; account values and position freshness depend on the broker and SnapTrade plan. Crypto.com private exchange balances are not connected by this brokerage portal.</p>
       </div>
       <div className="invest-metrics">
