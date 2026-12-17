@@ -51,7 +51,7 @@ Next acceptance steps:
 ## 3. Classes, weapons, equipment, magic, crafting and inventory
 
 **Implemented as an original class foundation:**
-- Warrior, Mage and Rogue starting classes.
+- Warrior, Mage and Rogue starting classes, plus Dragon Lord, Paladin, Necromancer, Ranger, Soulweaver, DeathKnight, Ninja, Pirate, Technomancer, DragonSlayer, Guardian and DragonRider advanced paths.
 - Dragon Lord, Paladin, Necromancer, Ranger and Soulweaver advanced paths.
 - Four abilities per class, resource costs, cooldowns and class-specific roles.
 - Class movement tuning and visual tint; basic procedural locomotion and attack motion.
