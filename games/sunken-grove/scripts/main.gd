@@ -951,7 +951,7 @@ func _build_lobby() -> void:
 	class_title.text = "CHOOSE YOUR CLASS"
 	stack.add_child(class_title)
 	class_select = OptionButton.new()
-	for class_id in ["warrior", "mage", "rogue", "dragon_lord", "paladin", "necromancer", "ranger", "soulweaver"]:
+	for class_id in ["warrior", "mage", "rogue", "dragon_lord", "paladin", "necromancer", "ranger", "soulweaver", "deathknight", "ninja", "pirate", "technomancer", "dragonslayer", "guardian", "dragonrider"]:
 		var class_data: Dictionary = ClassData.get_class(class_id)
 		class_select.add_item("%s · %s · Lv %d%s" % [class_data.name, class_data.role, int(class_data.unlock), " · story" if int(class_data.unlock) > 1 else ""])
 		class_select.set_item_metadata(class_select.item_count - 1, class_id)
