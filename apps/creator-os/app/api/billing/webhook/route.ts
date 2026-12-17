@@ -127,6 +127,18 @@ export async function POST(request: Request) {
         }, { onConflict: "stripe_subscription_id" });
         if (error) throw error;
       }
+
+      // A verified Stripe subscription is the source of truth for product access.
+      const entitlementStatus = ["active", "trialing"].includes(subscription.status) ? "active" : "inactive";
+      const { error: entitlementError } = await db.from("workspace_entitlements").upsert({
+        workspace_id: workspaceId,
+        user_id: userId,
+        app_key: planKey,
+        source_subscription_id: subscription.id,
+        status: entitlementStatus,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "workspace_id,app_key,source_subscription_id" });
+      if (entitlementError) throw entitlementError;
     }
 
     const { error: eventError } = await db.from("stripe_webhook_events")
