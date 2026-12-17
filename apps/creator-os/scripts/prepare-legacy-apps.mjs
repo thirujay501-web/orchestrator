@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, cpSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 
@@ -34,6 +34,10 @@ try {
     if (!existsSync(join(sourceDir, "dist", "index.html"))) throw new Error("Build output missing for " + project.slug);
     rmSync(outputDir, { recursive: true, force: true });
     cpSync(join(sourceDir, "dist"), outputDir, { recursive: true });
+    const indexPath = join(outputDir, "index.html");
+    const html = readFileSync(indexPath, "utf8");
+    const banner = `<style>body{padding-top:30px!important}.orchestrator-prototype-banner{position:fixed;z-index:2147483647;top:0;left:0;right:0;height:30px;display:flex;align-items:center;justify-content:center;gap:8px;background:#101827;color:#dce5f5;font:11px system-ui,sans-serif;box-shadow:0 2px 10px #0005}.orchestrator-prototype-banner a{color:#c4b5fd;text-decoration:underline}</style><div class="orchestrator-prototype-banner"><strong>ORCHESTRATOR PROTOTYPE</strong><span>Backend and cloud persistence are not connected.</span><a href="/">Back to Orchestrator</a></div>`;
+    writeFileSync(indexPath, html.includes("</body>") ? html.replace("</body>", banner + "</body>") : html + banner);
     console.log("Built legacy prototype:", project.slug);
   }
 } finally {
