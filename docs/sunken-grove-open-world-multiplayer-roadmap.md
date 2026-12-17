@@ -91,11 +91,11 @@ Next acceptance steps:
 
 ## 5. Multiple regions, world events, guilds and multiplayer activities
 
-**Prototype now present:** three connected greybox regions, a timed world boss, Mossfall Wardens session guild membership and a small online guild participation reward for the world event.
+**Prototype now present:** three connected greybox regions, a timed world boss, Mossfall Wardens membership persisted in the existing inventory metadata, an online roster rebuilt on server join, and a small online guild participation reward for the world event.
 
 **Still required:**
 - More handcrafted regions, dungeons, story chapters, dynamic encounters and world-state changes.
-- Persistent guild creation, ownership, ranks, invitations, membership, guild bank, guild progression and moderation.
+- Persistent guild creation, ownership, ranks, invitations, guild bank, guild progression and moderation. The single fixed Mossfall Wardens affiliation is persisted, but there is no guild management service yet.
 - Parties, ready checks, role-aware matchmaking, shared quests, revives, instanced dungeons and reconnect recovery.
 - Seasonal events, world bosses, region control and other activities with server-side reward validation.
 - Chat, mute, block, report and moderation controls before open public communication.
