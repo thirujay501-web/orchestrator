@@ -440,9 +440,9 @@ func receive_snapshot(snapshot: Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func receive_enemy_roster(state: Array) -> void:
 	for entry in state:
-		var enemy_id: int = entry.id
+		var enemy_id: int = int(entry.get("id", -1))
 		if not enemies.has(enemy_id):
-			_spawn_enemy(enemy_id, entry.name, entry.p, int(entry.max))
+			_spawn_enemy(enemy_id, str(entry.get("name", "Grove Guardian")), entry.get("p", Vector3.ZERO), int(entry.get("max", 1)))
 		var enemy: Dictionary = enemies[enemy_id]
 		enemy.hp = int(entry.hp)
 		enemy.node.visible = enemy.hp > 0
