@@ -84,6 +84,76 @@ const CLASSES := {
 			{"name": "Life Resonance", "cost": 35, "cooldown": 14, "power": 1.2, "kind": "drain", "description": "Damage and restore a portion of vitality."},
 			{"name": "Astral Convergence", "cost": 55, "cooldown": 26, "power": 2.7, "kind": "magic", "description": "Unite with a spirit echo for a burst."}
 		]
+	},
+	"deathknight": {
+		"name": "DeathKnight", "role": "Grave Vanguard", "unlock": 14, "health": 120, "power": 1.18, "speed": 0.94, "resource": "Dread",
+		"lore": "A fallen champion who turns wounds and fear into relentless force.",
+		"skills": [
+			{"name":"Gravecleaver","cost":15,"cooldown":3,"power":1.65,"kind":"strike","description":"A heavy blow charged with grave energy."},
+			{"name":"Dread Mantle","cost":25,"cooldown":12,"power":0.0,"kind":"guard","description":"Harden yourself against incoming attacks."},
+			{"name":"Siphon Wound","cost":35,"cooldown":14,"power":1.25,"kind":"drain","description":"Steal vitality from a marked foe."},
+			{"name":"Last Oath","cost":55,"cooldown":26,"power":2.8,"kind":"strike","description":"A desperate execution strike."}
+		]
+	},
+	"ninja": {
+		"name": "Ninja", "role": "Shadow Striker", "unlock": 6, "health": 90, "power": 1.12, "speed": 1.22, "resource": "Ki",
+		"lore": "A swift infiltrator who vanishes between precise strikes.",
+		"skills": [
+			{"name":"Silent Draw","cost":10,"cooldown":2,"power":1.55,"kind":"strike","description":"A quick opening cut."},
+			{"name":"Smoke Veil","cost":20,"cooldown":10,"power":0.0,"kind":"evade","description":"Vanish and reposition behind danger."},
+			{"name":"Needle Fan","cost":30,"cooldown":12,"power":1.45,"kind":"ranged","description":"A fan of razor-sharp projectiles."},
+			{"name":"Moonless Step","cost":45,"cooldown":22,"power":2.5,"kind":"strike","description":"A rapid shadow-chain finisher."}
+		]
+	},
+	"pirate": {
+		"name": "Pirate", "role": "Corsair", "unlock": 6, "health": 105, "power": 1.08, "speed": 1.06, "resource": "Momentum",
+		"lore": "A daring close-range fighter who mixes feints, powder and opportunism.",
+		"skills": [
+			{"name":"Cutlass Rush","cost":10,"cooldown":3,"power":1.5,"kind":"strike","description":"A driving cutlass assault."},
+			{"name":"Powder Flash","cost":20,"cooldown":10,"power":1.1,"kind":"ranged","description":"A close-range burst that disrupts a foe."},
+			{"name":"Dirty Feint","cost":25,"cooldown":12,"power":0.0,"kind":"guard","description":"Avoid a counter and prepare a riposte."},
+			{"name":"Broadside","cost":50,"cooldown":24,"power":2.6,"kind":"ranged","description":"A powerful powder volley."}
+		]
+	},
+	"technomancer": {
+		"name": "Technomancer", "role": "Arcane Engineer", "unlock": 8, "health": 100, "power": 1.12, "speed": 1.0, "resource": "Charge",
+		"lore": "A battlefield inventor who turns crafted devices into arcane weapons.",
+		"skills": [
+			{"name":"Spark Driver","cost":15,"cooldown":3,"power":1.55,"kind":"magic","description":"Fire a focused arcane bolt."},
+			{"name":"Aegis Drone","cost":25,"cooldown":12,"power":0.0,"kind":"guard","description":"Deploy a short-lived defensive device."},
+			{"name":"Pulse Mine","cost":35,"cooldown":14,"power":1.7,"kind":"ranged","description":"Detonate a charged mine near a target."},
+			{"name":"Overclock","cost":0,"cooldown":24,"power":0.0,"kind":"resource","description":"Restore charge and accelerate your next cycle."}
+		]
+	},
+	"dragonslayer": {
+		"name": "DragonSlayer", "role": "Wyrm Hunter", "unlock": 10, "health": 110, "power": 1.2, "speed": 1.02, "resource": "Resolve",
+		"lore": "A specialist trained to read colossal foes and strike their exposed weaknesses.",
+		"skills": [
+			{"name":"Scale Splitter","cost":15,"cooldown":3,"power":1.7,"kind":"strike","description":"A precise blow against plated enemies."},
+			{"name":"Wyrm Read","cost":20,"cooldown":10,"power":0.0,"kind":"mark","description":"Expose a target's vulnerable point."},
+			{"name":"Trophy Guard","cost":30,"cooldown":12,"power":0.0,"kind":"guard","description":"Brace against a monster's retaliation."},
+			{"name":"Heartseeker","cost":55,"cooldown":24,"power":2.8,"kind":"strike","description":"A focused finishing strike."}
+		]
+	},
+	"guardian": {
+		"name": "Guardian", "role": "Bulwark", "unlock": 8, "health": 130, "power": 0.95, "speed": 0.92, "resource": "Vigil",
+		"lore": "A sworn defender who anchors a party and absorbs punishing blows.",
+		"skills": [
+			{"name":"Sentinel Bash","cost":10,"cooldown":3,"power":1.35,"kind":"strike","description":"A shield-led stagger."},
+			{"name":"Aegis Wall","cost":20,"cooldown":10,"power":0.0,"kind":"guard","description":"Reduce incoming damage."},
+			{"name":"Vigil Mend","cost":35,"cooldown":16,"power":0.0,"kind":"heal","description":"Restore your vitality."},
+			{"name":"Oathbreaker","cost":50,"cooldown":24,"power":2.4,"kind":"strike","description":"A heavy counterattack."}
+		]
+	},
+	"dragonrider": {
+		"name": "DragonRider", "role": "Sky Lancer", "unlock": 12, "health": 110, "power": 1.16, "speed": 1.12, "resource": "Flight",
+		"lore": "A swift aerial champion who channels a bonded drake's momentum.",
+		"skills": [
+			{"name":"Dive Lance","cost":15,"cooldown":3,"power":1.65,"kind":"strike","description":"A high-speed diving thrust."},
+			{"name":"Wing Guard","cost":25,"cooldown":10,"power":0.0,"kind":"guard","description":"Deflect a blow with a sweeping guard."},
+			{"name":"Drakefire Bolt","cost":35,"cooldown":12,"power":1.7,"kind":"magic","description":"A focused drakefire projectile."},
+			{"name":"Skyfall","cost":55,"cooldown":25,"power":2.8,"kind":"strike","description":"A devastating descending assault."}
+		]
 	}
 }
 
@@ -95,7 +165,14 @@ const WEAPONS := {
 	"sunward_mace": {"name": "Sunward Mace", "slot": "weapon", "power": 3, "price": 140, "class": "paladin"},
 	"grave_focus": {"name": "Graveglass Focus", "slot": "weapon", "power": 3, "price": 150, "class": "necromancer"},
 	"longbow": {"name": "Mosswood Longbow", "slot": "weapon", "power": 3, "price": 125, "class": "ranger"},
-	"spirit_blade": {"name": "Resonant Spiritblade", "slot": "weapon", "power": 3, "price": 155, "class": "soulweaver"}
+	"spirit_blade": {"name": "Resonant Spiritblade", "slot": "weapon", "power": 3, "price": 155, "class": "soulweaver"},
+	"grave_sword": {"name": "Gravebound Greatsword", "slot": "weapon", "power": 4, "price": 190, "class": "deathknight"},
+	"shadow_katana": {"name": "Duskleaf Katana", "slot": "weapon", "power": 3, "price": 135, "class": "ninja"},
+	"corsair_cutlass": {"name": "Corsair Cutlass", "slot": "weapon", "power": 3, "price": 130, "class": "pirate"},
+	"arc_driver": {"name": "Arc Driver", "slot": "weapon", "power": 4, "price": 175, "class": "technomancer"},
+	"wyrm_bane": {"name": "Wyrmbane Pike", "slot": "weapon", "power": 4, "price": 180, "class": "dragonslayer"},
+	"guardian_aegis": {"name": "Guardian Aegis", "slot": "weapon", "power": 3, "price": 160, "class": "guardian"},
+	"drake_lance": {"name": "Drakebound Lance", "slot": "weapon", "power": 4, "price": 185, "class": "dragonrider"}
 }
 
 const ARMOR := {
@@ -115,6 +192,20 @@ func is_unlocked(class_id: String, level: int, story_flags: Dictionary = {}) -> 
 		return false
 	if class_id == "dragon_lord":
 		return bool(story_flags.get("wyrm_oath", false))
+	if class_id == "dragonrider":
+		return bool(story_flags.get("dragon_rider", false))
+	if class_id == "dragonslayer":
+		return bool(story_flags.get("dragon_slayer", false))
+	if class_id == "guardian":
+		return bool(story_flags.get("guardian_oath", false))
+	if class_id == "deathknight":
+		return bool(story_flags.get("death_oath", false))
+	if class_id == "ninja":
+		return bool(story_flags.get("ninja_path", false))
+	if class_id == "pirate":
+		return bool(story_flags.get("pirate_crew", false))
+	if class_id == "technomancer":
+		return bool(story_flags.get("tech_path", false))
 	if class_id == "paladin":
 		return bool(story_flags.get("dawn_vow", false))
 	if class_id == "necromancer":
