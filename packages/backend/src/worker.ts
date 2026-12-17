@@ -35,7 +35,7 @@ app.post("/api/wealth/paper/backtest",async c=>{
   } catch(error) { return c.json({error:error instanceof Error?error.message:"Backtest failed"},400); }
 });
 
-function isSnapTradeOwner(env:Env,userId:string){return Boolean(env.SNAPTRADE_ALLOWED_USER_ID && env.SNAPTRADE_ALLOWED_USER_ID===userId)}
+function isSnapTradeOwner(env:Env,userId:string){const allowed=env.SNAPTRADE_ALLOWED_USER_ID||env.SNAPTRADE_OWNER_USER_ID;return Boolean(allowed&&allowed===userId)}
 app.get("/api/integrations/status",async c=>{
  const userId=c.get("userId");
  const sql=neon(c.env.DATABASE_URL);
@@ -68,8 +68,8 @@ app.post("/api/integrations/valuedge/callback",async c=>{
 
 app.post("/api/integrations/snaptrade/portal",async c=>{
  const userId=c.get("userId");
- if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured as Cloudflare Worker secrets."},503);
- if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured for this Orchestrator user."},403);
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured in Vercel project environment variables."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"Set SNAPTRADE_OWNER_USER_ID or SNAPTRADE_ALLOWED_USER_ID in Vercel to the signed-in owner account ID."},403);
  let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
  const broker=body?.broker;
  if(broker!=="WEALTHSIMPLE"&&broker!=="MOOMOO")return c.json({error:"Choose WEALTHSIMPLE or MOOMOO."},400);
@@ -269,6 +269,25 @@ app.get("/api/investing/scan/latest",async c=>{
  catch{return c.json({error:"Market scan table is not ready. Apply migration 0002_investing_integrations.sql."},503)}
 });
 
+
+app.post("/api/integrations/apollo/search",async c=>{
+ const apiKey=c.env.APOLLO_API_KEY;
+ if(!apiKey)return c.json({error:"APOLLO_API_KEY is not configured in Vercel."},503);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON request."},400)}
+ const keywords=typeof body.keywords==="string"?body.keywords.trim().slice(0,120):"";
+ const titles=Array.isArray(body.titles)?body.titles.filter((v:any)=>typeof v==="string").slice(0,5).map((v:string)=>v.trim().slice(0,80)).filter(Boolean):[];
+ const locations=Array.isArray(body.locations)?body.locations.filter((v:any)=>typeof v==="string").slice(0,5).map((v:string)=>v.trim().slice(0,80)).filter(Boolean):[];
+ const page=Number.isInteger(body.page)?Math.min(100,Math.max(1,Number(body.page))):1;
+ if(!keywords&&!titles.length&&!locations.length)return c.json({error:"Add keywords, job titles or locations to search."},400);
+ try{
+  const upstream=await fetch("https://api.apollo.io/api/v1/mixed_people/api_search",{method:"POST",headers:{"Content-Type":"application/json","Cache-Control":"no-cache",accept:"application/json","x-api-key":apiKey},body:JSON.stringify({q_keywords:keywords||undefined,person_titles:titles.length?titles:undefined,person_locations:locations.length?locations:undefined,page,per_page:10}),signal:AbortSignal.timeout(12000)});
+  if(!upstream.ok){const status=upstream.status===429?429:upstream.status===401||upstream.status===403?503:502;return c.json({error:status===503?"Apollo rejected the configured key or people-search permissions. Check API key scope and plan.":status===429?"Apollo rate limit reached. Try again later.":"Apollo search is temporarily unavailable.",providerStatus:upstream.status},status)}
+  const data:any=await upstream.json();
+  const people=Array.isArray(data.people)?data.people.slice(0,10).map((person:any)=>({id:typeof person.id==="string"?person.id:"",firstName:typeof person.first_name==="string"?person.first_name:"",lastNameObfuscated:typeof person.last_name_obfuscated==="string"?person.last_name_obfuscated:"",title:typeof person.title==="string"?person.title:"",organization:typeof person.organization?.name==="string"?person.organization.name:"",website:typeof person.organization?.website_url==="string"?person.organization.website_url:"",hasEmail:person.has_email===true,hasCity:person.has_city===true,hasCountry:person.has_country===true})):[];
+  return c.json({total:Number(data.total_entries)||people.length,page,people,source:"Apollo People API Search",note:"Search results do not expose email addresses or phone numbers. No contact was saved and no outreach was sent."},{headers:{"Cache-Control":"no-store"}});
+ }catch{return c.json({error:"Could not reach Apollo. No contacts were saved and no outreach was sent."},502)}
+});
+
 app.get("/api/me",c=>c.json({userId:c.get("userId")}));
 app.post("/api/files/:product",async c=>{const product=c.req.param("product");if(!/^[a-z0-9-]{2,40}$/.test(product))return c.json({error:"Invalid product key"},400);const contentType=c.req.header("content-type")??"application/octet-stream";const body=await c.req.arrayBuffer();if(body.byteLength===0||body.byteLength>10*1024*1024)return c.json({error:"File must be between 1 byte and 10 MB"},413);const key=product+"/users/"+c.get("userId")+"/"+crypto.randomUUID();await c.env.ASSETS.put(key,body,{httpMetadata:{contentType}});return c.json({key,size:body.byteLength,contentType},201)});
 app.get("/api/files/:product/*",async c=>{const key=c.req.param("*");if(!key||key.includes(".."))return c.json({error:"Invalid file key"},400);const object=await c.env.ASSETS.get(c.req.param("product")+"/users/"+c.get("userId")+"/"+key);if(!object)return c.json({error:"Not found"},404);return new Response(object.body,{headers:{"Content-Type":object.httpMetadata?.contentType??"application/octet-stream","Cache-Control":"private, no-store"}})});
@@ -297,4 +316,5 @@ async function runScheduledMarketScan(env:Env){
   // Missing migration or transient database errors must not interrupt other scheduled tasks.
  }
 }
+export { app as backendApp };
 export default {fetch:app.fetch,async scheduled(_event:ScheduledEvent,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([runDueJobs(env),runPaper(env),runScheduledMarketScan(env)]))}};
