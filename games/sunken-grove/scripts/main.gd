@@ -550,7 +550,7 @@ func _broadcast_enemy_state() -> void:
 			if enemy.respawn <= 0.0:
 				enemy.hp = int(enemy.max_hp)
 				enemy.node.visible = true
-				enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+				enemy.marker.text = "Hollow Regent · PHASE II · %d HP" % enemy.hp if best_id == 104 and boss_phase_two else "%s · %d HP" % [enemy.name, enemy.hp]
 				enemies[enemy_id] = enemy
 				rpc("enemy_respawned", enemy_id, int(enemy.hp))
 		state.append({"id": enemy_id, "hp": int(enemy.hp), "max": int(enemy.max_hp), "p": enemy.node.position, "visible": enemy.node.visible})
@@ -1197,6 +1197,7 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 				world_event_clock = 0.0
 				for participant in avatars.keys():
 					_send_hint(int(participant), "WORLD EVENT COMPLETE · the Emberfall Blight Warden has fallen")
+				_reward_guild_event(peer_id)
 			player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (200 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25)))
 			if best_id == 104:
 				var unlocks: Dictionary = story_flags_by_peer.get(peer_id, {})
