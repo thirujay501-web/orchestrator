@@ -13,6 +13,7 @@ import WorkflowRail from "./workflow-rail";
 import AppSuggestions from "./app-suggestions";
 import SupplierSourcing from "./supplier-sourcing";
 import StripeBilling from "./stripe-billing";
+import StudioV2 from "./studio-v2";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 import { GAME_CATALOG } from "./game-platform/catalog";
 
@@ -33,6 +34,7 @@ const modules = [
   { id: "turo", name: "Turo Fleet", icon: "▣", group: "BUSINESS", desc: "Vehicles, trips and fleet operations" },
   { id: "factory", name: "AI App Factory", icon: "✳", group: "AUTOMATION", desc: "Plan and track app projects" },
   { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Workflow checklist and runbook" },
+  { id: "studio", name: "Orchestrator Studio v2", icon: "✧", group: "AUTOMATION", desc: "Specialist agents, sequential pipelines and execution audit" },
   { id: "ai", name: "AI Assistant", icon: "✦", group: "AUTOMATION", desc: "Free-model business copilot" },
   { id: "integrations", name: "Integrations", icon: "⌘", group: "SYSTEM", desc: "Connected services and setup status" },
   { id: "settings", name: "Settings", icon: "⚙", group: "SYSTEM", desc: "Workspace and data preferences" },
@@ -73,6 +75,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     <div className="settings-grid"><article className="surface"><h3>3D world</h3><p>Procedural terrain, village, forest, mountains, third-person movement and mobile touch controls.</p><span className="status ready">Playable</span></article><article className="surface"><h3>AI characters</h3><p>Gemini-powered Elder Rowan dialogue with scripted fallback and request limits.</p><span className="status ready">Integrated</span></article><article className="surface"><h3>Multiplayer</h3><p>Authenticated private Supabase Realtime room, player presence and position broadcasts.</p><span className="status ready">Integrated</span></article><article className="surface"><h3>Persistent progression</h3><p>RLS-protected cloud character, quest and inventory records with local backup and autosave.</p><span className="status ready">Integrated</span></article></div>
     <div className="notice"><strong>Reusable platform foundation</strong><p>Game Studio separates world routes, AI NPC services, player persistence and realtime networking so additional game worlds can reuse the same account and service layers. Production-grade authoritative combat, matchmaking, realistic asset packs and payments remain future milestones.</p></div>
   </section>;
+  if (active === "studio") return <StudioV2 />;
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
   if (active === "supplier") return <section className="module-page"><SupplierSourcing records={records.supplier ?? []} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} isPrivate={isAuthenticated} /></section>;
   if (active === "guides") return <DecisionGuides />;
