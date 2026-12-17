@@ -23,3 +23,29 @@ CREATE TABLE IF NOT EXISTS market_scan_scheduler_state (
   last_error text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS valuedge_backtest_previews (
+  id uuid PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  symbol text NOT NULL,
+  config jsonb NOT NULL,
+  strategy jsonb NOT NULL,
+  preview_fingerprint text NOT NULL,
+  request_id uuid NOT NULL UNIQUE,
+  preview jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '2 hours'
+);
+CREATE INDEX IF NOT EXISTS valuedge_backtest_previews_user_created_idx
+  ON valuedge_backtest_previews(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS valuedge_backtest_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  preview_id uuid NOT NULL REFERENCES valuedge_backtest_previews(id) ON DELETE RESTRICT,
+  request_id uuid NOT NULL UNIQUE,
+  result jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS valuedge_backtest_runs_user_created_idx
+  ON valuedge_backtest_runs(user_id, created_at DESC);
