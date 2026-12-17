@@ -18,7 +18,7 @@ function parseMcpBody(raw: string): unknown {
   throw new Error("ValuEdge returned an unreadable MCP response.");
 }
 
-export async function callValuEdgeTool(env: Env, server: "market-data" | "trading", name: string, args: Json): Promise<unknown> {
+export async function callValuEdgeTool(env: Env, server: "market-data" | "trading", name: string, args: Json, accessToken?:string): Promise<unknown> {
   const allowed = server === "market-data"
     ? new Set(["get_stock_market_data", "get_market_movers", "get_stock_quotes", "get_historical_stock_prices"])
     : new Set(["preview_backtest", "run_backtest", "get_backtest_result", "list_saved_backtests"]);
@@ -30,8 +30,8 @@ export async function callValuEdgeTool(env: Env, server: "market-data" | "tradin
     "Mcp-Method": "tools/call",
     "Mcp-Name": name
   };
-  if (env.VALUEDGE_MCP_ACCESS_TOKEN) headers.Authorization = "Bearer " + env.VALUEDGE_MCP_ACCESS_TOKEN;
-  const response = await fetch("https://valuedge.app/mcp/" + server, {
+  if (accessToken) headers.Authorization = "Bearer " + accessToken;
+  const response = await fetch("https://valuedge.app/mcp", {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -43,7 +43,7 @@ export async function callValuEdgeTool(env: Env, server: "market-data" | "tradin
   });
   const raw = await response.text();
   if (response.status === 401 || response.status === 403) {
-    throw new Error("ValuEdge requires a separate OAuth authorization for this Orchestrator app. The ChatGPT ValuEdge connection cannot be reused by the deployed app.");
+    throw new Error("Connect ValuEdge to Orchestrator using the Integrations page. The ChatGPT ValuEdge connection cannot be reused by the deployed app.");
   }
   if (!response.ok) throw new Error("ValuEdge MCP request failed (" + response.status + ").");
   const parsed = parseMcpBody(raw) as Json | null;
@@ -79,9 +79,9 @@ function extractRows(value: unknown): Json[] {
   return found;
 }
 
-export async function runValuEdgeMarketScan(env: Env) {
+export async function runValuEdgeMarketScan(env: Env,accessToken?:string) {
   // One canonical market-data request per scan; it already includes benchmarks, breadth and dated movers.
-  const market = await callValuEdgeTool(env, "market-data", "get_stock_market_data", {});
+  const market = await callValuEdgeTool(env, "market-data", "get_stock_market_data", {}, accessToken);
   const bySymbol = new Map<string, Json>();
   for (const row of extractRows(market)) {
     const security = (row.security && typeof row.security === "object" ? row.security : row) as Json;
@@ -131,15 +131,15 @@ function findStringDeep(value:unknown,keys:string[],depth=0):string|null{
  return null;
 }
 
-export async function previewValuEdgeBacktest(env:Env,symbol:string,lookbackYears:3|5|10){
+export async function previewValuEdgeBacktest(env:Env,symbol:string,lookbackYears:3|5|10,accessToken?:string){
  const config={lookback_years:lookbackYears,initial_cash:1000,allocation_percent:25,commission_bps:10,slippage_bps:10,risk_exit_mode:"daily_ohlc_conservative" as const};
  const strategy={kind:"sma_cross" as const,fast:20,slow:50};
- const preview=await callValuEdgeTool(env,"trading","preview_backtest",{symbol,config,strategy}) as Json;
+ const preview=await callValuEdgeTool(env,"trading","preview_backtest",{symbol,config,strategy},accessToken) as Json;
  const fingerprint=findStringDeep(preview,["preview_fingerprint","previewFingerprint"]);
  if(!fingerprint||!/^[0-9a-f]{64}$/i.test(fingerprint))throw new Error("ValuEdge preview did not return a valid preview fingerprint.");
  return {symbol,config,strategy,previewFingerprint:fingerprint.toLowerCase(),preview,requestId:crypto.randomUUID()};
 }
 
-export async function runValuEdgeBacktest(env:Env,input:{symbol:string;config:Json;strategy:Json;previewFingerprint:string;requestId:string}){
- return callValuEdgeTool(env,"trading","run_backtest",{symbol:input.symbol,config:input.config,strategy:input.strategy,preview_fingerprint:input.previewFingerprint,request_id:input.requestId});
+export async function runValuEdgeBacktest(env:Env,input:{symbol:string;config:Json;strategy:Json;previewFingerprint:string;requestId:string},accessToken?:string){
+ return callValuEdgeTool(env,"trading","run_backtest",{symbol:input.symbol,config:input.config,strategy:input.strategy,preview_fingerprint:input.previewFingerprint,request_id:input.requestId},accessToken);
 }
