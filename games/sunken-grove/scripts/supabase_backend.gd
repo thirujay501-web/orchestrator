@@ -79,6 +79,7 @@ func _send(path: String, method: int, payload: Variant, authenticated: bool, act
 	var body := "" if payload == null else JSON.stringify(payload)
 	var callback := func(result: int, response_code: int, response_headers: PackedStringArray, response_body: PackedByteArray) -> void:
 		_on_request_completed(result, response_code, response_body, request_node, action)
+	request_node.request_completed.connect(callback)
 	var error := request_node.request(SUPABASE_URL + "/" + path, headers, method, body)
 	if error != OK:
 		request_node.queue_free()
