@@ -48,3 +48,10 @@ Other step types intentionally fail rather than pretending to execute. Scheduled
 - The source changes are isolated on `feat/phase1-3-supabase-inngest`.
 - No Vercel production deployment, PR merge, paid service upgrade, or social-provider connection was performed.
 - Before enabling the worker, configure the required Vercel server environment values and register the Inngest app endpoint.
+
+
+## Internal-first storage and offline recovery
+
+The Creator OS workspace now writes to a device-local IndexedDB database first, with a legacy localStorage snapshot retained for migration and recovery. Adds, edits, and deletes are written to a durable local outbox. When the user is signed in and connectivity returns, the app replays queued changes to `POST /api/sync`; retries are automatic on reconnect, tab focus, and a periodic foreground check. The sync route supports idempotent upserts and workspace-scoped deletes, and only newly created records trigger record-created automations.
+
+This internal mode keeps the current browser usable during a Supabase outage. It is **not** a replacement for a remote backup: IndexedDB belongs to one browser profile/device and can be lost if the user clears site data or loses the device. Keep cloud backup enabled when possible and export important data before device resets. No second hosted database or new paid service has been provisioned.
