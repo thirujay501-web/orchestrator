@@ -7,9 +7,10 @@ This folder starts the standalone game client alongside Orchestrator. The browse
 1. Install **Godot 4.3 or newer**.
 2. In Godot, import `games/sunken-grove/project.godot`.
 3. Press **F6/F5** to run the main scene/project.
-4. Click **Host co-op world** in one running instance.
-5. In a second instance, enter the host's LAN IP and click **Join friend's world**.
-6. Allow UDP port **2456** through the host firewall/router for internet play.
+4. Optionally sign in or create an account in the lobby to enable host-side cloud character saves. Confirm your email first if Supabase email confirmation is enabled.
+5. Click **Host co-op world** in one running instance.
+6. In a second instance, enter the host's LAN IP and click **Join friend's world**.
+7. Allow UDP port **2456** through the host firewall/router for internet play.
 
 Controls: WASD move, Space jump, Shift sprint, F melee attack, E interact at the Wayfarer's Shrine. This is a playable co-op combat/quest slice, not the full game.
 
@@ -36,7 +37,7 @@ This is an early playable multiplayer vertical slice. Account authentication and
 ## Account and cloud-save setup
 
 - The game uses the project publishable key, which is safe for client use; no service-role or secret key is shipped.
-- Supabase Auth issues the user access token. The game stores only the refresh token in the local Godot `user://` config and refreshes the session on launch. A sign-out control is still to be added.
+- Supabase Auth issues the user access token. The game stores only the refresh token in the local Godot `user://` config and refreshes the session on launch. A sign-out control is available in the lobby.
 - RLS on `rpg_characters` and `rpg_quest_progress` scopes rows to `auth.uid()`. The existing database schema and policies were checked before wiring the client.
 - Character saves are not yet protected against a modified host client. Do not attach tradable items, purchases, competitive rankings or real-money value to these fields until a dedicated authoritative server verifies sessions and owns progression writes.
 - Test account creation, email confirmation, sign-in, refresh, first-character creation, reload and save round-trip in a Godot 4.3+ runtime before calling this feature verified.
