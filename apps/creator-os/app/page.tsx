@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import AiAssistant from "./ai-assistant";
 import CreatorGrowthEngine from "./creator-growth-engine";
 import BusinessIntelligence from "./business-intelligence";
+import BusinessCRM from "./business-crm";
 import DecisionGuides from "./decision-guides";
 import StockResearch from "./stock-research";
 import HREssayStudio from "./hr-studio";
@@ -106,6 +107,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     <div className="page-heading"><div><div className="eyebrow">{module.group}</div><h1>{module.name}</h1><p>{module.desc}</p></div><span className="status ready">Workspace active</span></div>
     <div className="module-hero surface"><div className="module-icon">{module.icon}</div><div><h2>{module.name} workspace</h2><p>Add and manage your own records below. Changes save in this browser and sync after sign-in. External account data is not imported until its provider is properly connected.</p></div></div>
     {active === "creator" && <CreatorGrowthEngine />}
+    {active === "business" && <BusinessCRM />}
     {active === "business" && <BusinessIntelligence />}
     <form className="record-form surface" onSubmit={(event) => { event.preventDefault(); if (title.trim()) { addRecord(active, title.trim(), detail.trim()); setTitle(""); setDetail(""); } }}>
       <h3>{hint.action}</h3><div className="record-fields"><input aria-label={hint.title} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={hint.title} required /><input aria-label={hint.detail} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={hint.detail} /><button className="button-primary" type="submit">{hint.action}</button></div>
