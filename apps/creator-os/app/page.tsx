@@ -11,7 +11,6 @@ import BusinessJourney from "./business-journey";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
-import IntegrationTools from "./integration-tools";
 import IntegrationsWorkspace from "./integrations-workspace";
 import ApplicationLibrary from "./application-library";
 
