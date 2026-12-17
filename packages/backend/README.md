@@ -40,6 +40,10 @@ Configure verified email, password reset, OAuth, rate limiting, upload validatio
 - `POST /api/integrations/snaptrade/portal` creates a short-lived SnapTrade Connection Portal URL for Wealthsimple or moomoo using `trade-if-available`.
 - `POST /api/integrations/snaptrade/sync` retrieves brokerage authorizations, accounts, per-account balances and positions, then persists a user-scoped snapshot in Neon.
 - `GET /api/integrations/snaptrade/snapshot` reads the last persisted snapshot.
+- `POST /api/integrations/snaptrade/symbols` searches SnapTrade's canonical symbol universe.
+- `POST /api/integrations/snaptrade/orders/preview` obtains a checked buy-order impact. It is restricted to whole-share limit orders, cash investment accounts, settled buying power in the listing currency, and a 10% per-position cap.
+- `POST /api/integrations/snaptrade/orders/confirm` submits the checked order only after an explicit user confirmation. Previews expire, are single-use, and uncertain submissions are never retried automatically.
+- `GET /api/integrations/snaptrade/orders` reads the app's recent order request/confirmation history.
 - `POST /api/investing/scan` calls the ValuEdge Market Data MCP and saves a dated, source-aware opportunity research ranking.
 - `GET /api/investing/scan/latest` reads the latest saved scan.
 - The Wealth Empire integration UI is at `/integrations`.
@@ -58,6 +62,6 @@ Apply `migrations/0002_investing_integrations.sql` to the same Neon database use
 
 This integration deliberately does not submit trades. `trade-if-available` requests trade permission but can fall back to read-only; live order previews, explicit order confirmation, broker-specific trading permissions, and order-state reconciliation must be implemented and tested separately before enabling order submission. Never treat buying power as settled cash unless SnapTrade reports `basis=settled`; do not combine currencies.
 
-ValuEdge MCP tools are research-only and do not place broker orders. The ChatGPT ValuEdge connector authorization cannot be reused by the Orchestrator deployment; private screening/technical/backtest tools require separate ValuEdge OAuth authorization for the app. The scanner's momentum/volume score is a research ranking, not a recommendation or probability of profit. Market data may be end-of-day or stale and must retain source dates.
+ValuEdge MCP tools are research-only and do not place broker orders. The ChatGPT ValuEdge connector authorization cannot be reused by the Orchestrator deployment. The current Worker supports an optional bearer token secret for protected tools, but a complete in-app ValuEdge OAuth authorization-code/refresh flow is not yet implemented; public tools may work without sign-in, while private screening/technical/backtest tools will fail until app OAuth is completed. The scanner's momentum/volume score is a research ranking, not a recommendation or probability of profit. Market data may be end-of-day or stale and must retain source dates.
 
 The five-minute Worker cron also attempts one ValuEdge market-data scan at most once per hour on weekdays during the broad 13:00–21:00 UTC North American session window, and saves it for the configured owner. The schedule is intentionally conservative and may not align exactly with daylight-saving changes or exchange holidays. The UI also supports manual scans. If ValuEdge OAuth is not configured for this Orchestrator app, scheduled attempts are recorded as failed rather than fabricating market data.
