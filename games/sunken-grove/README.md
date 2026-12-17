@@ -48,7 +48,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 - **Emberfall Highlands:** a connected volcanic region with Cinderfang and Basalt Brute.
 - **Ashen Coast:** a connected coastal region with Salt Wraith and Drowned Marauder.
 - **World event:** the Blight Warden appears in Emberfall on a timed cycle. Defeating it grants a larger reward; members of the Mossfall Wardens guild who are online receive a small participation reward.
-- **Guild prototype:** speak to Elder Mara to join the session's Mossfall Wardens. Membership and roster are currently in-memory for the active server session; a durable guild/membership service is still required.
+- **Guild prototype:** speak to Elder Mara to join the Mossfall Wardens. The fixed guild affiliation is saved in the existing RLS-protected inventory metadata and restored on login; the online roster is reconstructed per server session. Guild creation, ranks, invitations, bank, moderation and multiple guilds are not yet implemented.
 
 ## Combat, inventory and progression
 
@@ -58,7 +58,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 - Class-specific basic attack scaling, weapon power, armor mitigation, procedural locomotion/attack animations, coloured armour silhouettes and weapon profiles that distinguish staves, bows, polearms, daggers, maces and blades.
 - Inventory with moss bark, iron shards and healing tonics; enemy drops and gold rewards.
 - Class weapons sold by Tovin and Mossguard Cuirass crafted from three moss bark and two iron shards.
-- Character level/XP, vitality, world position, quest kills, inventory, equipment, gold, selected class and class-story unlock flags saved through Supabase.
+- Character level/XP, vitality, world position, quest kills, inventory, equipment, gold, selected class, class-story unlock flags and Mossfall Wardens affiliation saved through Supabase.
 - Existing rpg_characters, rpg_quest_progress and rpg_inventory tables are reused with row-level security scoped to the authenticated user.
 
 ## Accounts and multiplayer security
