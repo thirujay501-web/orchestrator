@@ -23,6 +23,14 @@ var account_email_input: LineEdit
 var account_password_input: LineEdit
 var account_status_label: Label
 var restored_character: Dictionary = {}
+var class_select: OptionButton
+var class_label: Label
+var class_by_peer: Dictionary = {}
+var class_resource: Dictionary = {}
+var skill_cooldowns: Dictionary = {}
+var guard_until: Dictionary = {}
+var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
+var ability_clock := 0.0
 var enemy_clock := 0.0
 var status_label: Label
 var address_input: LineEdit
@@ -57,6 +65,11 @@ func _physics_process(delta: float) -> void:
 		autosave_clock = 0.0
 		_save_local_character()
 	if multiplayer.is_server():
+		ability_clock += delta
+		if ability_clock >= 1.0:
+			ability_clock = 0.0
+			for resource_id in class_resource.keys():
+				class_resource[resource_id] = min(100.0, float(class_resource[resource_id]) + 5.0)
 		for raw_id in avatars.keys():
 			var peer_id := int(raw_id)
 			var avatar: GrovePlayer = avatars[peer_id]
@@ -91,6 +104,12 @@ func _physics_process(delta: float) -> void:
 			if peer_id != local_id:
 				(avatars[peer_id] as GrovePlayer).interpolate_remote(delta)
 
+	for slot in range(4):
+		if Input.is_action_just_pressed("ability_%d" % (slot + 1)):
+			if multiplayer.is_server():
+				_server_use_skill(1, slot)
+			else:
+				rpc_id(1, "request_skill", slot)
 	if Input.is_action_just_pressed("attack"):
 		if multiplayer.is_server():
 			_server_attack(1)
@@ -171,6 +190,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		player_xp.erase(peer_id)
 		player_kills.erase(peer_id)
 		player_health.erase(peer_id)
+		class_by_peer.erase(peer_id)
+		class_resource.erase(peer_id)
+		skill_cooldowns.erase(peer_id)
+		guard_until.erase(peer_id)
 		_set_status("Player left · %d connected" % avatars.size())
 
 func _spawn_avatar(peer_id: int) -> void:
@@ -190,6 +213,10 @@ func _spawn_avatar(peer_id: int) -> void:
 		player_kills[peer_id] = 0
 	if not player_health.has(peer_id):
 		player_health[peer_id] = 100
+	if not class_by_peer.has(peer_id):
+		class_by_peer[peer_id] = "warrior"
+	class_resource[peer_id] = 100.0
+	avatar.set_class_visual(str(class_by_peer[peer_id]))
 	if peer_id == multiplayer.get_unique_id() and not restored_character.is_empty():
 		_apply_character_save(restored_character)
 
@@ -265,7 +292,10 @@ func _simulate_enemies(delta: float) -> void:
 			var timer_key := str(enemy_id) + ":" + str(closest_peer)
 			if now - float(enemy_attack_timers.get(timer_key, 0.0)) >= 1.5:
 				enemy_attack_timers[timer_key] = now
-				player_health[closest_peer] = max(0, int(player_health.get(closest_peer, 100)) - 15)
+				var incoming := 15
+				if float(guard_until.get(closest_peer, 0.0)) > now:
+					incoming = 5
+				player_health[closest_peer] = max(0, int(player_health.get(closest_peer, 100)) - incoming)
 				var hp := int(player_health[closest_peer])
 				var message := "A " + str(enemy.name) + " hit you · " + str(hp) + " / 100 health"
 				if closest_peer == multiplayer.get_unique_id():
@@ -298,6 +328,9 @@ func _server_attack(peer_id: int) -> void:
 		return
 	attack_cooldowns[peer_id] = now
 	var attacker: GrovePlayer = avatars[peer_id]
+	var class_data: Dictionary = ClassData.get_class(str(class_by_peer.get(peer_id, "warrior")))
+	var weapon_bonus := int((ClassData.WEAPONS.get("training_blade", {})).get("power", 0))
+	var attack_damage := max(1, int(round(float(class_data.get("power", 1.0)) * (1.0 + float(weapon_bonus) * 0.04))))
 	var best_id := -1
 	var best_distance := 3.8
 	for raw_id in enemies.keys():
@@ -319,7 +352,7 @@ func _server_attack(peer_id: int) -> void:
 		_send_hint(peer_id, "No enemy in range · move closer and face your target")
 		return
 	var enemy: Dictionary = enemies[best_id]
-	enemy.hp = max(0, int(enemy.hp) - 1)
+	enemy.hp = max(0, int(enemy.hp) - attack_damage)
 	enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 	enemies[best_id] = enemy
 	if int(enemy.hp) == 0:
@@ -730,8 +763,24 @@ func _build_lobby() -> void:
 	hint_label = Label.new()
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(hint_label)
+	var class_title := Label.new()
+	class_title.text = "CHOOSE YOUR CLASS"
+	stack.add_child(class_title)
+	class_select = OptionButton.new()
+	for class_id in ["warrior", "mage", "rogue"]:
+		var class_data: Dictionary = ClassData.get_class(class_id)
+		class_select.add_item("%s · %s" % [class_data.name, class_data.role])
+		class_select.set_item_metadata(class_select.item_count - 1, class_id)
+	stack.add_child(class_select)
+	var apply_class := Button.new()
+	apply_class.text = "Apply class"
+	apply_class.pressed.connect(_apply_selected_class)
+	stack.add_child(apply_class)
+	class_label = Label.new()
+	class_label.text = "Warrior · Vanguard · 1 / 4 abilities"
+	stack.add_child(class_label)
 	var controls := Label.new()
-	controls.text = "WASD move · Space jump · Shift sprint · F attack · E interact"
+	controls.text = "WASD move · Space jump · Shift sprint · F attack · 1–4 abilities · E interact"
 	stack.add_child(controls)
 	var hint := Label.new()
 	hint.text = "Host allows UDP 2456 · up to 8 peers · test build only"
@@ -792,3 +841,132 @@ func _save_local_character() -> void:
 	var avatar: GrovePlayer = avatars[local_id]
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
+
+func _apply_selected_class() -> void:
+	if class_select == null:
+		return
+	var class_id := str(class_select.get_item_metadata(class_select.selected))
+	if multiplayer.multiplayer_peer == null:
+		if is_instance_valid(class_label):
+			class_label.text = "Class selected: %s · host or join to begin" % ClassData.get_class(class_id).name
+		_pending_class_id = class_id
+		return
+	if multiplayer.is_server():
+		_server_select_class(1, class_id)
+	else:
+		rpc_id(1, "request_class_change", class_id)
+
+var _pending_class_id := "warrior"
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_class_change(class_id: String) -> void:
+	if multiplayer.is_server():
+		_server_select_class(multiplayer.get_remote_sender_id(), class_id)
+
+func _server_select_class(peer_id: int, class_id: String) -> void:
+	if not avatars.has(peer_id) or not ClassData.CLASSES.has(class_id):
+		return
+	var level := int(player_xp.get(peer_id, 0) / 100) + 1
+	if not ClassData.is_unlocked(class_id, level, story_flags):
+		_send_hint(peer_id, "That class is still locked · progress its story quest")
+		return
+	class_by_peer[peer_id] = class_id
+	class_resource[peer_id] = 100.0
+	(avatars[peer_id] as GrovePlayer).set_class_visual(class_id)
+	if peer_id == multiplayer.get_unique_id():
+		_update_class_ui()
+	else:
+		rpc_id(peer_id, "receive_class_change", class_id)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_class_change(class_id: String) -> void:
+	var peer_id := multiplayer.get_unique_id()
+	class_by_peer[peer_id] = class_id
+	if avatars.has(peer_id):
+		(avatars[peer_id] as GrovePlayer).set_class_visual(class_id)
+	_update_class_ui()
+
+func _update_class_ui() -> void:
+	var peer_id := multiplayer.get_unique_id()
+	var class_id := str(class_by_peer.get(peer_id, _pending_class_id))
+	var data: Dictionary = ClassData.get_class(class_id)
+	if is_instance_valid(class_label):
+		class_label.text = "%s · %s · Resource %d / 100" % [data.name, data.role, int(class_resource.get(peer_id, 100.0))]
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_skill(slot: int) -> void:
+	if multiplayer.is_server():
+		_server_use_skill(multiplayer.get_remote_sender_id(), slot)
+
+func _server_use_skill(peer_id: int, slot: int) -> void:
+	if not multiplayer.is_server() or not avatars.has(peer_id) or slot < 0 or slot > 3:
+		return
+	var class_id := str(class_by_peer.get(peer_id, "warrior"))
+	var skill: Dictionary = ClassData.get_skill(class_id, slot)
+	var cooldown_key := "%d:%d" % [peer_id, slot]
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < float(skill_cooldowns.get(cooldown_key, 0.0)):
+		return
+	var cost := float(skill.get("cost", 0))
+	if float(class_resource.get(peer_id, 100.0)) < cost:
+		_send_hint(peer_id, "Not enough %s" % ClassData.get_class(class_id).resource)
+		return
+	class_resource[peer_id] = float(class_resource.get(peer_id, 100.0)) - cost
+	skill_cooldowns[cooldown_key] = now + float(skill.get("cooldown", 2))
+	var kind := str(skill.get("kind", "strike"))
+	var avatar: GrovePlayer = avatars[peer_id]
+	if kind == "heal":
+		var heal_amount := 30 if class_id != "paladin" else 40
+		player_health[peer_id] = min(100, int(player_health.get(peer_id, 100)) + heal_amount)
+		_send_hint(peer_id, "%s · restored %d vitality" % [skill.name, heal_amount])
+		if peer_id == multiplayer.get_unique_id():
+			_update_health_ui(int(player_health[peer_id]))
+		else:
+			rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
+	elif kind == "guard":
+		guard_until[peer_id] = now + 5.0
+		_send_hint(peer_id, "%s · damage reduced for 5 seconds" % skill.name)
+	elif kind == "resource":
+		class_resource[peer_id] = min(100.0, float(class_resource[peer_id]) + 35.0)
+		_send_hint(peer_id, "%s · resource restored" % skill.name)
+	else:
+		var best_id := -1
+		var best_distance := 32.0 if kind in ["magic", "ranged", "root", "dot", "drain", "mark", "summon"] else 5.0
+		for raw_id in enemies.keys():
+			var enemy: Dictionary = enemies[raw_id]
+			if int(enemy.hp) <= 0:
+				continue
+			var node: Node3D = enemy.node
+			var distance := avatar.global_position.distance_to(node.global_position)
+			if distance < best_distance:
+				best_distance = distance
+				best_id = int(raw_id)
+		if best_id == -1:
+			class_resource[peer_id] = min(100.0, float(class_resource[peer_id]) + cost)
+			skill_cooldowns.erase(cooldown_key)
+			_send_hint(peer_id, "No target in range for %s" % skill.name)
+			return
+		var enemy: Dictionary = enemies[best_id]
+		var multiplier := float(skill.get("power", 1.0))
+		if kind == "mark":
+			multiplier = 0.0
+			_send_hint(peer_id, "%s · target exposed to your next strike" % skill.name)
+		elif kind == "summon":
+			multiplier *= 1.2
+		var damage := max(1, int(round(multiplier * float(ClassData.get_class(class_id).get("power", 1.0)) * 2.0)))
+		enemy.hp = max(0, int(enemy.hp) - damage)
+		enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+		enemies[best_id] = enemy
+		if kind in ["drain", "dot"]:
+			player_health[peer_id] = min(100, int(player_health.get(peer_id, 100)) + int(damage * 0.35))
+		_send_hint(peer_id, "%s · %d damage" % [skill.name, damage])
+		if int(enemy.hp) <= 0:
+			enemy.node.visible = false
+			enemy.respawn = 18.0
+			enemies[best_id] = enemy
+			player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (50 if best_id == 103 else 25)
+			player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
+			_broadcast_player_progress(peer_id)
+			rpc("enemy_defeated", best_id)
+		rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
+	_update_class_ui()
