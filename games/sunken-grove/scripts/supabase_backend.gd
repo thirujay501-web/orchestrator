@@ -151,7 +151,7 @@ func _on_request_completed(result: int, response_code: int, body: PackedByteArra
 			_load_inventory()
 		"load_inventory":
 			var inventory_rows: Array = parsed if parsed is Array else []
-			var inventory_data := {"items": {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}, "equipment": {"weapon": "training_blade", "armor": "trail_leathers"}, "gold": 100, "class_id": "warrior", "story_flags": {}}
+			var inventory_data := {"items": {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}, "equipment": {"weapon": "training_blade", "armor": "trail_leathers"}, "gold": 100, "class_id": "warrior", "story_flags": {}, "guild_id": ""}
 			for row in inventory_rows:
 				var item_key := str(row.get("item_key", ""))
 				if item_key == "wallet_equipment":
@@ -160,6 +160,7 @@ func _on_request_completed(result: int, response_code: int, body: PackedByteArra
 					inventory_data["gold"] = int(metadata.get("gold", row.get("quantity", 100)))
 					inventory_data["class_id"] = str(metadata.get("class_id", "warrior"))
 					inventory_data["story_flags"] = metadata.get("story_flags", {})
+					inventory_data["guild_id"] = str(metadata.get("guild_id", ""))
 				else:
 					inventory_data["items"][item_key] = int(row.get("quantity", 0))
 			inventory_loaded.emit(inventory_data)
@@ -193,10 +194,10 @@ func load_inventory() -> void:
 		return
 	_send("rest/v1/rpg_inventory?select=item_key,quantity,metadata", HTTPClient.METHOD_GET, null, true, "load_inventory")
 
-func save_inventory(items: Dictionary, equipment: Dictionary, gold: int, class_id: String, story_flags: Dictionary) -> void:
+func save_inventory(items: Dictionary, equipment: Dictionary, gold: int, class_id: String, story_flags: Dictionary, guild_id: String = "") -> void:
 	if user_id.is_empty() or access_token.is_empty():
 		return
-	var wallet := {"weapon": str(equipment.get("weapon", "training_blade")), "armor": str(equipment.get("armor", "trail_leathers")), "class_id": class_id, "gold": clampi(gold, 0, 2000000000), "story_flags": story_flags}
+	var wallet := {"weapon": str(equipment.get("weapon", "training_blade")), "armor": str(equipment.get("armor", "trail_leathers")), "class_id": class_id, "gold": clampi(gold, 0, 2000000000), "story_flags": story_flags, "guild_id": guild_id}
 	var rows: Array = [{"user_id": user_id, "item_key": "wallet_equipment", "quantity": mini(gold, 9999), "metadata": wallet}]
 	for item_key in items.keys():
 		rows.append({"user_id": user_id, "item_key": str(item_key), "quantity": clampi(int(items[item_key]), 0, 9999), "metadata": {}})
