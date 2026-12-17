@@ -4,6 +4,7 @@ import { useState } from "react";
 import CryptoMarket from "./crypto-market";
 import ValuEdgeResearch from "./valuedge-research";
 import PaperTradingDesk from "./paper-trading";
+import BrokeragePortfolio from "./brokerage-portfolio";
 
 type Props = {
   records: { id: string; title: string; detail: string; status: string; createdAt: string }[];
@@ -33,6 +34,7 @@ export default function StockResearch({ records, addRecord, removeRecord, onNavi
   const saveThesis=()=>{if(ticker.trim()&&thesis.trim()){addRecord("wealth",ticker.trim().toUpperCase(),`Investment thesis: ${thesis.trim()} | Key risks: ${risk.trim()||"Not entered"} | Horizon: ${horizon}. Verify source data and valuation before making a decision.`);setTicker("");setThesis("");setRisk("");}};
   return <div style={{display:"grid",gap:16,marginTop:18}}>
     <div className="page-heading" style={{marginBottom:0}}><div><div className="eyebrow">WEALTH EMPIRE · STOCK RESEARCH</div><h2>Stock Research Desk</h2><p>Compare companies, structure your thesis, track risks and review portfolio data responsibly.</p></div></div>
+    <BrokeragePortfolio getAccessToken={getAccessToken} />
     <ValuEdgeResearch getAccessToken={getAccessToken} onOpenIntegrations={()=>onNavigate("integrations")} />
     <PaperTradingDesk addRecord={addRecord} />
     <div className="settings-grid">
