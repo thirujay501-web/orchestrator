@@ -331,7 +331,6 @@ func _server_attack(peer_id: int) -> void:
 		rpc("enemy_defeated", best_id)
 	rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
 	_update_quest_ui()
-	_save_local_character()
 
 func _server_interact(peer_id: int) -> void:
 	if not multiplayer.is_server() or not avatars.has(peer_id):
@@ -350,7 +349,6 @@ func _server_interact(peer_id: int) -> void:
 	else:
 		_send_hint(peer_id, "Quest: defeat the three corrupted guardians, then return here")
 	_update_quest_ui()
-	_save_local_character()
 
 func _broadcast_enemy_state() -> void:
 	var state: Array = []
