@@ -27,6 +27,7 @@ var enemy_clock := 0.0
 var status_label: Label
 var address_input: LineEdit
 var lobby_panel: PanelContainer
+var hud_layer: CanvasLayer
 var quest_label: Label
 var hint_label: Label
 var quest_active := false
@@ -118,6 +119,7 @@ func host_session() -> void:
 	_spawn_avatar(1)
 	_start_server_world()
 	lobby_panel.hide()
+	hud_layer.show()
 	_set_status("Hosting · UDP %d · share your reachable IP" % PORT)
 
 func join_session() -> void:
@@ -135,6 +137,7 @@ func join_session() -> void:
 
 func _on_connected_to_server() -> void:
 	lobby_panel.hide()
+	hud_layer.show()
 	_set_status("Connected · loading shared grove")
 	rpc_id(1, "request_roster")
 
@@ -148,6 +151,7 @@ func _on_server_disconnected() -> void:
 	for peer_id in avatars.keys():
 		_remove_avatar(int(peer_id))
 	lobby_panel.show()
+	hud_layer.hide()
 
 func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server():
@@ -707,8 +711,9 @@ func _build_lobby() -> void:
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(status_label)
-	var hud_layer := CanvasLayer.new()
+	hud_layer = CanvasLayer.new()
 	hud_layer.name = "GameHUD"
+	hud_layer.visible = false
 	add_child(hud_layer)
 	var hud_panel := PanelContainer.new()
 	hud_panel.position = Vector2(24, 24)
