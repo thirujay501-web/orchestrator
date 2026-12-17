@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     const login = await client.authentication.loginSnapTradeUser({
       userId: snaptradeUserId,
       userSecret,
-      connectionType: "trade-if-available",
+      connectionType: reconnect ? "trade" : "trade-if-available",
       ...(broker ? { broker } : {}),
       ...(reconnect ? { reconnect } : {}),
       customRedirect: new URL("/?module=wealth&brokerage=connected", request.nextUrl.origin).toString(),
