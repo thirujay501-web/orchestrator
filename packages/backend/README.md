@@ -25,6 +25,13 @@ A central API/auth/storage/automation service for every product in this monorepo
 - GET /api/me — current signed-in user
 - POST /api/files/:product — authenticated upload, maximum 10 MB
 - GET /api/files/:product/:key — authenticated private download
+- POST /api/storage/:product/objects — authenticated private upload (raw request body; set x-file-name, optional x-folder, and optional JSON x-tags headers; 100 MB maximum)
+- GET /api/storage/:product/objects — list/search the signed-in user's objects (q, folder, limit query parameters)
+- GET /api/storage/:product/objects/:id — authenticated private download by catalog ID
+- DELETE /api/storage/:product/objects/:id — delete an owned object
+
+## Central storage
+Binary objects are stored in the configured Cloudflare R2 bucket. PostgreSQL migration 0004_central_storage.sql adds a private per-user object catalog and audit events. Objects are namespaced by product and user; all catalog routes scope reads and deletes to the authenticated user. Current API limits are 100 MB per object and 5 GB per user across products. The catalog supports filename search, folders, tags, timestamps and soft-delete metadata. This initial layer does not yet implement version history, organization-shared permissions, full-text document indexing, malware scanning, retention policies, backup/restore automation or a storage UI. Apply the migration before using these routes.
 
 Files are namespaced by product and user. Add organization-membership authorization before team-shared assets.
 

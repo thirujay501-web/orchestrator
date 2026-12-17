@@ -2,6 +2,10 @@
 
 Orchestrator is a unified AI business workspace. GitHub is the source of truth for code; the five Next.js products share a central backend and can be deployed independently.
 
+## Autonomy architecture
+
+See [docs/ORCHESTRATOR_AUTONOMY_BLUEPRINT.md](docs/ORCHESTRATOR_AUTONOMY_BLUEPRINT.md) for the target control-plane architecture, autonomy levels, governance model, agent portfolio, delivery phases, and verified implementation gaps. This is a roadmap, not a claim that unfinished integrations or autonomous actions are live.
+
 ## Product suite
 1. **CreatorOS AI** — content planning, scripts, sponsorship CRM and campaign reporting.
 2. **Business Empire AI** — CRM, leads, pipeline, follow-ups, quotes and invoicing.

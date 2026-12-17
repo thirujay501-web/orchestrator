@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CryptoMarket from "./crypto-market";
 
 type Props = {
@@ -19,11 +19,31 @@ export default function StockResearch({ records, addRecord, removeRecord }: Prop
   const [risk,setRisk]=useState("");
   const [horizon,setHorizon]=useState("3–5 years");
   const [watch,setWatch]=useState("");
+  const [veStatus,setVeStatus]=useState<{reachable:boolean;publicResearch:boolean;privateAccount:boolean;message:string}|null>(null);
+  const [veTicker,setVeTicker]=useState("TSX:RY");
+  const [veResult,setVeResult]=useState("");
+  const [veBusy,setVeBusy]=useState(false);
+  const [veError,setVeError]=useState("");
+  useEffect(()=>{let alive=true;fetch("/api/integrations/valuedge").then(r=>r.json()).then(d=>{if(alive)setVeStatus(d)}).catch(()=>{if(alive)setVeStatus({reachable:false,publicResearch:false,privateAccount:false,message:"Could not check ValuEdge connection."})});return()=>{alive=false}},[]);
+  const lookupValuEdge=async()=>{setVeBusy(true);setVeError("");setVeResult("");try{const r=await fetch("/api/integrations/valuedge",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticker:veTicker})});const d=await r.json();if(!r.ok)throw new Error(d.error||"ValuEdge lookup failed.");setVeResult(JSON.stringify(d.result,null,2));}catch(e){setVeError(e instanceof Error?e.message:"ValuEdge lookup failed.");}finally{setVeBusy(false)}};
   const saveCompare=()=>{ if(a.trim()&&b.trim()) { addRecord("wealth",`Compare ${a.trim().toUpperCase()} vs ${b.trim().toUpperCase()}`,`Framework: ${kind}. Horizon: ${horizon}. Research notes: ${notes.trim()||"Not entered"}. Compare using the checklist: business quality, revenue growth, margins, free cash flow, balance sheet, valuation, competitive advantage, dilution, risks and catalysts. No live quote or verified financial figures included.`); setNotes(""); }};
   const saveThesis=()=>{if(ticker.trim()&&thesis.trim()){addRecord("wealth",ticker.trim().toUpperCase(),`Investment thesis: ${thesis.trim()} | Key risks: ${risk.trim()||"Not entered"} | Horizon: ${horizon}. Verify source data and valuation before making a decision.`);setTicker("");setThesis("");setRisk("");}};
   return <div style={{display:"grid",gap:16,marginTop:18}}>
     <div className="page-heading" style={{marginBottom:0}}><div><div className="eyebrow">WEALTH EMPIRE · STOCK RESEARCH</div><h2>Stock Research Desk</h2><p>Compare companies, structure your thesis, track risks and review portfolio data responsibly.</p></div></div>
-    <div className="notice"><strong>ValuEdge connection status: not connected</strong><p>The current ValuEdge account snapshot reports zero active brokerage connections and zero synced accounts. Its free signup trial supports broker eligibility checks; brokerage syncing currently requires a paid plan. No upgrade was made. This dashboard cannot read private ValuEdge data directly from the ChatGPT connector.</p><p><a href="https://valuedge.app/pricing" target="_blank" rel="noreferrer">Review ValuEdge plans ↗</a></p></div>
+    <div className="surface" style={{padding:18}}>
+      <div className="eyebrow">VALUEDGE · REMOTE MCP</div><h3>ValuEdge research connection</h3>
+      <p className="page-subtitle">{veStatus?.message||"Checking ValuEdge service…"}</p>
+      <div className="settings-grid" style={{marginTop:12}}>
+        <div><strong>Service</strong><p><span className={veStatus?.reachable?"status ready":"status pending"}>{veStatus?.reachable?"Reachable":"Checking / unavailable"}</span></p></div>
+        <div><strong>Public security lookup</strong><p><span className={veStatus?.publicResearch?"status ready":"status pending"}>{veStatus?.publicResearch?"Available":"Not verified"}</span></p></div>
+        <div><strong>Private portfolio</strong><p><span className="status pending">OAuth authorization required</span></p></div>
+      </div>
+      <div className="record-fields" style={{marginTop:14}}><input aria-label="ValuEdge ticker" value={veTicker} onChange={e=>setVeTicker(e.target.value)} placeholder="Ticker (e.g. TSX:RY)"/><button className="button-primary" type="button" onClick={lookupValuEdge} disabled={veBusy||!veTicker.trim()}>{veBusy?"Looking up…":"Search with ValuEdge"}</button></div>
+      {veError&&<p role="alert" className="page-subtitle">{veError}</p>}
+      {veResult&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",padding:12,borderRadius:10,background:"var(--panel, #101827)",maxHeight:260,overflow:"auto"}}>{veResult}</pre>}
+      <p className="page-subtitle" style={{marginTop:12}}>This securely calls ValuEdge from the server. Personal portfolio, watchlist, screening and metered valuation tools require you to complete ValuEdge OAuth. This integration does not place trades or move money.</p>
+      <p><a href="https://valuedge.app/connect" target="_blank" rel="noreferrer">Open ValuEdge connection guide ↗</a></p>
+    </div>
     <div className="settings-grid">
       <article className="surface" style={{padding:18}}><div className="eyebrow">01 · SIDE-BY-SIDE</div><h3>Compare two stocks</h3><p className="page-subtitle">Build a consistent research checklist before choosing between companies.</p>
         <div className="record-fields"><input value={a} onChange={e=>setA(e.target.value)} placeholder="First ticker (e.g. MSFT)" aria-label="First stock ticker"/><input value={b} onChange={e=>setB(e.target.value)} placeholder="Second ticker (e.g. GOOGL)" aria-label="Second stock ticker"/></div>
