@@ -45,8 +45,8 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 - **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower.
 - **Mossfall settlement:** five greybox buildings, a campfire, Elder Mara, Scout Ilyra and Tovin the Smith. NPC interactions unlock class paths and provide vendor/crafting access.
 - **Drowned Hollow:** sealed cave entrance that unlocks after the three-guardian shrine turn-in, enclosed Sunken Court boss arena, collision-backed perimeter walls and pillars, rune-lit corners, a separated player entry point and the Hollow Regent boss. Defeating the Regent completes Chapter I.
-- **Emberfall Highlands:** a connected volcanic region with Cinderfang and Basalt Brute.
-- **Ashen Coast:** a connected coastal region with Salt Wraith and Drowned Marauder.
+- **Emberfall Highlands:** a connected volcanic shelf with solid basalt ridges, scorched crystal shards, emissive lava seams, glowing vents and the Cinderwatch ruins. Cinderfang and Basalt Brute patrol the region; the Blight Warden event uses its outer shelf.
+- **Ashen Coast:** a connected tidal region with sand flats, a cold-water inlet, collision-backed sea stacks, the Greyfin shipwreck and Tidebreak Landing. Salt Wraith and Drowned Marauder patrol its open beach lanes.
 - **World event:** the Blight Warden appears in Emberfall on a timed cycle. Defeating it grants a larger reward; members of the Mossfall Wardens guild who are online receive a small participation reward.
 - **Guild prototype:** speak to Elder Mara to join the Mossfall Wardens. The fixed guild affiliation is saved in the existing RLS-protected inventory metadata and restored on login; the online roster is reconstructed per server session. Guild creation, ranks, invitations, bank, moderation and multiple guilds are not yet implemented.
 
