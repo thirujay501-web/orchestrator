@@ -42,6 +42,8 @@ export async function POST(request: NextRequest) {
     workspace = created.data;
   }
 
+  if (!workspace?.id) return NextResponse.json({ error: "Billing workspace is unavailable." }, { status: 502 });
+
   const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
   const form = new URLSearchParams();
   form.set("mode", "subscription");
