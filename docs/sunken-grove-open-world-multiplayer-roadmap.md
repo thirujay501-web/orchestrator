@@ -4,7 +4,7 @@
 
 Evolve the current browser combat prototype into an original, third-person 3D fantasy action RPG with a persistent shared world. The ambition is broad open-world scope and systemic depth, not a copy of GTA VI or any other protected game. All world fiction, characters, quests, maps, models, animation, audio and code must be original or properly licensed.
 
-The current Next.js canvas game is a combat proof of concept. It is not a suitable foundation for a large 3D world or authoritative online combat. Keep Orchestrator as the account, launcher, community and management hub; build the game itself as a separate Godot 4 project.
+The current Next.js canvas game remains a combat proof of concept. A separate Godot 4 project now exists at `games/sunken-grove/` and has an early third-person forest hub, ENet host/join, host-simulated movement, three server-simulated enemy guardians, range/facing/cooldown-validated melee requests, player vitality, a three-guardian quest and shrine reward. Keep Orchestrator as the account, launcher, community and management hub; build the game itself as a separate Godot 4 project.
 
 ## Recommended technical architecture
 
@@ -37,15 +37,16 @@ The current Next.js canvas game is a combat proof of concept. It is not a suitab
 ## Delivery sequence and acceptance gates
 
 ### Phase 0 — production foundation
-- Create a standalone Godot 4 game project in the repository.
+- [x] Create a standalone Godot 4 game project in the repository.
 - Define target platforms, minimum hardware, camera, art direction and content pipeline.
-- Set up automated headless import/build checks and a reproducible local run guide.
+- [ ] Set up automated headless import/build checks and a reproducible local run guide.
 - Preserve the current browser prototype as a reference until the new vertical slice is playable.
 
 **Gate:** a clean checkout imports and runs the Godot project with no missing assets or secrets.
 
 ### Phase 1 — immersive single-player vertical slice
-- Build one polished region with a settlement, wilderness loop, cave/dungeon and boss arena.
+- [x] Establish the first forest hub, player controller, three guardian enemies and a basic quest/reward loop as a greybox prototype.
+- [ ] Build one polished region with a settlement, wilderness loop, cave/dungeon and boss arena.
 - Add third-person movement, camera collision, climbing/jumping where appropriate, responsive combat, enemy behaviours, dialogue, quests, loot and checkpoints.
 - Add sound, music, animation, lighting, weather and day/night.
 - Save character and quest progress to the backend.
@@ -53,7 +54,8 @@ The current Next.js canvas game is a combat proof of concept. It is not a suitab
 **Gate:** a new player can complete a 30–60 minute loop, leave, return and retain valid progress.
 
 ### Phase 2 — online co-op
-- Add account linking, lobby, party invites, matchmaking and dedicated authoritative servers.
+- [x] Establish a direct-IP ENet test session for up to eight peers with host-authoritative movement and combat requests.
+- [ ] Add account linking, lobby, party invites, matchmaking and dedicated authoritative servers.
 - Synchronize movement, combat, enemy state, revives, loot ownership and party quest progress.
 - Add reconnect, latency compensation where justified, server logs and moderation controls.
 
@@ -73,6 +75,6 @@ The current Next.js canvas game is a combat proof of concept. It is not a suitab
 
 ## Scope and honest status
 
-The existing Sunken Grove browser module remains a small local combat prototype. It currently has no 3D world, multiplayer, dedicated game server, persistent character saves, social systems, audio pipeline or production art. This plan is architecture and delivery scope, not a claim that those systems have already been built or deployed.
+The browser-based Sunken Grove module remains a local combat prototype. The new Godot project is an early greybox co-op slice, not a production game. It has no dedicated server, authenticated account linking, matchmaking, durable character saves, persistent economy, social systems, audio pipeline or production art. Its listen-server host is for controlled tests only. This plan is architecture and delivery scope, not a claim that those systems have already been built or deployed.
 
 A GTA-scale production cannot be delivered in one commit. Build a complete, testable vertical slice first, then expand content and concurrency based on measured performance, budget and player feedback.
