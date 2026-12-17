@@ -1038,7 +1038,7 @@ func _save_local_character() -> void:
 	var avatar: GrovePlayer = avatars[local_id]
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
-	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")), story_flags_by_peer.get(local_id, story_flags))
+	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")), story_flags_by_peer.get(local_id, story_flags), str(guild_by_peer.get(local_id, "")))
 
 func _apply_selected_class() -> void:
 	var picker: OptionButton = class_hud_select if multiplayer.multiplayer_peer != null else class_select
@@ -1451,7 +1451,7 @@ func _server_shop_purchase(peer_id: int) -> void:
 
 
 func _broadcast_inventory(peer_id: int) -> void:
-	var data := {"items": inventory_by_peer.get(peer_id, {}), "equipment": equipment_by_peer.get(peer_id, {}), "gold": int(gold_by_peer.get(peer_id, 100)), "class_id": str(class_by_peer.get(peer_id, "warrior")), "story_flags": story_flags_by_peer.get(peer_id, {})}
+	var data := {"items": inventory_by_peer.get(peer_id, {}), "equipment": equipment_by_peer.get(peer_id, {}), "gold": int(gold_by_peer.get(peer_id, 100)), "class_id": str(class_by_peer.get(peer_id, "warrior")), "story_flags": story_flags_by_peer.get(peer_id, {}), "guild_id": str(guild_by_peer.get(peer_id, ""))}
 	if peer_id == multiplayer.get_unique_id():
 		_apply_inventory_data(data)
 		_save_local_character()
@@ -1471,6 +1471,14 @@ func _apply_inventory_data(data: Dictionary) -> void:
 	class_by_peer[peer_id] = str(data.get("class_id", class_by_peer.get(peer_id, "warrior")))
 	story_flags = data.get("story_flags", story_flags)
 	story_flags_by_peer[peer_id] = story_flags.duplicate(true)
+	var saved_guild_id := str(data.get("guild_id", ""))
+	if not saved_guild_id.is_empty():
+		guild_by_peer[peer_id] = saved_guild_id
+		if not guild_rosters.has(saved_guild_id):
+			guild_rosters[saved_guild_id] = []
+		var saved_roster: Array = guild_rosters[saved_guild_id]
+		if not saved_roster.has(peer_id):
+			saved_roster.append(peer_id)
 	_select_class_in_picker(str(class_by_peer[peer_id]))
 	_update_inventory_ui()
 	_update_class_ui()
@@ -1555,12 +1563,13 @@ func _save_peer_character(peer_id: int) -> void:
 	var xp := int(player_xp.get(peer_id, 0))
 	var character := {"name":"Wanderer","level":clampi(int(xp / 100) + 1,1,1000),"xp":clampi(xp % 100,0,99),"health":clampi(int(player_health.get(peer_id,100)),0,100),"position_x":clampf(avatar.global_position.x,-10000.0,10000.0),"position_z":clampf(avatar.global_position.z,-10000.0,10000.0),"quest_state":"complete" if int(player_kills.get(peer_id,0)) >= QUEST_KILLS else "active","stalker_defeated":int(player_kills.get(peer_id,0)) >= QUEST_KILLS}
 	var quest := {"kills":clampi(int(player_kills.get(peer_id,0)),0,QUEST_KILLS)}
-	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior")),"story_flags":story_flags_by_peer.get(peer_id, {}).duplicate(true)}
+	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior")),"story_flags":story_flags_by_peer.get(peer_id, {}).duplicate(true),"guild_id":str(guild_by_peer.get(peer_id, ""))}
 	if peer_id == 1:
 		if not CloudSave.user_id.is_empty():
 			CloudSave.save_character("Wanderer",int(character.level),xp,int(character.health),avatar.global_position,int(quest.kills))
-			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id),story_flags_by_peer.get(peer_id, {}))
+			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id),story_flags_by_peer.get(peer_id, {}), str(guild_by_peer.get(peer_id, "")))
 	else:
+		inventory["guild_id"] = str(guild_by_peer.get(peer_id, ""))
 		DedicatedAccounts.save_peer(peer_id,character,quest,inventory)
 
 
@@ -1638,6 +1647,7 @@ func _join_guild(peer_id: int) -> void:
 		roster.append(peer_id)
 	guild_rosters[guild_id] = roster
 	guild_by_peer[peer_id] = guild_id
+	_broadcast_inventory(peer_id)
 	_send_hint(peer_id, "Guild joined · Mossfall Wardens · %d members online" % roster.size())
 	if peer_id == multiplayer.get_unique_id():
 		_update_guild_ui()
