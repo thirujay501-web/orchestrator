@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (!location) return NextResponse.json({ error: "Enter a company headquarters location." }, { status: 400 });
 
   const params = new URLSearchParams();
-  titles.forEach((title) => params.append("person_titles[]", title));
+  titles.forEach((title: string) => params.append("person_titles[]", title));
   params.append("organization_locations[]", location);
   params.set("per_page", String(perPage));
   params.set("page", "1");
