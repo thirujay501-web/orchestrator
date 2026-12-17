@@ -31,7 +31,7 @@ var class_resource: Dictionary = {}
 var skill_cooldowns: Dictionary = {}
 var marked_enemies: Dictionary = {}
 var guard_until: Dictionary = {}
-var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragons_slayer": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false}
+var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false}
 var story_flags_by_peer: Dictionary = {}
 var ability_clock := 0.0
 var dedicated_mode := false
@@ -1066,6 +1066,7 @@ func _server_select_class(peer_id: int, class_id: String) -> void:
 	class_resource[peer_id] = 100.0
 	(avatars[peer_id] as GrovePlayer).set_class_visual(class_id)
 	if peer_id == multiplayer.get_unique_id():
+		_select_class_in_picker(class_id)
 		_update_class_ui()
 	else:
 		rpc_id(peer_id, "receive_class_change", class_id)
@@ -1413,6 +1414,7 @@ func _apply_inventory_data(data: Dictionary) -> void:
 	class_by_peer[peer_id] = str(data.get("class_id", class_by_peer.get(peer_id, "warrior")))
 	story_flags = data.get("story_flags", story_flags)
 	story_flags_by_peer[peer_id] = story_flags.duplicate(true)
+	_select_class_in_picker(str(class_by_peer[peer_id]))
 	_update_inventory_ui()
 	_update_class_ui()
 
