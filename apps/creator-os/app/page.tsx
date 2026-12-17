@@ -65,7 +65,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   if (active === "ai") return <section className="module-page"><AiAssistant getAccessToken={getAccessToken} /></section>;
   if (active === "guides") return <DecisionGuides />;
   if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
-  if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
+  if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} onNavigate={onNavigate} /></section>;
   if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
