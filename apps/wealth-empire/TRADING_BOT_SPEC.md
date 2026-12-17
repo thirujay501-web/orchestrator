@@ -1,7 +1,7 @@
 # Wealth Empire Trading Bot — safe integration specification
 
 ## Status
-Design and control requirements only. This is not a live broker integration and must not be represented as one. The current repository tree contains the Wealth Empire app shell but no SnapTrade adapter, broker order service, or verified broker credentials/permissions.
+A first server-side profit-allocation ledger is implemented on the governance feature branch. It accepts owner/admin-submitted realized CAD profit records, applies a tax reserve first, then splits the remainder 50/50 between reinvestment and a pending BMO withdrawal balance. Records are idempotent per organization/broker/event. This is accounting scaffolding only: it does not verify broker statements, execute trades, connect to SnapTrade, approve withdrawals, or transfer money. The database migration must be applied before using the endpoints. No live broker integration or bank-transfer service is implemented.
 
 ## Product behavior
 Add a Trading Bot workspace inside Wealth Empire with:
@@ -50,3 +50,11 @@ Before implementation, confirm the actual SnapTrade product/API plan supports th
 - Unit, integration, failure-mode and security tests.
 - Monitoring, alerts, kill switch and manual recovery procedure.
 - User-facing risk disclosure and explicit opt-in for each live account.
+
+## Implemented profit allocation API (feature branch)
+- `GET /api/wealth/profit-allocations?organizationId=<uuid>`: owner/admin-only ledger and totals.
+- `POST /api/wealth/profit-allocations`: owner/admin-only manual broker report. JSON fields: `organizationId`, `broker` (`wealthsimple` or `moomoo`), `externalEventId`, `realizedNetProfitCents`, and optional `taxReserveCents`.
+- Currency is CAD only. All amounts are integer cents. The tax reserve is deducted first; the remaining amount is split 50/50, with any odd cent assigned to the BMO pending side.
+- Duplicate organization/broker/event submissions are idempotent. The source is marked `manual_broker_report`; these values are not broker-verified.
+- The BMO amount remains `pending_bmo_approval`. There is intentionally no transfer endpoint or broker-order endpoint.
+- Apply `packages/backend/migrations/0003_wealth_profit_allocations.sql` before using the API. The endpoint is not active until the feature branch is merged/deployed and the migration is applied to the intended database.
