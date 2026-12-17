@@ -116,7 +116,7 @@ func save_peer(peer_id: int, character: Dictionary, quest_progress: Dictionary, 
 	var rows: Array = []
 	var gear: Dictionary = inventory.get("equipment", {})
 	var wallet := {"weapon":str(gear.get("weapon","training_blade")),"armor":str(gear.get("armor","trail_leathers")),"class_id":str(inventory.get("class_id","warrior")),"gold":clampi(int(inventory.get("gold",100)),0,2000000000),"story_flags":inventory.get("story_flags",{})}
-	rows.append({"user_id":user_id,"item_key":"wallet_equipment","quantity":wallet.gold,"metadata":wallet})
+	rows.append({"user_id":user_id,"item_key":"wallet_equipment","quantity":mini(wallet.gold,9999),"metadata":wallet})
 	var items: Dictionary = inventory.get("items", {})
 	for item_key in items.keys():
 		rows.append({"user_id":user_id,"item_key":str(item_key),"quantity":clampi(int(items[item_key]),0,9999),"metadata":{}})
