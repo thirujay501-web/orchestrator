@@ -91,4 +91,23 @@ app.get("/api/me",c=>c.json({userId:c.get("userId")}));
 app.post("/api/files/:product",async c=>{const product=c.req.param("product");if(!/^[a-z0-9-]{2,40}$/.test(product))return c.json({error:"Invalid product key"},400);const contentType=c.req.header("content-type")??"application/octet-stream";const body=await c.req.arrayBuffer();if(body.byteLength===0||body.byteLength>10*1024*1024)return c.json({error:"File must be between 1 byte and 10 MB"},413);const key=product+"/users/"+c.get("userId")+"/"+crypto.randomUUID();await c.env.ASSETS.put(key,body,{httpMetadata:{contentType}});return c.json({key,size:body.byteLength,contentType},201)});
 app.get("/api/files/:product/*",async c=>{const key=c.req.param("*");if(!key||key.includes(".."))return c.json({error:"Invalid file key"},400);const object=await c.env.ASSETS.get(c.req.param("product")+"/users/"+c.get("userId")+"/"+key);if(!object)return c.json({error:"Not found"},404);return new Response(object.body,{headers:{"Content-Type":object.httpMetadata?.contentType??"application/octet-stream","Cache-Control":"private, no-store"}})});
 async function runDueJobs(env:Env){const sql=neon(env.DATABASE_URL);const due=await sql`UPDATE automation_jobs SET status='processing',locked_at=now(),attempts=attempts+1,updated_at=now() WHERE id IN (SELECT id FROM automation_jobs WHERE status='queued' AND run_at<=now() AND attempts<max_attempts ORDER BY run_at LIMIT 20 FOR UPDATE SKIP LOCKED) RETURNING id,job_type,attempts,max_attempts`;for(const job of due){if(job.job_type==="noop"){await sql`UPDATE automation_jobs SET status='completed',locked_at=null,updated_at=now() WHERE id=${job.id}`}else{await sql`UPDATE automation_jobs SET status=CASE WHEN attempts>=max_attempts THEN 'failed' ELSE 'queued' END,run_at=now()+make_interval(secs=>LEAST(3600,power(2,attempts)::int*30)),locked_at=null,last_error='No handler registered for job type',updated_at=now() WHERE id=${job.id}`}}}
-export default {fetch:app.fetch,async scheduled(_event:ScheduledEvent,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([runDueJobs(env),runPaper(env)]))}};
+async function runScheduledMarketScan(env:Env){
+ const ownerId=env.SNAPTRADE_ALLOWED_USER_ID;
+ if(!ownerId)return;
+ const now=new Date();
+ const weekday=now.getUTCDay(),hour=now.getUTCHours();
+ // Scan only on weekdays during the broad North American regular-session UTC window.
+ if(weekday===0||weekday===6||hour<13||hour>21)return;
+ const sql=neon(env.DATABASE_URL);
+ const claim=await sql`INSERT INTO market_scan_scheduler_state(user_id,last_attempt_at,last_status,updated_at) VALUES(${ownerId},now(),'running',now()) ON CONFLICT(user_id) DO UPDATE SET last_attempt_at=now(),last_status='running',last_error=null,updated_at=now() WHERE market_scan_scheduler_state.last_attempt_at IS NULL OR market_scan_scheduler_state.last_attempt_at < now()-interval '55 minutes' RETURNING user_id`;
+ if(!claim.length)return;
+ try{
+  const result=await runValuEdgeMarketScan(env);
+  await sql`INSERT INTO market_scan_runs(user_id,provider,result) VALUES(${ownerId},'valuedge_mcp',${JSON.stringify(result)}::jsonb)`;
+  await sql`UPDATE market_scan_scheduler_state SET last_status='success',last_error=null,updated_at=now() WHERE user_id=${ownerId}`;
+ }catch(error){
+  const safeMessage=error instanceof Error?error.message.slice(0,180):"Market scan failed";
+  await sql`UPDATE market_scan_scheduler_state SET last_status='failed',last_error=${safeMessage},updated_at=now() WHERE user_id=${ownerId}`;
+ }
+}
+export default {fetch:app.fetch,async scheduled(_event:ScheduledEvent,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([runDueJobs(env),runPaper(env),runScheduledMarketScan(env)]))}};
