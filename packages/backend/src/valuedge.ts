@@ -20,7 +20,7 @@ function parseMcpBody(raw: string): unknown {
 
 export async function callValuEdgeTool(env: Env, server: "market-data" | "trading", name: string, args: Json, accessToken?:string): Promise<unknown> {
   const allowed = server === "market-data"
-    ? new Set(["get_stock_market_data", "get_market_movers", "get_stock_quotes", "get_historical_stock_prices"])
+    ? new Set(["get_stock_market_data", "get_market_movers", "get_stock_quotes", "get_historical_stock_prices", "screen_stocks"])
     : new Set(["preview_backtest", "run_backtest", "get_backtest_result", "list_saved_backtests"]);
   if (!allowed.has(name)) throw new Error("This ValuEdge tool is not enabled in Orchestrator.");
   const headers: Record<string,string> = {
@@ -79,43 +79,80 @@ function extractRows(value: unknown): Json[] {
   return found;
 }
 
+function screenRows(value:unknown){
+ const root=(value&&typeof value==="object"?value:{}) as Json;
+ const data=(root.data&&typeof root.data==="object"?root.data:root) as Json;
+ return {root,data,rows:Array.isArray(data.rows)?data.rows as Json[]:[]};
+}
+function finiteNumber(value:unknown):number|null{
+ const n=typeof value==="number"?value:Number(value);
+ return Number.isFinite(n)?n:null;
+}
+function normalizeScreenRow(row:Json,market:"TSX"|"US"){
+ const tech=(row.technicals&&typeof row.technicals==="object"?row.technicals:{}) as Json;
+ const fundamentals=(row.fundamentals&&typeof row.fundamentals==="object"?row.fundamentals:{}) as Json;
+ const bars=(row.dailyBars&&typeof row.dailyBars==="object"?row.dailyBars:{}) as Json;
+ const volume=(bars.volumeComparison&&typeof bars.volumeComparison==="object"?bars.volumeComparison:{}) as Json;
+ const score=finiteNumber(row.opportunityScore);
+ const margin=finiteNumber(row.marginOfSafety);
+ const rsi=finiteNumber(tech.rsi14),atr=finiteNumber(tech.atr14Percent);
+ const risks:string[]=[];
+ if(bars.status!=="confirmed")risks.push("Latest daily bar is not confirmed");
+ if(tech.priceSma200State==="below")risks.push("Price is below its 200-day moving average");
+ if(tech.priceSma50State==="below")risks.push("Price is below its 50-day moving average");
+ if(rsi!==null&&rsi>=70)risks.push("RSI is at or above 70; overbought risk");
+ if(rsi!==null&&rsi<=30)risks.push("RSI is at or below 30; weak-momentum risk");
+ if(atr!==null&&atr>=0.05)risks.push("Daily ATR exceeds 5%; elevated volatility");
+ if(finiteNumber(fundamentals.revenueGrowthYoy)!==null&&Number(fundamentals.revenueGrowthYoy)<0)risks.push("Latest reported revenue growth is negative");
+ if(finiteNumber(fundamentals.epsGrowthYoy)!==null&&Number(fundamentals.epsGrowthYoy)<0)risks.push("Latest reported EPS growth is negative");
+ if(margin!==null&&margin>0.5)risks.push("Very large modelled margin of safety; inspect valuation assumptions");
+ const fairDate=typeof row.fairValueUpdatedAt==="string"?new Date(row.fairValueUpdatedAt).getTime():NaN;
+ if(Number.isFinite(fairDate)&&Date.now()-fairDate>30*86400000)risks.push("Fair-value model is more than 30 days old");
+ return {
+  market,symbol:row.symbol,name:row.companyName??null,exchange:row.exchangeShortName??row.exchange??null,
+  currency:row.currency??row.priceCurrency??null,sector:row.sector??null,industry:row.industry??null,
+  price:finiteNumber(row.price),fairValue:finiteNumber(row.fairValue),marginOfSafety:margin,
+  opportunityScore:score,safetyScore:finiteNumber(row.safetyScore),qualityScore:finiteNumber(row.qualityScore),
+  valueScore:finiteNumber(row.valueScore),growthScore:finiteNumber(row.growthScore),momentumScore:finiteNumber(row.momentumScore),
+  scoreBreakdown:row.opportunityScoreBreakdown??null,
+  priceAsOf:row.priceAsOf??tech.dataAsOf??null,fairValueUpdatedAt:row.fairValueUpdatedAt??null,
+  fundamentalsUpdatedAt:row.fundamentalsUpdatedAt??null,marketDataUpdatedAt:row.marketDataUpdatedAt??null,
+  priceChange1d:finiteNumber(tech.changePercent??tech.return1d),
+  relativeVolume:finiteNumber(volume.relative??tech.relativeVolumeEod),
+  rsi14:rsi,priceSma200State:tech.priceSma200State??null,atr14Percent:atr,
+  latestBarStatus:bars.status??"unknown",isEtf:row.isEtf===true,riskFlags:risks,
+  source:"ValuEdge Opportunity Index"
+ };
+}
 export async function runValuEdgeMarketScan(env: Env,accessToken?:string) {
-  // One canonical market-data request per scan; it already includes benchmarks, breadth and dated movers.
-  const market = await callValuEdgeTool(env, "market-data", "get_stock_market_data", {}, accessToken);
-  const bySymbol = new Map<string, Json>();
-  for (const row of extractRows(market)) {
-    const security = (row.security && typeof row.security === "object" ? row.security : row) as Json;
-    const symbol = typeof security.symbol === "string" ? security.symbol.toUpperCase() : "";
-    if (!/^[A-Z0-9.\\-]{1,18}$/.test(symbol)) continue;
-    const change = Number(row.changePercent ?? row.change_percent ?? 0);
-    const relativeVolume = Number(row.relativeVolume ?? row.relative_volume ?? 0);
-    if (!Number.isFinite(change) || change <= 0) continue;
-    const score = Math.max(0, Math.min(35, change * 1.4)) + Math.max(0, Math.min(35, relativeVolume * 7)) + 20 + (relativeVolume >= 1.5 ? 10 : 0);
-    const current = bySymbol.get(symbol);
-    if (!current || score > Number(current.researchScore)) bySymbol.set(symbol, {
-      symbol, name: security.name ?? null, exchange: security.exchange ?? null,
-      currency: security.currency ?? null, sector: security.sector ?? null,
-      changePercent: change, relativeVolume: Number.isFinite(relativeVolume) ? relativeVolume : null,
-      researchScore: Math.round(score * 100) / 100,
-      source: row.source ?? "ValuEdge market data",
-      tradingDate: row.tradingDate ?? row.trading_date ?? null,
-      riskFlags: [
-        change >= 10 ? "Extreme one-day move; reversal and gap risk" : null,
-        relativeVolume >= 3 ? "Unusually high volume; verify catalyst and liquidity" : null,
-        "Momentum ranking only; valuation and fundamentals still need review"
-      ].filter(Boolean)
-    });
-  }
-  const candidates = [...bySymbol.values()].sort((a,b)=>Number(b.researchScore)-Number(a.researchScore)).slice(0,20);
-  return {
-    provider: "ValuEdge MCP",
-    retrievedAt: new Date().toISOString(),
-    basis: "Source-dated market movers; may be end-of-day rather than intraday.",
-    ranking: "Research score blends positive price momentum and relative volume. It is not a buy signal or probability of profit.",
-    candidateCount: candidates.length,
-    candidates,
-    market
-  };
+ const [tsxResult,usResult,marketContext]=await Promise.all([
+  callValuEdgeTool(env,"market-data","screen_stocks",{preset_id:"quality-undervalued",limit:12,market:"TSX"},accessToken),
+  callValuEdgeTool(env,"market-data","screen_stocks",{preset_id:"quality-undervalued",limit:12,market:"US"},accessToken),
+  callValuEdgeTool(env,"market-data","get_stock_market_data",{},accessToken)
+ ]);
+ const tsx=screenRows(tsxResult),us=screenRows(usResult);
+ const candidates=[...tsx.rows.map(r=>normalizeScreenRow(r,"TSX")),...us.rows.map(r=>normalizeScreenRow(r,"US"))]
+  .filter(r=>typeof r.symbol==="string"&&r.opportunityScore!==null)
+  .sort((a,b)=>Number(b.opportunityScore)-Number(a.opportunityScore));
+ const meta=(screen:ReturnType<typeof screenRows>)=>({
+  total:screen.data.total??null,rawTotal:screen.data.rawTotal??null,
+  matchingResultsCount:screen.data.matchingResultsCount??null,
+  resultSetComplete:screen.data.resultSetComplete??false,
+  appliedFilters:screen.data.appliedFilters??null,
+  coverage:screen.data.coverage??null,
+  freshness:(screen.root.metadata as Json|undefined)?.freshness??null
+ });
+ return {
+  provider:"ValuEdge Opportunity Index",
+  retrievedAt:new Date().toISOString(),
+  basis:"Dated, completed-session fundamentals and technicals. TSX and US screens each use a bounded candidate window and are not exhaustive or intraday.",
+  ranking:"Candidates are ordered by ValuEdge's published opportunity score. The score is not a probability of profit or a buy instruction.",
+  preset:"quality-undervalued",
+  candidateCount:candidates.length,
+  candidates,
+  screens:{tsx:meta(tsx),us:meta(us)},
+  marketContext
+ };
 }
 
 export function isValuEdgeAuthRequired(message: string): boolean {
