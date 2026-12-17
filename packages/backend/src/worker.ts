@@ -130,8 +130,10 @@ app.post("/api/integrations/snaptrade/orders/confirm",async c=>{
     }
    }catch{}
    const orderResult={submission:order,brokerageOrder,reconciledAt:brokerageOrder?new Date().toISOString():null};
-   await sql`UPDATE snaptrade_order_previews SET status='submitted',order_result=${JSON.stringify(orderResult)}::jsonb WHERE id=${previewId} AND user_id=${userId}`;
-   return c.json({ok:true,reused:false,status:"submitted",order:orderResult,request:existing[0].order_request});
+   const providerStatus=typeof order.status==="string"?order.status.toUpperCase():"";
+   const finalStatus=providerStatus==="REJECTED"||providerStatus==="FAILED"?"rejected":"submitted";
+   await sql`UPDATE snaptrade_order_previews SET status=${finalStatus},order_result=${JSON.stringify(orderResult)}::jsonb WHERE id=${previewId} AND user_id=${userId}`;
+   return c.json({ok:true,reused:false,status:finalStatus,order:orderResult,request:existing[0].order_request});
   }catch{
    await sql`UPDATE snaptrade_order_previews SET status='submission_uncertain' WHERE id=${previewId} AND user_id=${userId}`;
    return c.json({error:"The broker submission could not be verified. Check your brokerage order history before retrying; Orchestrator will not submit this preview again."},502);
