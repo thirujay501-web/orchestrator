@@ -424,6 +424,7 @@ func _server_attack(peer_id: int) -> void:
 			world_event_clock = 0.0
 			for participant in avatars.keys():
 				_send_hint(int(participant), "WORLD EVENT COMPLETE · the Emberfall Blight Warden has fallen")
+			_reward_guild_event(peer_id)
 		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (200 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25)))
 		if best_id == 104:
 			var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
@@ -1513,3 +1514,17 @@ func _update_guild_ui() -> void:
 func receive_guild_status(guild_name: String, online_count: int) -> void:
 	if is_instance_valid(guild_label):
 		guild_label.text = "GUILD · %s · %d online" % [guild_name, online_count]
+
+
+func _reward_guild_event(killer_peer: int) -> void:
+	var guild_id := str(guild_by_peer.get(killer_peer, ""))
+	if guild_id.is_empty():
+		return
+	var roster: Array = guild_rosters.get(guild_id, [])
+	for member_variant in roster:
+		var member := int(member_variant)
+		if member == killer_peer or not avatars.has(member):
+			continue
+		player_xp[member] = int(player_xp.get(member, 0)) + 50
+		_broadcast_player_progress(member)
+		_send_hint(member, "Guild event reward · +50 XP for the Blight Warden's defeat")
