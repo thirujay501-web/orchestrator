@@ -91,6 +91,12 @@ Required for the Revenue Engine launch:
 
 The worker uses existing `automation_definitions`, `automation_runs`, and `app_records` tables. Stripe billing uses the additive `workspace_subscriptions` table so one customer can hold separate Creator, Business, Factory, Wealth and Property subscriptions without overwriting a single user-level subscription row. RLS allows users to read only their own subscription rows; server-side webhook writes use the service role.
 
+## CRM and prospect pipeline
+
+The Business module now includes a private CRM pipeline backed by `public.crm_leads`. It records company/contact details, lead source, pipeline stage, estimated CAD value, next action, consent basis/evidence and unsubscribe status. Row-level security limits each lead to the authenticated workspace owner who created it.
+
+The CRM is a recordkeeping and pipeline tool, not a lead scraper or email sender. A lead with unknown consent remains a prospect record only; it must not be treated as permission to send marketing messages. The app currently has no automatic outreach sender.
+
 ## Canadian customer outreach controls
 
 Before enabling email or text campaigns, store evidence of the applicable consent or exemption, source and date, sender identification, unsubscribe state and suppression history. CASL generally requires prior express or implied consent, sender identification/contact information and a working unsubscribe mechanism for commercial electronic messages. Determine the legal basis for each contact; a public business email is not blanket permission. See the CRTC's [CASL FAQ](https://crtc.gc.ca/eng/com500/faq500.htm) and [guidance on implied consent](https://crtc.gc.ca/eng/com500/guide.htm).
