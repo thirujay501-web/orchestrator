@@ -94,7 +94,7 @@ export default function Integrations(){
   setBusy("order-confirm");setMessage("");
   try{
    const r=await orchestratorFetch<{ok:boolean;status:string;order:unknown}>("/api/integrations/snaptrade/orders/confirm",{method:"POST",body:JSON.stringify({previewId:orderPreview.previewId,confirm:true})});
-   setMessage("Broker order submitted. Check its returned status and your brokerage order history; submission is not the same as a fill.");
+   setMessage("Broker response recorded: "+r.status+". Check the returned status and brokerage order history; submission is not the same as a fill.");
    setOrderPreview(null);setConfirmChecked(false);
    const [history,broker]=await Promise.all([
     orchestratorFetch<{orders:OrderRecord[]}>("/api/integrations/snaptrade/orders"),
