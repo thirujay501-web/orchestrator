@@ -36,7 +36,7 @@
 
 
 /* Orchestrator 2026 product refresh */
-:root{--bg:#090d14;--sidebar:#0d131d;--panel:#111b29;--panel2:#162235;--line:#26354a;--muted:#91a1b8;--text:#f3f6fc;--accent:#9d8bff;--green:#58d6a3}
+:root{--bg:#090d14;--sidebar:#0d131d;--panel:#111b29;--panel2:#162235;--line:#26354a;--muted:#91a1b8;--text:#f3f6fc;--accent:#9d8bff;--green:#58d6a3;--border:var(--line);--background:var(--bg)}
 body{background:radial-gradient(ellipse at 72% -10%,#1b2940 0%,transparent 42%),var(--bg)}
 .sidebar{background:linear-gradient(180deg,#101927,#0c121c);border-color:#243247}
 .brand-symbol{box-shadow:0 8px 24px #7e69d833}
@@ -98,3 +98,12 @@ body{background:radial-gradient(ellipse at 72% -10%,#1b2940 0%,transparent 42%),
 .library-card-bottom button{border:1px solid #514775;background:#25223a;color:#d0c2ff;padding:7px 9px;font-size:9px}
 @media(max-width:900px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.integration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.integrations-hero,.library-hero{padding:18px;align-items:flex-start}.integrations-hero-mark{display:none}.library-count{min-width:100px}.integration-modern-grid,.library-grid{grid-template-columns:1fr}.library-summary{grid-template-columns:1fr}.integration-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.integration-modern-top{align-items:flex-start;flex-direction:column}.integration-modern-card{padding:14px}}
+
+.integration-tools-panel{border-radius:16px!important;border-color:#2b3b52!important;background:transparent!important;box-shadow:none!important;padding:0!important;gap:12px!important}
+.integration-tools-panel>div:not([style*="height: 1px"]){padding:18px;border:1px solid #2b3b52;border-radius:13px;background:linear-gradient(145deg,#172337,#111a28)}
+.integration-tools-panel>div[style*="height: 1px"]{display:none}
+.integration-tools-panel h2{font:600 16px 'Space Grotesk';letter-spacing:-.02em}
+.integration-tools-panel .page-subtitle{font-size:11px;line-height:1.65;color:#a1b0c4}
+.integration-tools-panel .button-primary{background:linear-gradient(120deg,#9d8bff,#7668ce);border:1px solid #b7a5ff;color:#0e1020;font-weight:700}
+.integration-tools-panel .button-secondary{background:#1b2638;border-color:#3b4c65;color:#d3dded}
+.integration-tools-panel small{color:#9aaac0}
