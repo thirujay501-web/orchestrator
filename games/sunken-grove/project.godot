@@ -7,6 +7,9 @@ run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/description="An original third-person fantasy action RPG prototype with host/join co-op."
 
+[autoload]
+CloudSave="*res://scripts/supabase_backend.gd"
+
 [display]
 window/size/viewport_width=1440
 window/size/viewport_height=900
