@@ -13,10 +13,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Add TOKEN_ENCRYPTION_KEY to the Vercel server environment before connecting a brokerage." }, { status: 503 });
   }
 
-  let broker: string | undefined;
+  let broker: string | undefined;\n  let reconnect: string | undefined;
   try {
     const body = await request.json();
-    broker = typeof body?.broker === "string" ? body.broker.trim().toUpperCase() : undefined;
+    broker = typeof body?.broker === "string" ? body.broker.trim().toUpperCase() : undefined;\n    reconnect = typeof body?.connectionId === "string" ? body.connectionId : undefined;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     if (!("redirectURI" in login.data) || !login.data.redirectURI) {
       throw new Error("SnapTrade did not return a brokerage connection link.");
     }
-    return NextResponse.json({ redirectURI: login.data.redirectURI, expiresInSeconds: 300, access: "read-only" });
+    return NextResponse.json({ redirectURI: login.data.redirectURI, expiresInSeconds: 300, access: "trade-if-available" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to start SnapTrade connection.";
     return NextResponse.json({ error: message.slice(0, 300) }, { status: 502 });
