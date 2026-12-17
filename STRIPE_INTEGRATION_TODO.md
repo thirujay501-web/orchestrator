@@ -54,7 +54,7 @@ Use the matching Stripe environment (test or live) when creating the endpoint. C
 - `STRIPE_PRICE_PROPERTY_PRO_CAD`
 - `STRIPE_LIVE_CHARGES_ENABLED=false` until live billing has been separately approved and verified
 
-Use separate Stripe test and live credentials, Price IDs, and webhook signing secrets. A test-mode webhook must use a test-mode signing secret and test-mode API key; a live-mode webhook must use live-mode values. The route checks that the webhook event mode matches the configured Stripe API key before retrieving subscriptions.
+Use separate Stripe test and live credentials, Price IDs, and webhook signing secrets. A test-mode webhook must use a test-mode signing secret and test-mode API key; a live-mode webhook must use live-mode values. The route checks that the webhook event mode matches the configured Stripe API key before retrieving subscriptions. Vercel currently has the required production environment-variable names configured (including the service-role key, Stripe secret, webhook secret, and five CAD Price IDs); their secret values were not read or exposed. The preview environment does not currently have the complete billing secret set.
 
 ## Database
 
@@ -68,7 +68,7 @@ The existing Checkout route was configured earlier with `ui_mode=hosted_page`. S
 
 1. Confirm the Vercel variables above exist in the intended environment, without exposing their values.
 2. Register the endpoint above in Stripe test mode and configure its returned `whsec_...` in Vercel.
-3. Deploy the branch and send a Stripe test event to the endpoint.
+3. Deploy the branch, then update the existing live endpoint's event subscriptions as described above. Send a Stripe test event through a separate test-mode endpoint once test credentials and a matching test signing secret are configured.
 4. Confirm valid signatures are accepted, invalid signatures return HTTP 400, and duplicate event IDs are ignored after successful processing.
 5. Complete a test-mode subscription checkout and confirm the subscription and matching entitlement rows update in Supabase.
 6. Trigger a test renewal failure and confirm the subscription status and entitlement reflect the Stripe subscription's canonical state.
