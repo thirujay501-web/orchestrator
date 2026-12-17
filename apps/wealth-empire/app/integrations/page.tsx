@@ -79,6 +79,16 @@ export default function Integrations(){
   catch(e){setMessage(e instanceof Error?e.message:"Order impact check failed.");}
   finally{setBusy("");}
  }
+ async function reconcileOrders(){
+  if(!accountId)return;
+  setBusy("reconcile");setMessage("");
+  try{
+   const r=await orchestratorFetch<{matched:number;providerOrderCount:number}>("/api/integrations/snaptrade/orders/reconcile",{method:"POST",body:JSON.stringify({accountId})});
+   const h=await orchestratorFetch<{orders:OrderRecord[]}>("/api/integrations/snaptrade/orders");
+   setOrders(h.orders??[]);setMessage("Broker order history refreshed: "+r.matched+" app orders matched against "+r.providerOrderCount+" provider orders.");
+  }catch(e){setMessage(e instanceof Error?e.message:"Broker order reconciliation failed.");}
+  finally{setBusy("");}
+ }
  async function confirmOrder(){
   if(!orderPreview||!confirmChecked)return;
   setBusy("order-confirm");setMessage("");
@@ -167,7 +177,7 @@ export default function Integrations(){
     <label><input type="checkbox" checked={confirmChecked} onChange={e=>setConfirmChecked(e.target.checked)}/> I reviewed the ticker, exchange, currency, quantity, limit price, estimated fees and account impact. I authorize this one order.</label>
     <p><button disabled={busy!==""||!confirmChecked} onClick={()=>void confirmOrder()}>{busy==="order-confirm"?"Submitting to broker…":"Confirm and submit this order"}</button> <button disabled={busy!==""} onClick={()=>{setOrderPreview(null);setConfirmChecked(false);}}>Cancel preview</button></p>
    </article>}
-   <h3>Recent app order requests</h3>
+   <h3>Recent app order requests</h3><button disabled={busy!==""||!accountId} onClick={()=>void reconcileOrders()}>{busy==="reconcile"?"Refreshing…":"Refresh broker order statuses"}</button>
    {orders.length?orders.map(o=><article key={o.id} style={{borderTop:"1px solid #34405a",paddingTop:8,marginTop:8}}><p>{new Date(o.created_at).toLocaleString()} · {o.status}</p><p>{o.order_request?.side} {o.order_request?.units} {o.order_request?.symbol} · {money(o.order_request?.limitPrice,o.order_request?.currency)}</p>{o.order_result!==null&&o.order_result!==undefined&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(o.order_result,null,2)}</pre>}</article>):<p>No app order requests yet.</p>}
   </section>
   <section className="panel">
