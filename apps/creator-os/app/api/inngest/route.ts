@@ -14,8 +14,11 @@ function adminClient() {
 }
 
 const runWorkspaceAutomation = inngest.createFunction(
-  { id: "run-workspace-automation", retries: 3 },
-  { event: "orchestrator/record.created" },
+  {
+    id: "run-workspace-automation",
+    retries: 3,
+    triggers: { event: "orchestrator/record.created" },
+  },
   async ({ event, step }) => {
     const { workspaceId, recordId, automationId } = event.data as {
       workspaceId: string; recordId: string; automationId: string;
