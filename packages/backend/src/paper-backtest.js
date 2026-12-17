@@ -15,7 +15,7 @@ export function runHistoricalBacktest({ startingCash, barsBySymbol, feeBps = 10,
     if (!Array.isArray(bars) || bars.length < 22 || bars.length > 1000) throw new Error(symbol + " needs 22 to 1000 daily bars");
     let previous = "";
     for (const b of bars) {
-      if (!b || typeof b.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(b.date) || b.date <= previous ||
+      if (!b || typeof b.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || b.date <= previous ||
           !finite(b.open) || !finite(b.high) || !finite(b.low) || !finite(b.close) ||
           b.open <= 0 || b.high <= 0 || b.low <= 0 || b.close <= 0 ||
           b.high < Math.max(b.open,b.close,b.low) || b.low > Math.min(b.open,b.close,b.high)) {
