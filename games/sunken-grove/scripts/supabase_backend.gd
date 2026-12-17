@@ -151,7 +151,7 @@ func _on_request_completed(result: int, response_code: int, body: PackedByteArra
 			_load_inventory()
 		"load_inventory":
 			var inventory_rows: Array = parsed if parsed is Array else []
-			var inventory_data := {"items": {}, "equipment": {"weapon": "training_blade", "armor": "trail_leathers"}, "gold": 100, "class_id": "warrior", "story_flags": {}}
+			var inventory_data := {"items": {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}, "equipment": {"weapon": "training_blade", "armor": "trail_leathers"}, "gold": 100, "class_id": "warrior", "story_flags": {}}
 			for row in inventory_rows:
 				var item_key := str(row.get("item_key", ""))
 				if item_key == "wallet_equipment":
