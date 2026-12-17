@@ -65,10 +65,18 @@ export function useCloudSync(initialStore: Store) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const internal = await loadInternalStore();
-      const snapshot = internal ?? readLegacySnapshot(initialStore);
+      const [internal, pending] = await Promise.all([loadInternalStore(), readInternalOutbox()]);
+      const snapshot = { ...initialStore, ...(internal ?? readLegacySnapshot(initialStore)) };
+      for (const change of pending) {
+        if (change.kind === "delete") {
+          for (const key of Object.keys(snapshot)) snapshot[key] = snapshot[key].filter((item) => item.id !== change.entityId);
+        } else {
+          snapshot[change.module] = [...(snapshot[change.module] ?? []).filter((item) => item.id !== change.entityId), change.record];
+        }
+      }
       if (!active) return;
-      setRecords({ ...initialStore, ...snapshot });
+      setRecords(snapshot);
+      setPendingCount(pending.length);
       setStatus("Internal storage active · offline-ready");
       setLoaded(true);
     })();
@@ -273,6 +281,7 @@ export function useCloudSync(initialStore: Store) {
     const item: RecordItem = { id: crypto.randomUUID(), title, detail, status: defaultStatus, createdAt: new Date().toISOString() };
     setRecords((prev) => ({ ...prev, [module]: [...(prev[module] ?? []), item] }));
     await queueInternalChange({ entityId: item.id, kind: "upsert", module, record: item, updatedAt: Date.now() });
+    setPendingCount((await readInternalOutbox()).length);
     setStatus("Saved internally · cloud backup queued");
     await flushPending();
   }, [flushPending]);
@@ -280,6 +289,7 @@ export function useCloudSync(initialStore: Store) {
   const removeRecord = useCallback(async (module: string, id: string) => {
     setRecords((prev) => ({ ...prev, [module]: (prev[module] ?? []).filter((item) => item.id !== id) }));
     await queueInternalChange({ entityId: id, kind: "delete", module, updatedAt: Date.now() });
+    setPendingCount((await readInternalOutbox()).length);
     setStatus("Deleted internally · cloud update queued");
     await flushPending();
   }, [flushPending]);
@@ -290,6 +300,7 @@ export function useCloudSync(initialStore: Store) {
     const updated = { ...item, status: nextStatus };
     setRecords((prev) => ({ ...prev, [module]: (prev[module] ?? []).map((entry) => entry.id === id ? updated : entry) }));
     await queueInternalChange({ entityId: id, kind: "upsert", module, record: updated, updatedAt: Date.now() });
+    setPendingCount((await readInternalOutbox()).length);
     setStatus("Updated internally · cloud backup queued");
     await flushPending();
   }, [records, flushPending]);
