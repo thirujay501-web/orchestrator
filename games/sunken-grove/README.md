@@ -13,27 +13,33 @@ A separate Godot 4 third-person fantasy action RPG inside the Orchestrator repos
 ### Controls
 
 - WASD: move; Space: jump; Shift: sprint.
-- F: basic attack; 1–4: class abilities; E: interact with shrine, NPCs, dungeon entrances and region gates.
+- F: basic attack; 1–4: class abilities; Q: healing tonic; E: interact with shrine, NPCs, dungeon entrances and region gates.
 - I: inventory; C: craft at Tovin's forge.
 - The host/server validates attacks, ability costs/cooldowns, enemy damage, loot and crafting.
 
 ## Class paths
 
-Eight original playable class paths are implemented, based on the variety of base and advanced class roles found in DragonFable:
+Fifteen original playable class paths are implemented, based on the breadth of base and advanced class roles found in DragonFable:
 
-| Class | Role | Identity |
+| Class | Role | Unlock |
 |---|---|---|
-| Warrior | Vanguard | Combos, heavy strikes, guard and endurance |
-| Mage | Elementalist | Fire, ice, lightning and resource recovery |
-| Rogue | Skirmisher | Mobility, evasion, poison and marked-target burst |
-| Dragon Lord | Draconic Champion | Dragonfire, scale guard and high-impact strikes |
-| Paladin | Warden | Radiant damage, healing and protection |
-| Necromancer | Soul Binder | Grave magic, spectral attacks and life drain |
-| Ranger | Pathfinder | Long-range shots, snares and target marking |
-| Soulweaver | Spirit Channeler | Spirit strikes, echo guard and life resonance |
+| Warrior | Vanguard | Starting class |
+| Mage | Elementalist | Starting class |
+| Rogue | Skirmisher | Starting class |
+| Dragon Lord | Draconic Champion | Scout Ilyra's story |
+| Paladin | Warden | Elder Mara's story |
+| Necromancer | Soul Binder | Defeat the Hollow Regent |
+| Ranger | Pathfinder | Level 5 |
+| Soulweaver | Spirit Channeler | Defeat the Hollow Regent |
+| DeathKnight | Grave Vanguard | Defeat the Hollow Regent |
+| Ninja | Shadow Striker | Scout Ilyra's story |
+| Pirate | Corsair | Tidewatcher Neris's story |
+| Technomancer | Arcane Engineer | Tovin's forge |
+| DragonSlayer | Wyrm Hunter | Defeat the Blight Warden |
+| Guardian | Bulwark | Elder Mara's story |
+| DragonRider | Sky Lancer | Defeat the Blight Warden |
 
-Warrior, Mage and Rogue are the starting classes. Ranger unlocks through level progression. Dragon Lord and Paladin have NPC story unlocks in the first region. Necromancer and Soulweaver unlock after defeating the Hollow Regent. Each class has four abilities, a role, a resource pool, class movement tuning and a distinct visual tint. This is an original adaptation of class-role variety, not a reproduction of DragonFable's exact skill data or balance.
-
+Each class has four original abilities, a resource pool, role tuning, movement traits and a distinct visual tint. This is an original adaptation of class-role variety, not a reproduction of DragonFable's exact skill data or balance.
 ## Current playable world
 
 - **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower.
