@@ -165,7 +165,7 @@ export default function Integrations(){
 
   <section className="panel">
    <h2>Buy order ticket · explicit confirmation only</h2>
-   <p>Cash accounts only · buy-only · whole shares · limit orders · Day time-in-force · maximum 10% of account value per order. The broker checks the impact first; the preview expires after four minutes. No order is placed until you review and confirm below.</p>
+   <p>Cash accounts only · buy-only · whole shares · limit orders · Day time-in-force · maximum 10% of account value per order, while preserving a 50% settled-cash reserve. The broker checks the impact first; the preview expires after four minutes. No order is placed until you review and confirm below.</p>
    <label>Find stock or ETF <input value={searchQuery} onChange={e=>setSearchQuery(e.target.value.toUpperCase())} placeholder="e.g. VFV or AAPL"/></label>
    <button disabled={busy!==""||searchQuery.trim().length<2||!status?.snaptrade.ownerAuthorized} onClick={()=>void searchSymbols()}>{busy==="symbols"?"Searching…":"Search SnapTrade symbols"}</button>
    {symbols.length>0&&<div>{symbols.map(s=><button key={s.id} style={{display:"block",marginTop:8}} onClick={()=>{setSelectedSymbol(s);setLimitPrice("");setOrderPreview(null);setConfirmChecked(false);}}>{s.symbol} · {s.description} · {s.exchange} · {s.currency}</button>)}</div>}
