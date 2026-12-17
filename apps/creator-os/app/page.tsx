@@ -62,7 +62,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [detail, setDetail] = useState("");
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
-  if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
+  if (active === "ai") return <section className="module-page"><AiAssistant getAccessToken={getAccessToken} /></section>;
   if (active === "guides") return <DecisionGuides />;
   if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
