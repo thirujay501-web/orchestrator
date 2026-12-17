@@ -978,3 +978,107 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			rpc("enemy_defeated", best_id)
 		rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
 	_update_class_ui()
+
+
+func _build_mossfall_settlement() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7781
+	for index in range(5):
+		var house := MeshInstance3D.new()
+		var body_mesh := BoxMesh.new()
+		body_mesh.size = Vector3(5.0, 3.4, 4.5)
+		house.mesh = body_mesh
+		house.position = Vector3(18.0 + float(index % 3) * 9.0, 1.7, 18.0 + float(index / 3) * 10.0)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.28 + rng.randf() * 0.12, 0.22, 0.16)
+		material.roughness = 0.95
+		house.material_override = material
+		add_child(house)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := PrismMesh.new()
+		roof_mesh.size = Vector3(5.8, 2.1, 5.2)
+		roof.mesh = roof_mesh
+		roof.position = house.position + Vector3(0, 2.4, 0)
+		var roof_material := StandardMaterial3D.new()
+		roof_material.albedo_color = Color(0.16, 0.23, 0.19)
+		roof.material_override = roof_material
+		add_child(roof)
+	_add_npc("Elder Mara", Vector3(30, 0, 24), Color(0.78, 0.72, 0.53))
+	_add_npc("Scout Ilyra", Vector3(26, 0, 30), Color(0.43, 0.67, 0.49))
+	_add_npc("Tovin the Smith", Vector3(36, 0, 27), Color(0.72, 0.43, 0.29))
+	_add_label("MOSSFALL · SETTLEMENT", Vector3(30, 8, 12), 24, Color(0.91, 0.77, 0.55))
+	var fire := OmniLight3D.new()
+	fire.position = Vector3(31, 1.4, 34)
+	fire.light_color = Color(1.0, 0.36, 0.12)
+	fire.light_energy = 1.4
+	fire.omni_range = 10.0
+	add_child(fire)
+	var fire_mesh := MeshInstance3D.new()
+	var flame := SphereMesh.new()
+	flame.radius = 0.45
+	flame.height = 1.1
+	fire_mesh.mesh = flame
+	fire_mesh.position = Vector3(31, 0.7, 34)
+	var flame_mat := StandardMaterial3D.new()
+	flame_mat.albedo_color = Color(1.0, 0.32, 0.08)
+	flame_mat.emission_enabled = true
+	flame_mat.emission = Color(1.0, 0.16, 0.03)
+	fire_mesh.material_override = flame_mat
+	add_child(fire_mesh)
+
+func _add_npc(npc_name: String, at: Vector3, tint: Color) -> void:
+	var npc := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.42
+	mesh.height = 1.75
+	npc.mesh = mesh
+	npc.position = at + Vector3(0, 0.9, 0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.78
+	npc.material_override = material
+	add_child(npc)
+	_add_label(npc_name, at + Vector3(0, 2.3, 0), 16, Color(0.95, 0.88, 0.72))
+
+func _build_sunken_cave() -> void:
+	_add_label("DROWNED HOLLOW · DUNGEON ENTRANCE [E]", Vector3(-58, 5, -66), 18, Color(0.58, 0.78, 0.84))
+	var arch := MeshInstance3D.new()
+	var arch_mesh := BoxMesh.new()
+	arch_mesh.size = Vector3(8.0, 7.0, 2.0)
+	arch.mesh = arch_mesh
+	arch.position = Vector3(-58, 3.5, -66)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.19, 0.23, 0.25)
+	stone.roughness = 1.0
+	arch.material_override = stone
+	add_child(arch)
+	var mouth := MeshInstance3D.new()
+	var mouth_mesh := BoxMesh.new()
+	mouth_mesh.size = Vector3(4.0, 4.4, 1.0)
+	mouth.mesh = mouth_mesh
+	mouth.position = Vector3(-58, 2.2, -64.8)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.008, 0.014, 0.02)
+	mouth.material_override = dark
+	add_child(mouth)
+	var dungeon_floor := MeshInstance3D.new()
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(44, 44)
+	dungeon_floor.mesh = floor_mesh
+	dungeon_floor.position = Vector3(70, -0.03, 70)
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.055, 0.065, 0.075)
+	dungeon_floor.material_override = floor_mat
+	add_child(dungeon_floor)
+	for index in range(8):
+		var pillar := MeshInstance3D.new()
+		var pillar_mesh := CylinderMesh.new()
+		pillar_mesh.top_radius = 0.55
+		pillar_mesh.bottom_radius = 0.8
+		pillar_mesh.height = 8.0
+		pillar.mesh = pillar_mesh
+		var side := -1.0 if index % 2 == 0 else 1.0
+		pillar.position = Vector3(70 + side * 17.0, 4.0, 52.0 + float(index / 2) * 9.0)
+		pillar.material_override = stone
+		add_child(pillar)
+	_add_label("THE HOLLOW REGENT", Vector3(70, 9, 60), 25, Color(0.8, 0.36, 0.42))
