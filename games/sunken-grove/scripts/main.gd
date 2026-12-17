@@ -241,7 +241,7 @@ func _server_attack(peer_id: int) -> void:
 	enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 	enemies[best_id] = enemy
 	if int(enemy.hp) == 0:
-		enemy.node.queue_free()
+		enemy.node.visible = false
 		enemy.respawn = 18.0
 		enemies[best_id] = enemy
 		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (50 if best_id == 103 else 25)
@@ -568,12 +568,21 @@ func _build_lobby() -> void:
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(status_label)
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "GameHUD"
+	add_child(hud_layer)
+	var hud_panel := PanelContainer.new()
+	hud_panel.position = Vector2(24, 24)
+	hud_panel.custom_minimum_size = Vector2(380, 0)
+	hud_layer.add_child(hud_panel)
+	var hud_stack := VBoxContainer.new()
+	hud_panel.add_child(hud_stack)
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stack.add_child(quest_label)
+	hud_stack.add_child(quest_label)
 	hint_label = Label.new()
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stack.add_child(hint_label)
+	hud_stack.add_child(hint_label)
 	var controls := Label.new()
 	controls.text = "WASD move · Space jump · Shift sprint · F attack · E interact"
 	stack.add_child(controls)
