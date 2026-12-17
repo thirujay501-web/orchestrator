@@ -197,7 +197,7 @@ func save_inventory(items: Dictionary, equipment: Dictionary, gold: int, class_i
 	if user_id.is_empty() or access_token.is_empty():
 		return
 	var wallet := {"weapon": str(equipment.get("weapon", "training_blade")), "armor": str(equipment.get("armor", "trail_leathers")), "class_id": class_id, "gold": clampi(gold, 0, 2000000000), "story_flags": story_flags}
-	var rows: Array = [{"user_id": user_id, "item_key": "wallet_equipment", "quantity": clampi(gold, 0, 2000000000), "metadata": wallet}]
+	var rows: Array = [{"user_id": user_id, "item_key": "wallet_equipment", "quantity": mini(gold, 9999), "metadata": wallet}]
 	for item_key in items.keys():
 		rows.append({"user_id": user_id, "item_key": str(item_key), "quantity": clampi(int(items[item_key]), 0, 9999), "metadata": {}})
 	_send("rest/v1/rpg_inventory?on_conflict=user_id,item_key", HTTPClient.METHOD_POST, rows, true, "save_inventory", ["Prefer: resolution=merge-duplicates,return=minimal"])
