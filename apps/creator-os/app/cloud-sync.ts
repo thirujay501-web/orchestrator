@@ -38,21 +38,37 @@ export function useCloudSync(initialStore: Store) {
   }, []);
   const [records, setRecords] = useState<Store>(initialStore);
   const [loaded, setLoaded] = useState(false);
+  const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState(supabase ? "Checking sign-in…" : "Supabase environment variables missing");
   const [message, setMessage] = useState("");
 
+  const activeStorageKey = user ? `${STORAGE_KEY}:${user.id}` : `${STORAGE_KEY}:guest`;
+
   useEffect(() => {
+    setLoadedStorageKey(null);
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) });
+      let raw = localStorage.getItem(activeStorageKey);
+      // Preserve the legacy shared backup as guest-only data. Never silently
+      // attach it to a newly signed-in account.
+      if (!raw && !user) raw = localStorage.getItem(STORAGE_KEY);
+      setRecords(raw ? { ...initialStore, ...JSON.parse(raw) } : initialStore);
     } catch {
       setMessage("Local backup could not be read.");
+      setRecords(initialStore);
     }
     setLoaded(true);
-  }, [initialStore]);
+    setLoadedStorageKey(activeStorageKey);
+  }, [initialStore, activeStorageKey, user]);
+
+  useEffect(() => {
+    if (!loaded || loadedStorageKey !== activeStorageKey) return;
+    try { localStorage.setItem(activeStorageKey, JSON.stringify(records)); } catch {
+      setMessage("Local backup could not be saved.");
+    }
+  }, [records, loaded, loadedStorageKey, activeStorageKey]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -76,12 +92,7 @@ export function useCloudSync(initialStore: Store) {
     };
   }, [supabase]);
 
-  useEffect(() => {
-    if (!loaded) return;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch {
-      setMessage("Local backup could not be saved.");
-    }
-  }, [records, loaded]);
+
 
   useEffect(() => {
     if (!supabase || !user) return;
@@ -110,36 +121,40 @@ export function useCloudSync(initialStore: Store) {
           .order("created_at", { ascending: true });
         if (result.error) throw result.error;
 
-        if (result.data.length === 0) {
-          let local: Store = initialStore;
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) local = { ...initialStore, ...JSON.parse(raw) };
-          } catch { /* Keep the in-memory backup if parsing fails. */ }
-          const rows = Object.entries(local).flatMap(([module, items]) =>
-            (items ?? []).map((item) => ({
-              id: item.id,
-              workspace_id: workspace.id,
-              app_key: APP_KEYS[module] ?? "business",
-              record_type: module,
-              title: item.title,
-              data: { module, detail: item.detail, status: item.status, createdAt: item.createdAt },
-            }))
-          );
-          if (rows.length) {
-            const inserted = await supabase!.from("app_records").insert(rows);
-            if (inserted.error) throw inserted.error;
+        const local: Store = { ...initialStore };
+        try {
+          const raw = localStorage.getItem(`${STORAGE_KEY}:${user!.id}`);
+          if (raw) {
+            const parsed = JSON.parse(raw) as Store;
+            for (const [module, items] of Object.entries(parsed)) {
+              if (Array.isArray(items)) local[module] = items;
+            }
           }
-          if (active) {
-            setRecords(local);
-            setStatus("Synced to Supabase");
-            setMessage(rows.length ? "Your browser records were copied to your cloud workspace." : "Cloud workspace connected. New records will sync automatically.");
-          }
-          return;
+        } catch { /* Keep the in-memory account backup if parsing fails. */ }
+
+        const cloudIds = new Set((result.data as CloudRow[]).map(row => row.id));
+        const pendingRows = Object.entries(local).flatMap(([module, items]) =>
+          (items ?? []).filter(item => !cloudIds.has(item.id)).map(item => ({
+            id: item.id,
+            workspace_id: workspace.id,
+            app_key: APP_KEYS[module] ?? "business",
+            record_type: module,
+            title: item.title,
+            data: { module, detail: item.detail, status: item.status, createdAt: item.createdAt },
+          }))
+        );
+        if (pendingRows.length) {
+          const inserted = await supabase!.from("app_records").insert(pendingRows);
+          if (inserted.error) throw inserted.error;
         }
+        const synced = await supabase!.from("app_records")
+          .select("id,app_key,record_type,title,data,created_at")
+          .eq("workspace_id", workspace.id).is("deleted_at", null)
+          .order("created_at", { ascending: true });
+        if (synced.error) throw synced.error;
 
         const cloud: Store = { ...initialStore };
-        for (const row of result.data as CloudRow[]) {
+        for (const row of (synced.data ?? []) as CloudRow[]) {
           const data = row.data ?? {};
           const module = typeof data.module === "string" ? data.module : row.record_type;
           const item: RecordItem = {
@@ -154,7 +169,7 @@ export function useCloudSync(initialStore: Store) {
         if (active) {
           setRecords(cloud);
           setStatus("Synced to Supabase");
-          setMessage("Cloud records loaded successfully.");
+          setMessage(pendingRows.length ? "Your account-specific local records were merged into the cloud workspace." : "Cloud records loaded successfully.");
         }
       } catch (error) {
         if (active) {
