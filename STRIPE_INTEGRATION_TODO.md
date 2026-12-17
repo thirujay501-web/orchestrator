@@ -27,6 +27,7 @@ customer.subscription.paused
 customer.subscription.resumed
 invoice.paid
 invoice.payment_failed
+invoice.payment_action_required
 charge.refunded
 charge.dispute.created
 radar.early_fraud_warning.created
