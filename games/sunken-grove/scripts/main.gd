@@ -411,6 +411,7 @@ func _server_attack(peer_id: int) -> void:
 	if best_id == -1:
 		_send_hint(peer_id, "No enemy in range · move closer and face your target")
 		return
+	_trigger_attack_animation(peer_id)
 	var enemy: Dictionary = enemies[best_id]
 	enemy.hp = max(0, int(enemy.hp) - attack_damage)
 	enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
@@ -1108,6 +1109,7 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			skill_cooldowns.erase(cooldown_key)
 			_send_hint(peer_id, "No target in range for %s" % skill.name)
 			return
+		_trigger_attack_animation(peer_id)
 		var enemy: Dictionary = enemies[best_id]
 		var multiplier := float(skill.get("power", 1.0))
 		if kind == "mark":
@@ -1528,3 +1530,14 @@ func _reward_guild_event(killer_peer: int) -> void:
 		player_xp[member] = int(player_xp.get(member, 0)) + 50
 		_broadcast_player_progress(member)
 		_send_hint(member, "Guild event reward · +50 XP for the Blight Warden's defeat")
+
+
+func _trigger_attack_animation(peer_id: int) -> void:
+	if peer_id == multiplayer.get_unique_id() and avatars.has(peer_id):
+		(avatars[peer_id] as GrovePlayer).play_attack_animation()
+	rpc("play_combat_animation", peer_id)
+
+@rpc("authority", "call_remote", "reliable")
+func play_combat_animation(peer_id: int) -> void:
+	if avatars.has(peer_id):
+		(avatars[peer_id] as GrovePlayer).play_attack_animation()
