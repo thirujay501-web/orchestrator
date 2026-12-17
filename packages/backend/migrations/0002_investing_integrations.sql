@@ -49,3 +49,20 @@ CREATE TABLE IF NOT EXISTS valuedge_backtest_runs (
 );
 CREATE INDEX IF NOT EXISTS valuedge_backtest_runs_user_created_idx
   ON valuedge_backtest_runs(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS snaptrade_order_previews (
+  id uuid PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  trade_id uuid NOT NULL UNIQUE,
+  account_id uuid NOT NULL,
+  order_request jsonb NOT NULL,
+  impact jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'previewed'
+    CHECK (status IN ('previewed','submitting','submitted','submission_uncertain')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  confirmed_at timestamptz,
+  order_result jsonb
+);
+CREATE INDEX IF NOT EXISTS snaptrade_order_previews_user_created_idx
+  ON snaptrade_order_previews(user_id, created_at DESC);
