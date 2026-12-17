@@ -78,7 +78,15 @@ export async function readInternalOutbox(): Promise<PendingChange[]> {
   }
   return new Promise((resolve) => {
     const request = db.transaction("outbox", "readonly").objectStore("outbox").getAll();
-    request.onsuccess = () => { db.close(); resolve((request.result ?? []) as PendingChange[]); };
+    request.onsuccess = () => {
+      db.close();
+      let fallback: PendingChange[] = [];
+      try { fallback = JSON.parse(localStorage.getItem(OUTBOX_FALLBACK_KEY) ?? "[]") as PendingChange[]; } catch { /* Ignore malformed fallback queue. */ }
+      const combined = new Map<string, PendingChange>();
+      for (const item of fallback) combined.set(item.entityId, item);
+      for (const item of (request.result ?? []) as PendingChange[]) combined.set(item.entityId, item);
+      resolve([...combined.values()]);
+    };
     request.onerror = () => { db.close(); resolve([]); };
   });
 }
