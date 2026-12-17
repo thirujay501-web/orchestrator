@@ -31,6 +31,11 @@ var skill_cooldowns: Dictionary = {}
 var guard_until: Dictionary = {}
 var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
 var ability_clock := 0.0
+var inventory_by_peer: Dictionary = {}
+var equipment_by_peer: Dictionary = {}
+var gold_by_peer: Dictionary = {}
+var inventory_label: Label
+var inventory_panel: PanelContainer
 var enemy_clock := 0.0
 var status_label: Label
 var address_input: LineEdit
@@ -110,6 +115,13 @@ func _physics_process(delta: float) -> void:
 				_server_use_skill(1, slot)
 			else:
 				rpc_id(1, "request_skill", slot)
+	if Input.is_action_just_pressed("inventory"):
+		_toggle_inventory()
+	if Input.is_action_just_pressed("craft"):
+		if multiplayer.is_server():
+			_server_craft(1)
+		else:
+			rpc_id(1, "request_craft")
 	if Input.is_action_just_pressed("attack"):
 		if multiplayer.is_server():
 			_server_attack(1)
@@ -196,6 +208,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		class_resource.erase(peer_id)
 		skill_cooldowns.erase(peer_id)
 		guard_until.erase(peer_id)
+		inventory_by_peer.erase(peer_id)
+		equipment_by_peer.erase(peer_id)
+		gold_by_peer.erase(peer_id)
 		_set_status("Player left · %d connected" % avatars.size())
 
 func _spawn_avatar(peer_id: int) -> void:
@@ -218,6 +233,9 @@ func _spawn_avatar(peer_id: int) -> void:
 	if not class_by_peer.has(peer_id):
 		class_by_peer[peer_id] = "warrior"
 	class_resource[peer_id] = 100.0
+	inventory_by_peer[peer_id] = {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}
+	equipment_by_peer[peer_id] = {"weapon": "training_blade", "armor": "trail_leathers"}
+	gold_by_peer[peer_id] = 100
 	avatar.set_class_visual(str(class_by_peer[peer_id]))
 	if peer_id == multiplayer.get_unique_id() and not restored_character.is_empty():
 		_apply_character_save(restored_character)
@@ -296,6 +314,9 @@ func _simulate_enemies(delta: float) -> void:
 			if now - float(enemy_attack_timers.get(timer_key, 0.0)) >= 1.5:
 				enemy_attack_timers[timer_key] = now
 				var incoming := 22 if enemy_id == 104 else 15
+				var gear: Dictionary = equipment_by_peer.get(closest_peer, {})
+				var armor: Dictionary = ClassData.ARMOR.get(str(gear.get("armor", "trail_leathers")), {})
+				incoming = max(1, incoming - int(armor.get("defense", 0)))
 				if float(guard_until.get(closest_peer, 0.0)) > now:
 					incoming = 5
 				player_health[closest_peer] = max(0, int(player_health.get(closest_peer, 100)) - incoming)
@@ -332,7 +353,9 @@ func _server_attack(peer_id: int) -> void:
 	attack_cooldowns[peer_id] = now
 	var attacker: GrovePlayer = avatars[peer_id]
 	var class_data: Dictionary = ClassData.get_class(str(class_by_peer.get(peer_id, "warrior")))
-	var weapon_bonus := int((ClassData.WEAPONS.get("training_blade", {})).get("power", 0))
+	var equipped: Dictionary = equipment_by_peer.get(peer_id, {"weapon": "training_blade"})
+	var weapon_data: Dictionary = ClassData.WEAPONS.get(str(equipped.get("weapon", "training_blade")), {})
+	var weapon_bonus := int(weapon_data.get("power", 0))
 	var attack_damage := max(1, int(round(float(class_data.get("power", 1.0)) * (1.0 + float(weapon_bonus) * 0.04))))
 	var best_id := -1
 	var best_distance := 3.8
@@ -367,6 +390,12 @@ func _server_attack(peer_id: int) -> void:
 			story_flags["grave_secret"] = true
 			story_flags["spirit_bond"] = true
 		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
+		gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 0)) + (35 if best_id == 104 else 12)
+		var drops: Dictionary = inventory_by_peer.get(peer_id, {})
+		drops["moss_bark"] = int(drops.get("moss_bark", 0)) + (2 if best_id == 104 else 1)
+		drops["iron_shard"] = int(drops.get("iron_shard", 0)) + (2 if best_id == 104 else 1)
+		inventory_by_peer[peer_id] = drops
+		_update_inventory_ui()
 		_send_hint(peer_id, "%s defeated · +%d XP" % [enemy.name, 50 if best_id == 103 else 25])
 		if int(player_kills[peer_id]) >= QUEST_KILLS:
 			_send_hint(peer_id, "Quest complete: clear the grove · return to the shrine")
@@ -396,7 +425,7 @@ func _server_interact(peer_id: int) -> void:
 		_send_hint(peer_id, "Scout Ilyra: Follow the ember marks beyond the watchtower. Dragon Lord path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(36, 0, 27)) < 7.0:
-		_send_hint(peer_id, "Tovin the Smith: The grove pays in salvage. Defeat guardians to earn coin. Crafting and trade are planned.")
+		_server_shop_purchase(peer_id)
 		return
 	if avatar.global_position.distance_to(Vector3(0, 0, -18)) > 7.0:
 		_send_hint(peer_id, "Find the Wayfarer's Shrine to turn in your quest")
@@ -790,6 +819,15 @@ func _build_lobby() -> void:
 	hint_label = Label.new()
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(hint_label)
+	inventory_panel = PanelContainer.new()
+	inventory_panel.position = Vector2(24, 170)
+	inventory_panel.custom_minimum_size = Vector2(330, 0)
+	inventory_panel.visible = false
+	hud_layer.add_child(inventory_panel)
+	inventory_label = Label.new()
+	inventory_label.text = "INVENTORY"
+	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inventory_panel.add_child(inventory_label)
 	var class_title := Label.new()
 	class_title.text = "CHOOSE YOUR CLASS"
 	stack.add_child(class_title)
@@ -807,7 +845,7 @@ func _build_lobby() -> void:
 	class_label.text = "Warrior · Vanguard · 1 / 4 abilities"
 	stack.add_child(class_label)
 	var controls := Label.new()
-	controls.text = "WASD move · Space jump · Shift sprint · F attack · 1–4 abilities · E interact"
+	controls.text = "WASD move · Space jump · Shift sprint · F attack · 1–4 skills · E interact · I inventory · C craft"
 	stack.add_child(controls)
 	var hint := Label.new()
 	hint.text = "Host allows UDP 2456 · up to 8 peers · test build only"
@@ -1101,3 +1139,70 @@ func _build_sunken_cave() -> void:
 		pillar.material_override = stone
 		add_child(pillar)
 	_add_label("THE HOLLOW REGENT", Vector3(70, 9, 60), 25, Color(0.8, 0.36, 0.42))
+
+
+func _toggle_inventory() -> void:
+	if is_instance_valid(inventory_panel):
+		inventory_panel.visible = not inventory_panel.visible
+		_update_inventory_ui()
+
+func _update_inventory_ui() -> void:
+	if not is_instance_valid(inventory_label):
+		return
+	var peer_id := multiplayer.get_unique_id()
+	var items: Dictionary = inventory_by_peer.get(peer_id, {})
+	var gear: Dictionary = equipment_by_peer.get(peer_id, {})
+	var weapon: Dictionary = ClassData.WEAPONS.get(str(gear.get("weapon", "training_blade")), {})
+	var armor: Dictionary = ClassData.ARMOR.get(str(gear.get("armor", "trail_leathers")), {})
+	inventory_label.text = "INVENTORY · %d GOLD\nMoss bark: %d\nIron shard: %d\nHealing tonics: %d\n\nEQUIPPED\n%s\n%s\n\nVisit Tovin to buy your class weapon.\nPress C near Tovin to craft Mossguard Cuirass (3 bark + 2 iron)." % [int(gold_by_peer.get(peer_id, 0)), int(items.get("moss_bark", 0)), int(items.get("iron_shard", 0)), int(items.get("healing_tonic", 0)), str(weapon.get("name", "Wayfarer Blade")), str(armor.get("name", "Trail Leathers"))]
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_craft() -> void:
+	if multiplayer.is_server():
+		_server_craft(multiplayer.get_remote_sender_id())
+
+func _server_craft(peer_id: int) -> void:
+	if not avatars.has(peer_id):
+		return
+	var avatar: GrovePlayer = avatars[peer_id]
+	if avatar.global_position.distance_to(Vector3(36, 0, 27)) > 8.0:
+		_send_hint(peer_id, "Crafting requires Tovin's settlement forge.")
+		return
+	var items: Dictionary = inventory_by_peer.get(peer_id, {})
+	if int(items.get("moss_bark", 0)) < 3 or int(items.get("iron_shard", 0)) < 2:
+		_send_hint(peer_id, "Need 3 moss bark and 2 iron shards to craft Mossguard Cuirass.")
+		return
+	items["moss_bark"] = int(items["moss_bark"]) - 3
+	items["iron_shard"] = int(items["iron_shard"]) - 2
+	inventory_by_peer[peer_id] = items
+	var gear: Dictionary = equipment_by_peer.get(peer_id, {})
+	gear["armor"] = "moss_guard"
+	equipment_by_peer[peer_id] = gear
+	_send_hint(peer_id, "Crafted and equipped Mossguard Cuirass · +5 defense")
+	_update_inventory_ui()
+
+func _server_shop_purchase(peer_id: int) -> void:
+	var avatar: GrovePlayer = avatars[peer_id]
+	if avatar.global_position.distance_to(Vector3(36, 0, 27)) > 7.0:
+		return
+	var class_id := str(class_by_peer.get(peer_id, "warrior"))
+	var weapon_id := "training_blade"
+	for candidate in ClassData.WEAPONS.keys():
+		var candidate_data: Dictionary = ClassData.WEAPONS[candidate]
+		if str(candidate_data.get("class", "")) == class_id:
+			weapon_id = str(candidate)
+			break
+	var weapon: Dictionary = ClassData.WEAPONS.get(weapon_id, {})
+	var price := int(weapon.get("price", 0))
+	if weapon_id == "training_blade":
+		_send_hint(peer_id, "Your Wayfarer Blade is already the Warrior's starting weapon.")
+		return
+	if int(gold_by_peer.get(peer_id, 0)) < price:
+		_send_hint(peer_id, "Tovin: That weapon costs %d gold. Hunt the guardians for salvage." % price)
+		return
+	gold_by_peer[peer_id] = int(gold_by_peer[peer_id]) - price
+	var gear: Dictionary = equipment_by_peer.get(peer_id, {})
+	gear["weapon"] = weapon_id
+	equipment_by_peer[peer_id] = gear
+	_send_hint(peer_id, "Purchased %s · equipped" % weapon.name)
+	_update_inventory_ui()
