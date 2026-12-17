@@ -31,7 +31,7 @@ export async function callValuEdgeTool(env: Env, server: "market-data" | "tradin
     "Mcp-Name": name
   };
   if (accessToken) headers.Authorization = "Bearer " + accessToken;
-  const response = await fetch("https://valuedge.app/mcp", {
+  const response = await fetch("https://valuedge.app/mcp/" + server, {
     method: "POST",
     headers,
     body: JSON.stringify({
