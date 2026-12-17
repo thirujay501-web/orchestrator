@@ -7,12 +7,13 @@ import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
 import { runHistoricalBacktest } from "./paper-backtest.js";
 import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured, searchSnapTradeSymbols, previewSnapTradeBuy, submitSnapTradeCheckedOrder } from "./snaptrade";
 import { runValuEdgeMarketScan, previewValuEdgeBacktest, runValuEdgeBacktest } from "./valuedge";
+import { startValuEdgeOAuth, completeValuEdgeOAuth, getValuEdgeAccessToken } from "./valuedge-oauth";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
 app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&origins.includes(o)?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
 app.get("/health",async c=>{try{const sql=neon(c.env.DATABASE_URL);await sql`SELECT 1 AS ok`;return c.json({ok:true,service:"orchestrator-backend",database:"connected",environment:c.env.APP_ENV})}catch{return c.json({ok:false,service:"orchestrator-backend",database:"unavailable",environment:c.env.APP_ENV},503)}});
 app.on(["GET","POST"],"/api/auth/*",c=>createAuth(c.env).handler(c.req.raw));
-app.use("/api/*",async(c,next)=>{if(c.req.path.startsWith("/api/auth/"))return next();const session=await createAuth(c.env).api.getSession({headers:c.req.raw.headers});if(!session?.user?.id)return c.json({error:"Unauthorized"},401);c.set("userId",session.user.id);return next()});
+app.use("/api/*",async(c,next)=>{if(c.req.path.startsWith("/api/auth/")||c.req.path==="/api/integrations/valuedge/callback")return next();const session=await createAuth(c.env).api.getSession({headers:c.req.raw.headers});if(!session?.user?.id)return c.json({error:"Unauthorized"},401);c.set("userId",session.user.id);return next()});
 app.get("/api/wealth/paper",async c=>c.json(await readPaper(c.env,c.get("userId"))));
 app.put("/api/wealth/paper",async c=>{
   let body:unknown;
@@ -38,14 +39,30 @@ function isSnapTradeOwner(env:Env,userId:string){return Boolean(env.SNAPTRADE_AL
 app.get("/api/integrations/status",async c=>{
  const userId=c.get("userId");
  const sql=neon(c.env.DATABASE_URL);
- let saved:any=null,scanState:any=null;
+ let saved:any=null,scanState:any=null,valuedgeToken:any=null;
  try{const rows=await sql`SELECT synced_at,snapshot FROM brokerage_sync_snapshots WHERE user_id=${userId} AND provider='snaptrade' LIMIT 1`;saved=rows[0]??null}catch{}
  try{const rows=await sql`SELECT last_attempt_at,last_status,last_error FROM market_scan_scheduler_state WHERE user_id=${userId} LIMIT 1`;scanState=rows[0]??null}catch{}
+ try{const rows=await sql`SELECT expires_at,refresh_token_ciphertext FROM valuedge_oauth_tokens WHERE user_id=${userId} LIMIT 1`;valuedgeToken=rows[0]??null}catch{}
  return c.json({
   snaptrade:{configured:snapTradeConfigured(c.env),ownerAuthorized:isSnapTradeOwner(c.env,userId),lastSyncedAt:saved?.synced_at??null,connectionCount:saved?.snapshot?.connectionCount??0,accountCount:saved?.snapshot?.accountCount??0},
-  valuedge:{server:"https://valuedge.app/mcp/market-data",oauthTokenConfigured:Boolean(c.env.VALUEDGE_MCP_ACCESS_TOKEN),lastScanAttemptAt:scanState?.last_attempt_at??null,scheduledScanStatus:scanState?.last_status??"not scheduled",scheduledScanError:scanState?.last_error??null,note:"ChatGPT's ValuEdge authorization is separate from Orchestrator's app authorization."}
+  valuedge:{server:"https://valuedge.app/mcp",connected:Boolean(valuedgeToken),tokenExpiresAt:valuedgeToken?.expires_at??null,refreshAvailable:Boolean(valuedgeToken?.refresh_token_ciphertext),encryptionKeyConfigured:Boolean(c.env.VALUEDGE_TOKEN_ENCRYPTION_KEY),lastScanAttemptAt:scanState?.last_attempt_at??null,scheduledScanStatus:scanState?.last_status??"not scheduled",scheduledScanError:scanState?.last_error??null,note:"ValuEdge is separately authorized to Orchestrator through OAuth; this is not the ChatGPT connector session."}
  });
 });
+
+app.post("/api/integrations/valuedge/connect",async c=>{
+ const sql=neon(c.env.DATABASE_URL);
+ try{return c.json(await startValuEdgeOAuth(c.env,sql,c.get("userId")))}
+ catch(error){return c.json({error:error instanceof Error?error.message:"Could not start ValuEdge OAuth."},503)}
+});
+app.post("/api/integrations/valuedge/callback",async c=>{
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid OAuth callback payload."},400)}
+ const code=typeof body.code==="string"?body.code:"",state=typeof body.state==="string"?body.state:"";
+ if(!code||!state)return c.json({error:"OAuth code and state are required."},400);
+ const sql=neon(c.env.DATABASE_URL);
+ try{const result=await completeValuEdgeOAuth(c.env,sql,code,state);return c.json({ok:true,expiresAt:result.expiresAt})}
+ catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge authorization failed."},400)}
+});
+
 app.post("/api/integrations/snaptrade/portal",async c=>{
  const userId=c.get("userId");
  if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured as Cloudflare Worker secrets."},503);
@@ -140,7 +157,8 @@ app.get("/api/integrations/snaptrade/snapshot",async c=>{
 app.post("/api/investing/scan",async c=>{
  const userId=c.get("userId");
  try{
-  const result=await runValuEdgeMarketScan(c.env);
+  const accessToken=await getValuEdgeAccessToken(c.env,sql,userId);
+  const result=await runValuEdgeMarketScan(c.env,accessToken);
   const sql=neon(c.env.DATABASE_URL);
   await sql`INSERT INTO market_scan_runs(user_id,provider,result) VALUES(${userId},'valuedge_mcp',${JSON.stringify(result)}::jsonb)`;
   return c.json({ok:true,result});
@@ -153,7 +171,8 @@ app.post("/api/investing/backtests/preview",async c=>{
  const years=Number(body.lookbackYears);
  if(!/^[A-Z0-9][A-Z0-9.\\-]{0,17}$/.test(symbol)||![3,5,10].includes(years))return c.json({error:"Provide a supported ticker and a 3, 5 or 10 year lookback."},400);
  try{
-  const prepared=await previewValuEdgeBacktest(c.env,symbol,years as 3|5|10);
+  const accessToken=await getValuEdgeAccessToken(c.env,sql,userId);
+  const prepared=await previewValuEdgeBacktest(c.env,symbol,years as 3|5|10,accessToken);
   const id=crypto.randomUUID(),userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
   await sql`INSERT INTO valuedge_backtest_previews(id,user_id,symbol,config,strategy,preview_fingerprint,request_id,preview) VALUES(${id},${userId},${symbol},${JSON.stringify(prepared.config)}::jsonb,${JSON.stringify(prepared.strategy)}::jsonb,${prepared.previewFingerprint},${prepared.requestId},${JSON.stringify(prepared.preview)}::jsonb)`;
   return c.json({previewId:id,symbol,lookbackYears:years,preview:prepared.preview,expiresInMinutes:120});
@@ -170,7 +189,8 @@ app.post("/api/investing/backtests/run",async c=>{
   const rows=await sql`SELECT id,symbol,config,strategy,preview_fingerprint,request_id,expires_at FROM valuedge_backtest_previews WHERE id=${previewId} AND user_id=${userId} LIMIT 1`;
   const p=rows[0];if(!p)return c.json({error:"Backtest preview not found"},404);
   if(new Date(p.expires_at).getTime()<Date.now())return c.json({error:"Backtest preview expired. Create a fresh preview."},410);
-  const result=await runValuEdgeBacktest(c.env,{symbol:p.symbol,config:p.config,strategy:p.strategy,previewFingerprint:p.preview_fingerprint,requestId:p.request_id});
+  const accessToken=await getValuEdgeAccessToken(c.env,sql,userId);
+  const result=await runValuEdgeBacktest(c.env,{symbol:p.symbol,config:p.config,strategy:p.strategy,previewFingerprint:p.preview_fingerprint,requestId:p.request_id},accessToken);
   const saved=await sql`INSERT INTO valuedge_backtest_runs(user_id,preview_id,request_id,result) VALUES(${userId},${previewId},${p.request_id},${JSON.stringify(result)}::jsonb) ON CONFLICT(request_id) DO UPDATE SET result=EXCLUDED.result RETURNING id,result,created_at`;
   return c.json({run:saved[0],reused:false});
  }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge backtest run failed"},502)}
@@ -203,7 +223,8 @@ async function runScheduledMarketScan(env:Env){
   const claim=await sql`INSERT INTO market_scan_scheduler_state(user_id,last_attempt_at,last_status,updated_at) VALUES(${ownerId},now(),'running',now()) ON CONFLICT(user_id) DO UPDATE SET last_attempt_at=now(),last_status='running',last_error=null,updated_at=now() WHERE market_scan_scheduler_state.last_attempt_at IS NULL OR market_scan_scheduler_state.last_attempt_at < now()-interval '55 minutes' RETURNING user_id`;
   if(!claim.length)return;
   try{
-   const result=await runValuEdgeMarketScan(env);
+   const accessToken=await getValuEdgeAccessToken(env,sql,ownerId);
+   const result=await runValuEdgeMarketScan(env,accessToken);
    await sql`INSERT INTO market_scan_runs(user_id,provider,result) VALUES(${ownerId},'valuedge_mcp',${JSON.stringify(result)}::jsonb)`;
    await sql`UPDATE market_scan_scheduler_state SET last_status='success',last_error=null,updated_at=now() WHERE user_id=${ownerId}`;
   }catch(error){
