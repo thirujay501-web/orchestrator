@@ -11,14 +11,14 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
-    "better-auth": "^1.4.9",
+    "better-auth": "^1.7.30",
     "hono": "^4.7.2",
-    "drizzle-orm": "^0.39.3",
-    "@better-auth/drizzle-adapter": "^1.4.9"
+    "drizzle-orm": "^0.45.2",
+    "@better-auth/drizzle-adapter": "^1.7.30"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",
-    "drizzle-kit": "^0.30.4",
+    "drizzle-kit": "^0.31.4",
     "typescript": "^5.7.2",
     "wrangler": "^4.0.0"
   }
