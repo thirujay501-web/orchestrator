@@ -56,13 +56,13 @@ export async function saveInternalStore(value: InternalStore): Promise<boolean> 
 export async function queueInternalChange(change: PendingChange): Promise<void> {
   const db = await openDatabase();
   if (db) {
-    await new Promise<void>((resolve) => {
+    const persisted = await new Promise<boolean>((resolve) => {
       const tx = db.transaction("outbox", "readwrite");
       tx.objectStore("outbox").put(change);
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = tx.onabort = () => { db.close(); resolve(); };
+      tx.oncomplete = () => { db.close(); resolve(true); };
+      tx.onerror = tx.onabort = () => { db.close(); resolve(false); };
     });
-    return;
+    if (persisted) return;
   }
   try {
     const current = JSON.parse(localStorage.getItem(OUTBOX_FALLBACK_KEY) ?? "[]") as PendingChange[];
