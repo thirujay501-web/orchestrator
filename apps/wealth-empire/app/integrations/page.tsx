@@ -5,8 +5,8 @@ type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:
 type Position={symbol?:{symbol?:string;description?:string}|string;units?:number|string;price?:number|string;currency?:string;market_value?:{amount?:string;currency?:string};average_purchase_price?:number|string};
 type Account={account:{id:string;name:string|null;institutionName:string|null;currency:string|null;kind:string|null;cashOrMargin:string|null};balances:{net_value?:{amount?:string;currency?:string}|null;cash?:{amount?:string;currency?:string}[]|null;buying_power?:{amount?:string;currency?:string;basis?:string}[]|null;data_freshness?:{as_of?:string}};positions:Position[]};
 type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;brokerageSlug?:string|null;allowsTrading?:boolean|null;connectionType?:string;disabled?:boolean|null;dataFreshnessMode?:unknown}[];accounts:Account[];dataFreshness:string};
-type Candidate={symbol:string;name?:string;exchange?:string;currency?:string;changePercent:number|null;relativeVolume:number|null;researchScore:number;riskFlags:string[];tradingDate?:string|null};
-type Scan={provider:string;retrievedAt:string;basis:string;ranking:string;candidateCount:number;candidates:Candidate[]};
+type Candidate={market:"TSX"|"US";symbol:string;name:string|null;exchange:string|null;currency:string|null;sector:string|null;industry:string|null;price:number|null;fairValue:number|null;marginOfSafety:number|null;opportunityScore:number|null;safetyScore:number|null;qualityScore:number|null;valueScore:number|null;growthScore:number|null;momentumScore:number|null;scoreBreakdown:unknown;priceAsOf:string|null;fairValueUpdatedAt:string|null;fundamentalsUpdatedAt:string|null;marketDataUpdatedAt:string|null;priceChange1d:number|null;relativeVolume:number|null;rsi14:number|null;priceSma200State:string|null;atr14Percent:number|null;latestBarStatus:string;isEtf:boolean;riskFlags:string[]};
+type Scan={provider:string;retrievedAt:string;basis:string;ranking:string;preset:string;candidateCount:number;candidates:Candidate[];screens:{tsx:unknown;us:unknown}};
 type Preview={previewId:string;symbol:string;lookbackYears:number;preview:unknown};
 type BacktestRun={id:string;preview_id:string;result:unknown;created_at:string};
 type SnapSymbol={id:string;symbol:string;rawSymbol:string;description:string;currency:string;exchange:string;exchangeName:string;securityType:string};
@@ -194,10 +194,14 @@ export default function Integrations(){
    <p>Orchestrator uses its own ValuEdge OAuth grant. Your ChatGPT ValuEdge connection does not automatically authorize the deployed app. Connect here once to approve the app; tokens are encrypted in cloud storage and refreshed automatically.</p><p>ValuEdge app connection: {status?.valuedge.connected?"Connected": "Not connected"} · Refresh token: {status?.valuedge.refreshAvailable?"Available":"Not available"} · Token encryption key: {status?.valuedge.encryptionKeyConfigured?"Configured":"Missing"}</p><p>Access token expiry: {status?.valuedge.tokenExpiresAt?new Date(status.valuedge.tokenExpiresAt).toLocaleString():"Not connected"}</p><button disabled={busy!==""||!status?.valuedge.encryptionKeyConfigured} onClick={()=>void connectValuEdge()}>{busy==="valuedge-connect"?"Opening ValuEdge…":status?.valuedge.connected?"Reconnect ValuEdge":"Connect ValuEdge"}</button>
    <button disabled={busy!==""} onClick={()=>void runScan()}>{busy==="scan"?"Scanning…":"Run market scan"}</button>
    {scan&&<><p>Retrieved {new Date(scan.retrievedAt).toLocaleString()} · {scan.candidateCount} candidates</p><p>{scan.basis}</p><p>{scan.ranking}</p>
-    {scan.candidates.map(c=><article key={c.symbol} style={{borderTop:"1px solid #34405a",paddingTop:10,marginTop:10}}>
-     <h3>{c.symbol} · {c.name??"Company"}</h3><p>{c.exchange??"—"} · {c.currency??"—"} · Trading date {c.tradingDate??"not supplied"}</p>
-     <p>Daily move: {c.changePercent==null?"—":c.changePercent.toFixed(2)+"%"} · Relative volume: {c.relativeVolume==null?"—":c.relativeVolume.toFixed(2)+"x"} · Research score: {c.researchScore.toFixed(1)}/100</p>
-     <p>{c.riskFlags.join(" · ")}</p>
+    <p>Preset: {scan.preset} · TSX screen and US screen · Each screen is bounded and may not cover every listing.</p>
+    {scan.candidates.map(c=><article key={c.market+":"+c.symbol} style={{borderTop:"1px solid #34405a",paddingTop:10,marginTop:10}}>
+     <h3>{c.symbol} · {c.name??"Company"}</h3><p>{c.market} · {c.exchange??"—"} · {c.currency??"—"} · {c.sector??"Sector not reported"} · {c.industry??"Industry not reported"}</p>
+     <p>Last verified price: {money(c.price??undefined,c.currency??undefined)} · ValuEdge fair value: {money(c.fairValue??undefined,c.currency??undefined)} · Margin of safety: {c.marginOfSafety===null?"—":(c.marginOfSafety*100).toFixed(1)+"%"}</p>
+     <p>Opportunity score: {c.opportunityScore??"—"}/100 · Safety {c.safetyScore??"—"} · Quality {c.qualityScore??"—"} · Value {c.valueScore??"—"} · Growth {c.growthScore??"—"} · Momentum {c.momentumScore??"—"}</p>
+     <p>Daily move: {c.priceChange1d===null?"—":(c.priceChange1d*100).toFixed(2)+"%"} · Relative volume: {c.relativeVolume===null?"—":c.relativeVolume.toFixed(2)+"x"} · RSI: {c.rsi14??"—"} · 200-day trend: {c.priceSma200State??"—"} · ATR: {c.atr14Percent===null?"—":(c.atr14Percent*100).toFixed(2)+"%"}</p>
+     <p>Price date: {c.priceAsOf??"—"} · Fair value updated: {c.fairValueUpdatedAt??"—"} · Fundamentals updated: {c.fundamentalsUpdatedAt??"—"} · Latest bar: {c.latestBarStatus}</p>
+     <p>{c.riskFlags.length?c.riskFlags.join(" · "):"No automated risk flags from the displayed fields; review full fundamentals before deciding."}</p>
     </article>)}
    </>}
   </section>
