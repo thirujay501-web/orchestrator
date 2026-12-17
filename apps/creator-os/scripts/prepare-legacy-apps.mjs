@@ -32,7 +32,7 @@ try {
     if (!existsSync(packagePath)) throw new Error("No package.json in " + project.archive);
     const manifest = JSON.parse(readFileSync(packagePath, "utf8"));
     manifest.devDependencies = { ...(manifest.devDependencies || {}), vite: "^6.4.6" };
-    manifest.overrides = { ...(manifest.overrides || {}), vite: "6.4.6", tar: "8.0.2" };
+    const overrides = { ...(manifest.overrides || {}), tar: "8.0.2" };\n    delete overrides.vite;\n    manifest.overrides = overrides;
     writeFileSync(packagePath, JSON.stringify(manifest, null, 2) + "\n");
     rmSync(join(sourceDir, "package-lock.json"), { force: true });
     rmSync(join(sourceDir, "npm-shrinkwrap.json"), { force: true });
