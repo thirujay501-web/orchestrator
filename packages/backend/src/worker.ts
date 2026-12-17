@@ -5,6 +5,8 @@ import { createAuth } from "./auth";
 import type { Env } from "./env";
 import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
 import { runHistoricalBacktest } from "./paper-backtest.js";
+import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured } from "./snaptrade";
+import { runValuEdgeMarketScan } from "./valuedge";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
 app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&origins.includes(o)?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
@@ -31,6 +33,60 @@ app.post("/api/wealth/paper/backtest",async c=>{
     return c.json(result);
   } catch(error) { return c.json({error:error instanceof Error?error.message:"Backtest failed"},400); }
 });
+
+function isSnapTradeOwner(env:Env,userId:string){return Boolean(env.SNAPTRADE_ALLOWED_USER_ID && env.SNAPTRADE_ALLOWED_USER_ID===userId)}
+app.get("/api/integrations/status",async c=>{
+ const userId=c.get("userId");
+ const sql=neon(c.env.DATABASE_URL);
+ let saved:any=null;
+ try{const rows=await sql`SELECT synced_at,snapshot FROM brokerage_sync_snapshots WHERE user_id=${userId} AND provider='snaptrade' LIMIT 1`;saved=rows[0]??null}catch{}
+ return c.json({
+  snaptrade:{configured:snapTradeConfigured(c.env),ownerAuthorized:isSnapTradeOwner(c.env,userId),lastSyncedAt:saved?.synced_at??null,connectionCount:saved?.snapshot?.connectionCount??0,accountCount:saved?.snapshot?.accountCount??0},
+  valuedge:{server:"https://valuedge.app/mcp/market-data",oauthTokenConfigured:Boolean(c.env.VALUEDGE_MCP_ACCESS_TOKEN),note:"ChatGPT's ValuEdge authorization is separate from Orchestrator's app authorization."}
+ });
+});
+app.post("/api/integrations/snaptrade/portal",async c=>{
+ const userId=c.get("userId");
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured as Cloudflare Worker secrets."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured for this Orchestrator user."},403);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const broker=body?.broker;
+ if(broker!=="WEALTHSIMPLE"&&broker!=="MOOMOO")return c.json({error:"Choose WEALTHSIMPLE or MOOMOO."},400);
+ try{return c.json(await createSnapTradePortal(c.env,broker))}catch{return c.json({error:"Could not create a SnapTrade connection portal. Verify the Personal API key and broker access."},502)}
+});
+app.post("/api/integrations/snaptrade/sync",async c=>{
+ const userId=c.get("userId");
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured as Cloudflare Worker secrets."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured for this Orchestrator user."},403);
+ try{
+  const snapshot=await fetchSnapTradeSnapshot(c.env);
+  const sql=neon(c.env.DATABASE_URL);
+  await sql`INSERT INTO brokerage_sync_snapshots(user_id,provider,snapshot,synced_at) VALUES(${userId},'snaptrade',${JSON.stringify(snapshot)}::jsonb,now()) ON CONFLICT(user_id,provider) DO UPDATE SET snapshot=EXCLUDED.snapshot,synced_at=now()`;
+  return c.json({ok:true,syncedAt:snapshot.fetchedAt,connectionCount:snapshot.connectionCount,accountCount:snapshot.accountCount,snapshot});
+ }catch(error){return c.json({error:error instanceof Error?error.message:"SnapTrade sync failed"},502)}
+});
+app.get("/api/integrations/snaptrade/snapshot",async c=>{
+ const userId=c.get("userId");
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured for this Orchestrator user."},403);
+ const sql=neon(c.env.DATABASE_URL);
+ try{const rows=await sql`SELECT snapshot,synced_at FROM brokerage_sync_snapshots WHERE user_id=${userId} AND provider='snaptrade' LIMIT 1`;return c.json(rows[0]??{snapshot:null,synced_at:null})}
+ catch{return c.json({error:"Brokerage snapshot table is not ready. Apply migration 0002_investing_integrations.sql."},503)}
+});
+app.post("/api/investing/scan",async c=>{
+ const userId=c.get("userId");
+ try{
+  const result=await runValuEdgeMarketScan(c.env);
+  const sql=neon(c.env.DATABASE_URL);
+  await sql`INSERT INTO market_scan_runs(user_id,provider,result) VALUES(${userId},'valuedge_mcp',${JSON.stringify(result)}::jsonb)`;
+  return c.json({ok:true,result});
+ }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge market scan failed"},502)}
+});
+app.get("/api/investing/scan/latest",async c=>{
+ const sql=neon(c.env.DATABASE_URL);
+ try{const rows=await sql`SELECT id,result,created_at FROM market_scan_runs WHERE user_id=${c.get("userId")} ORDER BY created_at DESC LIMIT 1`;return c.json(rows[0]??{result:null,created_at:null})}
+ catch{return c.json({error:"Market scan table is not ready. Apply migration 0002_investing_integrations.sql."},503)}
+});
+
 app.get("/api/me",c=>c.json({userId:c.get("userId")}));
 app.post("/api/files/:product",async c=>{const product=c.req.param("product");if(!/^[a-z0-9-]{2,40}$/.test(product))return c.json({error:"Invalid product key"},400);const contentType=c.req.header("content-type")??"application/octet-stream";const body=await c.req.arrayBuffer();if(body.byteLength===0||body.byteLength>10*1024*1024)return c.json({error:"File must be between 1 byte and 10 MB"},413);const key=product+"/users/"+c.get("userId")+"/"+crypto.randomUUID();await c.env.ASSETS.put(key,body,{httpMetadata:{contentType}});return c.json({key,size:body.byteLength,contentType},201)});
 app.get("/api/files/:product/*",async c=>{const key=c.req.param("*");if(!key||key.includes(".."))return c.json({error:"Invalid file key"},400);const object=await c.env.ASSETS.get(c.req.param("product")+"/users/"+c.get("userId")+"/"+key);if(!object)return c.json({error:"Not found"},404);return new Response(object.body,{headers:{"Content-Type":object.httpMetadata?.contentType??"application/octet-stream","Cache-Control":"private, no-store"}})});
