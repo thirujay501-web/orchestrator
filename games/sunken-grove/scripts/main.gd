@@ -179,6 +179,7 @@ func _on_connected_to_server() -> void:
 	_set_status("Connected · loading shared grove")
 	rpc_id(1, "request_roster")
 	rpc_id(1, "request_class_change", _pending_class_id)
+	_send_account_token_to_host()
 
 func _on_connection_failed() -> void:
 	multiplayer.multiplayer_peer = null
@@ -204,13 +205,14 @@ func _on_peer_connected(peer_id: int) -> void:
 	_set_status("Player %d joined · %d / %d connected" % [peer_id, avatars.size(), MAX_PLAYERS])
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_save_peer_character(peer_id)
 	_remove_avatar(peer_id)
 	if multiplayer.is_server():
 		rpc("despawn_avatar", peer_id)
 		attack_cooldowns.erase(peer_id)
 		player_xp.erase(peer_id)
 		player_kills.erase(peer_id)
-		_save_peer_character(peer_id)
 		DedicatedAccounts.forget_peer(peer_id)
 		player_health.erase(peer_id)
 		class_by_peer.erase(peer_id)
