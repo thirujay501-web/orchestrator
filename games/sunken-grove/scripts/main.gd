@@ -22,6 +22,7 @@ var autosave_clock := 0.0
 var account_email_input: LineEdit
 var account_password_input: LineEdit
 var account_status_label: Label
+var restored_character: Dictionary = {}
 var enemy_clock := 0.0
 var status_label: Label
 var address_input: LineEdit
@@ -185,6 +186,8 @@ func _spawn_avatar(peer_id: int) -> void:
 		player_kills[peer_id] = 0
 	if not player_health.has(peer_id):
 		player_health[peer_id] = 100
+	if peer_id == multiplayer.get_unique_id() and not restored_character.is_empty():
+		_apply_character_save(restored_character)
 
 func _remove_avatar(peer_id: int) -> void:
 	if avatars.has(peer_id):
@@ -512,7 +515,10 @@ func receive_hint(message: String) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func receive_health(value: int) -> void:
+	var local_id := multiplayer.get_unique_id()
+	player_health[local_id] = value
 	_update_health_ui(value)
+	_save_local_character()
 
 func _build_world() -> void:
 	var environment := WorldEnvironment.new()
@@ -745,13 +751,18 @@ func _on_save_status_changed(ok: bool, message: String) -> void:
 		account_status_label.text = message
 
 func _on_character_loaded(data: Dictionary) -> void:
+	restored_character = data.duplicate(true)
+	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	_apply_character_save(restored_character)
+
+func _apply_character_save(data: Dictionary) -> void:
 	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
 	if avatars.has(local_id):
 		var avatar: GrovePlayer = avatars[local_id]
 		avatar.global_position = Vector3(float(data.get("position_x", 0.0)), 0.1, float(data.get("position_z", 8.0)))
 	player_xp[local_id] = (int(data.get("level", 1)) - 1) * 100 + int(data.get("xp", 0))
 	player_health[local_id] = int(data.get("health", 100))
-	player_kills[local_id] = 3 if bool(data.get("stalker_defeated", false)) else 0
+	player_kills[local_id] = clampi(int(data.get("kills", 0)), 0, QUEST_KILLS)
 	quest_complete = str(data.get("quest_state", "available")) == "complete"
 	_update_health_ui(int(player_health[local_id]))
 	_update_quest_ui()
