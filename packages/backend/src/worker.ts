@@ -4,6 +4,7 @@ import { neon } from "@neondatabase/serverless";
 import { createAuth } from "./auth";
 import type { Env } from "./env";
 import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
+import { runHistoricalBacktest } from "./paper-backtest.js";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
 app.use("*",async(c,next)=>{const origins=c.env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:o=>o&&origins.includes(o)?o:"",allowMethods:["GET","POST","PUT","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization"],credentials:true})(c,next)});
@@ -17,6 +18,16 @@ app.put("/api/wealth/paper",async c=>{
   try { await savePaperSettings(c.env,c.get("userId"),body); }
   catch { return c.json({error:"Could not save settings; check inputs and database configuration"},400); }
   return c.json({ok:true});
+});
+app.post("/api/wealth/paper/backtest",async c=>{
+  let body:unknown;
+  try { body=await c.req.json(); } catch { return c.json({error:"Invalid JSON"},400); }
+  try {
+    if(!body || typeof body!=="object") return c.json({error:"Invalid backtest request"},400);
+    const b=body as {startingCash?:unknown;barsBySymbol?:unknown;feeBps?:unknown;slippageBps?:unknown};
+    const result=runHistoricalBacktest({startingCash:b.startingCash as number,barsBySymbol:b.barsBySymbol as Parameters<typeof runHistoricalBacktest>[0]["barsBySymbol"],feeBps:b.feeBps as number|undefined,slippageBps:b.slippageBps as number|undefined});
+    return c.json(result);
+  } catch(error) { return c.json({error:error instanceof Error?error.message:"Backtest failed"},400); }
 });
 app.get("/api/me",c=>c.json({userId:c.get("userId")}));
 app.post("/api/files/:product",async c=>{const product=c.req.param("product");if(!/^[a-z0-9-]{2,40}$/.test(product))return c.json({error:"Invalid product key"},400);const contentType=c.req.header("content-type")??"application/octet-stream";const body=await c.req.arrayBuffer();if(body.byteLength===0||body.byteLength>10*1024*1024)return c.json({error:"File must be between 1 byte and 10 MB"},413);const key=product+"/users/"+c.get("userId")+"/"+crypto.randomUUID();await c.env.ASSETS.put(key,body,{httpMetadata:{contentType}});return c.json({key,size:body.byteLength,contentType},201)});
