@@ -19,7 +19,7 @@ export async function GET() {
       headers: { Authorization: `Bearer ${secret}` }, cache: "no-store",
     });
     const price = await response.json().catch(() => ({}));
-    if (!response.ok || !price.active || !price.recurring) return { key, configured: false, message: "Price is missing, inactive or not recurring." };
+    if (!response.ok || !price.active || !price.recurring || price.currency !== "cad") return { key, configured: false, message: "Price must be active, recurring and denominated in CAD." };
     const product = typeof price.product === "object" ? price.product : null;
     return {
       key,
