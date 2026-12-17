@@ -4,6 +4,7 @@ class_name SupabaseBackend
 signal auth_status_changed(ready: bool, message: String)
 signal character_loaded(data: Dictionary)
 signal save_status_changed(ok: bool, message: String)
+signal inventory_loaded(data: Dictionary)
 
 const SUPABASE_URL := "https://xgpmbwifqufseshnzaen.supabase.co"
 const SUPABASE_KEY := "sb_publishable_xheHOvcw6FPNNsOIdZYdOQ_Zrte06BO"
@@ -134,9 +135,23 @@ func _on_request_completed(result: int, response_code: int, body: PackedByteArra
 				_pending_character["kills"] = int(progress.get("kills", 0))
 			else:
 				_pending_character["kills"] = 0
+			_load_inventory()
+		"load_inventory":
+			var inventory_rows: Array = parsed if parsed is Array else []
+			var inventory_data := {"items": {}, "equipment": {"weapon": "training_blade", "armor": "trail_leathers"}, "gold": 100, "class_id": "warrior"}
+			for row in inventory_rows:
+				var item_key := str(row.get("item_key", ""))
+				if item_key == "wallet_equipment":
+					var metadata: Dictionary = row.get("metadata", {})
+					inventory_data["equipment"] = {"weapon": str(metadata.get("weapon", "training_blade")), "armor": str(metadata.get("armor", "trail_leathers"))}
+					inventory_data["gold"] = int(metadata.get("gold", row.get("quantity", 100)))
+					inventory_data["class_id"] = str(metadata.get("class_id", "warrior"))
+				else:
+					inventory_data["items"][item_key] = int(row.get("quantity", 0))
+			inventory_loaded.emit(inventory_data)
 			character_loaded.emit(_pending_character)
-			auth_status_changed.emit(true, "Cloud character and quest progress loaded.")
-		"save_character", "save_quest":
+			auth_status_changed.emit(true, "Cloud character, quest and inventory loaded.")
+		"save_character", "save_quest", "save_inventory":
 			save_status_changed.emit(true, "Character and quest progress saved to cloud.")
 		"logout":
 			auth_status_changed.emit(false, "Signed out.")
@@ -157,6 +172,20 @@ func _accept_session(data: Dictionary) -> void:
 
 func _load_quest_progress() -> void:
 	_send("rest/v1/rpg_quest_progress?select=progress,status&quest_key=eq.clear_the_grove&limit=1", HTTPClient.METHOD_GET, null, true, "load_quest")
+
+func load_inventory() -> void:
+	if user_id.is_empty():
+		return
+	_send("rest/v1/rpg_inventory?select=item_key,quantity,metadata", HTTPClient.METHOD_GET, null, true, "load_inventory")
+
+func save_inventory(items: Dictionary, equipment: Dictionary, gold: int, class_id: String) -> void:
+	if user_id.is_empty() or access_token.is_empty():
+		return
+	var wallet := {"weapon": str(equipment.get("weapon", "training_blade")), "armor": str(equipment.get("armor", "trail_leathers")), "class_id": class_id, "gold": clampi(gold, 0, 2000000000)}
+	var rows: Array = [{"user_id": user_id, "item_key": "wallet_equipment", "quantity": clampi(gold, 0, 2000000000), "metadata": wallet}]
+	for item_key in items.keys():
+		rows.append({"user_id": user_id, "item_key": str(item_key), "quantity": clampi(int(items[item_key]), 0, 9999), "metadata": {}})
+	_send("rest/v1/rpg_inventory?on_conflict=user_id,item_key", HTTPClient.METHOD_POST, rows, true, "save_inventory", ["Prefer: resolution=merge-duplicates,return=minimal"])
 
 func _create_default_character() -> void:
 	var payload := {"user_id": user_id, "name": "Wanderer", "level": 1, "xp": 0, "health": 100, "position_x": 0.0, "position_z": 8.0, "quest_state": "available", "stalker_defeated": false}
