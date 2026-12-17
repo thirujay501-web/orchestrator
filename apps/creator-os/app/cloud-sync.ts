@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
+import {
+  acknowledgeInternalChanges,
+  loadInternalStore,
+  queueInternalChange,
+  readInternalOutbox,
+  saveInternalStore,
+  type PendingChange,
+} from "./internal-store";
 
 export type RecordItem = {
   id: string;
@@ -29,6 +37,15 @@ const APP_KEYS: Record<string, string> = {
   automations: "business",
 };
 
+function readLegacySnapshot(initialStore: Store): Store {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? { ...initialStore, ...JSON.parse(raw) } : initialStore;
+  } catch {
+    return initialStore;
+  }
+}
+
 export function useCloudSync(initialStore: Store) {
   const supabase = useMemo(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -40,33 +57,48 @@ export function useCloudSync(initialStore: Store) {
   const [user, setUser] = useState<User | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState(supabase ? "Checking sign-in…" : "Supabase environment variables missing");
+  const [status, setStatus] = useState("Starting internal storage…");
   const [message, setMessage] = useState("");
+  const [pendingCount, setPendingCount] = useState(0);
 
+  // Internal storage loads first and remains usable even if Supabase is unavailable.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setRecords({ ...initialStore, ...JSON.parse(raw) });
-    } catch {
-      setMessage("Local backup could not be read.");
-    }
-    setLoaded(true);
+    let active = true;
+    void (async () => {
+      const internal = await loadInternalStore();
+      const snapshot = internal ?? readLegacySnapshot(initialStore);
+      if (!active) return;
+      setRecords({ ...initialStore, ...snapshot });
+      setStatus("Internal storage active · offline-ready");
+      setLoaded(true);
+    })();
+    return () => { active = false; };
   }, [initialStore]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!loaded) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
+    catch { setMessage("IndexedDB is the primary local copy; browser localStorage is full or unavailable."); }
+    void saveInternalStore(records);
+  }, [records, loaded]);
+
+  useEffect(() => {
+    if (!supabase) {
+      setStatus("Internal storage active · cloud not configured");
+      return;
+    }
     let active = true;
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
-      if (error) setMessage(error.message);
+      if (error) setMessage("Cloud sign-in check failed. Internal storage remains available.");
       setUser(data.session?.user ?? null);
-      if (!data.session?.user) setStatus("Sign in required");
+      if (!data.session?.user) setStatus("Internal storage active · sign-in optional");
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (!session?.user) {
         setWorkspaceId(null);
-        setStatus("Sign in required");
+        setStatus("Internal storage active · signed out");
       }
     });
     return () => {
@@ -75,78 +107,77 @@ export function useCloudSync(initialStore: Store) {
     };
   }, [supabase]);
 
-  useEffect(() => {
-    if (!loaded) return;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch {
-      setMessage("Local backup could not be saved.");
+  const flushPending = useCallback(async () => {
+    if (!user || !workspaceId || !navigator.onLine) return;
+    const pending = await readInternalOutbox();
+    setPendingCount(pending.length);
+    if (!pending.length) {
+      setStatus("Internal + cloud storage synced");
+      return;
     }
-  }, [records, loaded]);
+    const recordsToSync = pending
+      .filter((change): change is Extract<PendingChange, { kind: "upsert" }> => change.kind === "upsert")
+      .map((change) => ({
+        id: change.record.id,
+        module: change.module,
+        title: change.record.title,
+        detail: change.record.detail,
+        status: change.record.status,
+        createdAt: change.record.createdAt,
+      }));
+    const deleteIds = pending.filter((change) => change.kind === "delete").map((change) => change.entityId);
+    try {
+      setStatus("Syncing internal changes to cloud…");
+      const response = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records: recordsToSync, deleteIds }),
+      });
+      if (!response.ok) throw new Error("Cloud sync returned " + response.status);
+      const result = await response.json();
+      await acknowledgeInternalChanges(pending.map((change) => change.entityId));
+      setPendingCount(0);
+      setStatus("Internal + cloud storage synced");
+      setMessage(result.automationDispatch === "delivery_failed_retry_sync"
+        ? "Your data is safe in both stores. Background automation delivery needs a retry."
+        : "Your internal workspace is backed up to your cloud workspace.");
+    } catch {
+      setPendingCount((await readInternalOutbox()).length);
+      setStatus("Internal storage active · cloud retry queued");
+      setMessage("Your changes are safely stored on this device and queued for cloud sync. They will retry when the connection returns.");
+    }
+  }, [user, workspaceId]);
 
+  // Restore the cloud copy, preserve local-only records, then queue missing records for backup.
   useEffect(() => {
-    if (!supabase || !user) return;
+    if (!supabase || !user || !loaded) return;
     let active = true;
-    async function loadCloud() {
-      setStatus("Connecting to cloud database…");
-      setMessage("");
+    async function connectCloud() {
       try {
-        let { data: workspace, error } = await supabase!
+        setStatus("Checking cloud workspace…");
+        const { data: workspace, error: workspaceError } = await supabase!
           .from("workspaces").select("id").eq("owner_id", user!.id).limit(1).maybeSingle();
-        if (error) throw error;
-        if (!workspace) {
+        if (workspaceError) throw workspaceError;
+        let resolvedWorkspace = workspace;
+        if (!resolvedWorkspace) {
           const slug = "personal-" + user!.id.slice(0, 8) + "-" + crypto.randomUUID().slice(0, 8);
           const created = await supabase!.from("workspaces")
             .insert({ name: "Personal workspace", slug, owner_id: user!.id })
             .select("id").single();
           if (created.error) throw created.error;
-          workspace = created.data;
+          resolvedWorkspace = created.data;
         }
-        if (!active) return;
-        setWorkspaceId(workspace.id);
 
         const result = await supabase!.from("app_records")
           .select("id,app_key,record_type,title,data,created_at")
-          .eq("workspace_id", workspace.id).is("deleted_at", null)
+          .eq("workspace_id", resolvedWorkspace.id).is("deleted_at", null)
           .order("created_at", { ascending: true });
         if (result.error) throw result.error;
 
-        if (result.data.length === 0) {
-          let local: Store = initialStore;
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) local = { ...initialStore, ...JSON.parse(raw) };
-          } catch { /* Keep the in-memory backup if parsing fails. */ }
-          const rows = Object.entries(local).flatMap(([module, items]) =>
-            (items ?? []).map((item) => ({
-              id: item.id,
-              workspace_id: workspace.id,
-              app_key: APP_KEYS[module] ?? "business",
-              record_type: module,
-              title: item.title,
-              data: { module, detail: item.detail, status: item.status, createdAt: item.createdAt },
-            }))
-          );
-          if (rows.length) {
-            const response = await fetch("/api/sync", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ records: rows.map((row) => ({
-                id: row.id, module: row.record_type, title: row.title,
-                detail: String(row.data.detail ?? ""), status: String(row.data.status ?? "open"),
-                createdAt: String(row.data.createdAt ?? new Date().toISOString()),
-              })) }),
-            });
-            if (!response.ok) throw new Error("Cloud migration failed (" + response.status + ").");
-          }
-          if (active) {
-            setRecords(local);
-            setStatus("Synced to Supabase");
-            setMessage(rows.length ? "Your browser records were copied to your cloud workspace." : "Cloud workspace connected. New records will sync automatically.");
-          }
-          return;
-        }
-
         const cloud: Store = { ...initialStore };
+        const cloudIds = new Set<string>();
         for (const row of result.data as CloudRow[]) {
+          cloudIds.add(row.id);
           const data = row.data ?? {};
           const module = typeof data.module === "string" ? data.module : row.record_type;
           const item: RecordItem = {
@@ -154,28 +185,69 @@ export function useCloudSync(initialStore: Store) {
             title: row.title,
             detail: typeof data.detail === "string" ? data.detail : "",
             status: typeof data.status === "string" ? data.status : "Saved",
-            createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date(row.created_at).toLocaleDateString(),
+            createdAt: typeof data.createdAt === "string" ? data.createdAt : row.created_at,
           };
           cloud[module] = [...(cloud[module] ?? []), item];
         }
-        if (active) {
-          setRecords(cloud);
-          setStatus("Synced to Supabase");
-          setMessage("Cloud records loaded successfully.");
+
+        const local = (await loadInternalStore()) ?? readLegacySnapshot(initialStore);
+        const pending = await readInternalOutbox();
+        const pendingIds = new Set(pending.map((change) => change.entityId));
+        const merged: Store = { ...cloud };
+        for (const [module, items] of Object.entries(local)) {
+          for (const item of items ?? []) {
+            if (!cloudIds.has(item.id) || pendingIds.has(item.id)) {
+              merged[module] = [...(merged[module] ?? []).filter((entry) => entry.id !== item.id), item];
+              if (!pendingIds.has(item.id) && !cloudIds.has(item.id)) {
+                await queueInternalChange({ entityId: item.id, kind: "upsert", module, record: item, updatedAt: Date.now() });
+              }
+            }
+          }
         }
-      } catch (error) {
+        for (const change of pending) {
+          if (change.kind === "delete") {
+            for (const key of Object.keys(merged)) merged[key] = merged[key].filter((item) => item.id !== change.entityId);
+          } else {
+            merged[change.module] = [...(merged[change.module] ?? []).filter((item) => item.id !== change.entityId), change.record];
+          }
+        }
+
+        if (!active) return;
+        setRecords(merged);
+        setWorkspaceId(resolvedWorkspace.id);
+        setPendingCount((await readInternalOutbox()).length);
+        setStatus("Cloud connected · internal backup active");
+        setMessage("Internal storage stays available if the cloud is interrupted.");
+      } catch {
         if (active) {
-          setStatus("Cloud sync error");
-          setMessage(error instanceof Error ? error.message : "Could not load cloud workspace.");
+          setStatus("Internal storage active · cloud unavailable");
+          setMessage("Cloud connection failed. Your records remain available locally and will sync when the cloud returns.");
         }
       }
     }
-    void loadCloud();
+    void connectCloud();
     return () => { active = false; };
   }, [supabase, user, loaded, initialStore]);
 
+  useEffect(() => {
+    if (!workspaceId || !user) return;
+    void flushPending();
+    const retry = () => { void flushPending(); };
+    window.addEventListener("online", retry);
+    window.addEventListener("focus", retry);
+    const interval = window.setInterval(retry, 30000);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.removeEventListener("focus", retry);
+      window.clearInterval(interval);
+    };
+  }, [workspaceId, user, flushPending]);
+
   const sendSignInLink = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase) {
+      setMessage("Internal storage works without sign-in. Configure Supabase to enable cloud backup.");
+      return;
+    }
     if (!email.trim()) { setMessage("Enter your email address to receive a secure sign-in link."); return; }
     setMessage("");
     const { error } = await supabase.auth.signInWithOtp({
@@ -183,11 +255,11 @@ export function useCloudSync(initialStore: Store) {
       options: { emailRedirectTo: window.location.origin + "/auth/callback?next=/" },
     });
     if (error) {
-      setStatus("Sign-in link could not be sent");
+      setStatus("Internal storage active · sign-in link failed");
       setMessage(error.message);
     } else {
       setStatus("Check your email");
-      setMessage("A secure sign-in link has been sent. Open it in this browser to activate cloud sync.");
+      setMessage("A secure sign-in link has been sent. Your internal workspace remains available.");
     }
   }, [supabase, email]);
 
@@ -198,57 +270,32 @@ export function useCloudSync(initialStore: Store) {
   }, [supabase]);
 
   const addRecord = useCallback(async (module: string, title: string, detail: string, defaultStatus: string) => {
-    const item: RecordItem = { id: crypto.randomUUID(), title, detail, status: defaultStatus, createdAt: new Date().toLocaleDateString() };
+    const item: RecordItem = { id: crypto.randomUUID(), title, detail, status: defaultStatus, createdAt: new Date().toISOString() };
     setRecords((prev) => ({ ...prev, [module]: [...(prev[module] ?? []), item] }));
-    if (supabase && workspaceId && user) {
-      try {
-        const response = await fetch("/api/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ records: [{
-            id: item.id, module, title, detail, status: defaultStatus, createdAt: item.createdAt,
-          }] }),
-        });
-        if (!response.ok) {
-          const result = await response.json().catch(() => ({}));
-          setStatus("Cloud sync error");
-          setMessage("Record saved locally, but cloud sync failed: " + (result.error ?? response.statusText));
-        } else {
-          const result = await response.json();
-          setStatus("Synced to Supabase");
-          if (result.automationDispatch === "delivery_failed_retry_sync") {
-            setMessage("Record synced. Background event delivery failed; retry the sync to dispatch it.");
-          }
-        }
-      } catch {
-        setStatus("Cloud sync error");
-        setMessage("Record saved locally, but the cloud sync endpoint could not be reached.");
-      }
-    }
-  }, [supabase, workspaceId, user]);
+    await queueInternalChange({ entityId: item.id, kind: "upsert", module, record: item, updatedAt: Date.now() });
+    setStatus("Saved internally · cloud backup queued");
+    await flushPending();
+  }, [flushPending]);
 
   const removeRecord = useCallback(async (module: string, id: string) => {
     setRecords((prev) => ({ ...prev, [module]: (prev[module] ?? []).filter((item) => item.id !== id) }));
-    if (supabase && workspaceId && user) {
-      const { error } = await supabase.from("app_records").delete().eq("id", id).eq("workspace_id", workspaceId);
-      if (error) { setStatus("Cloud sync error"); setMessage("Delete did not sync: " + error.message); }
-    }
-  }, [supabase, workspaceId, user]);
+    await queueInternalChange({ entityId: id, kind: "delete", module, updatedAt: Date.now() });
+    setStatus("Deleted internally · cloud update queued");
+    await flushPending();
+  }, [flushPending]);
 
   const updateStatus = useCallback(async (module: string, id: string, nextStatus: string) => {
     const item = records[module]?.find((entry) => entry.id === id);
     if (!item) return;
-    setRecords((prev) => ({ ...prev, [module]: (prev[module] ?? []).map((entry) => entry.id === id ? { ...entry, status: nextStatus } : entry) }));
-    if (supabase && workspaceId && user) {
-      const { error } = await supabase.from("app_records")
-        .update({ data: { module, detail: item.detail, status: nextStatus, createdAt: item.createdAt } })
-        .eq("id", id).eq("workspace_id", workspaceId);
-      if (error) { setStatus("Cloud sync error"); setMessage("Status change did not sync: " + error.message); }
-    }
-  }, [records, supabase, workspaceId, user]);
+    const updated = { ...item, status: nextStatus };
+    setRecords((prev) => ({ ...prev, [module]: (prev[module] ?? []).map((entry) => entry.id === id ? updated : entry) }));
+    await queueInternalChange({ entityId: id, kind: "upsert", module, record: updated, updatedAt: Date.now() });
+    setStatus("Updated internally · cloud backup queued");
+    await flushPending();
+  }, [records, flushPending]);
 
   return {
-    records, setRecords, user, email, setEmail, status, message,
+    records, setRecords, user, email, setEmail, status, message, pendingCount,
     cloudConfigured: Boolean(supabase), sendSignInLink, signOut,
     addRecord, removeRecord, updateStatus,
   };
