@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 
 const appRoot = process.cwd();
-const repoRoot = resolve(appRoot, "../..");
+const legacyZipRoot = resolve(appRoot, "legacy-zips");
 const outputRoot = resolve(appRoot, "public/legacy-apps");
 const projects = [
   { slug: "build-brain-ai-system", archive: "Build Brain AI System.zip" },
@@ -22,12 +22,12 @@ const tempRoot = mkdtempSync(join(tmpdir(), "orchestrator-legacy-prototypes-"));
 try {
   mkdirSync(outputRoot, { recursive: true });
   for (const project of projects) {
-    const archivePath = resolve(repoRoot, project.archive);
+    const archivePath = resolve(legacyZipRoot, project.archive);
     if (!existsSync(archivePath)) throw new Error("Missing legacy source archive: " + project.archive);
     const sourceDir = join(tempRoot, project.slug);
     const outputDir = join(outputRoot, project.slug);
     mkdirSync(sourceDir, { recursive: true });
-    run("unzip", ["-q", archivePath, "-d", sourceDir], repoRoot);
+    run("unzip", ["-q", archivePath, "-d", sourceDir], appRoot);
     if (!existsSync(join(sourceDir, "package.json"))) throw new Error("No package.json in " + project.archive);
     run("npm", ["install", "--no-audit", "--no-fund", "--no-package-lock"], sourceDir);
     run("npm", ["run", "build", "--", "--base=./"], sourceDir);
