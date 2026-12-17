@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type AuditEntry = { id: string; at: string; task: string; outcome: "Completed" | "Failed"; stages: number };
 type Agent = { name: string; role: string; brief: string };
@@ -51,7 +51,7 @@ export default function StudioV2() {
     return data.answer.trim();
   }
 
-  async function runPipeline(event: React.FormEvent<HTMLFormElement>) {
+  async function runPipeline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanTask = task.trim();
     if (!cleanTask || busy) return;
