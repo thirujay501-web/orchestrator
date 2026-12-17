@@ -10,7 +10,7 @@ const SUPABASE_KEY := "sb_publishable_xheHOvcw6FPNNsOIdZYdOQ_Zrte06BO"
 var sessions: Dictionary = {}
 
 func verify_peer(peer_id: int, token: String) -> void:
-	if peer_id <= 1 or token.length() < 100 or token.length() > 8192:
+	if peer_id <= 1 or token.length() < 100 or token.length() > 8192 or sessions.has(peer_id):
 		peer_auth_failed.emit(peer_id, "Invalid account session token.")
 		return
 	var req := HTTPRequest.new()
@@ -78,7 +78,7 @@ func _request_peer(peer_id: int, path: String, method: int, payload: Variant, ac
 			"load_inventory":
 				var rows: Array = parsed if parsed is Array else []
 				var data: Dictionary = _pending_data.get(peer_id, {})
-				var inventory := {"items": {}, "equipment": {"weapon":"training_blade","armor":"trail_leathers"}, "gold":100, "class_id":"warrior"}
+				var inventory := {"items": {}, "equipment": {"weapon":"training_blade","armor":"trail_leathers"}, "gold":100, "class_id":"warrior", "story_flags":{}}
 				for row in rows:
 					var item_key := str(row.get("item_key", ""))
 					if item_key == "wallet_equipment":
@@ -86,6 +86,7 @@ func _request_peer(peer_id: int, path: String, method: int, payload: Variant, ac
 						inventory["equipment"] = {"weapon":str(metadata.get("weapon","training_blade")),"armor":str(metadata.get("armor","trail_leathers"))}
 						inventory["gold"] = int(metadata.get("gold", row.get("quantity",100)))
 						inventory["class_id"] = str(metadata.get("class_id","warrior"))
+						inventory["story_flags"] = metadata.get("story_flags", {})
 					else:
 						inventory["items"][item_key] = int(row.get("quantity",0))
 				data["inventory"] = inventory
@@ -112,7 +113,7 @@ func save_peer(peer_id: int, character: Dictionary, quest_progress: Dictionary, 
 	_request_peer(peer_id, "rest/v1/rpg_quest_progress?on_conflict=user_id,quest_key", HTTPClient.METHOD_POST, quest_row, "save", ["Prefer: resolution=merge-duplicates,return=minimal"])
 	var rows: Array = []
 	var gear: Dictionary = inventory.get("equipment", {})
-	var wallet := {"weapon":str(gear.get("weapon","training_blade")),"armor":str(gear.get("armor","trail_leathers")),"class_id":str(inventory.get("class_id","warrior")),"gold":clampi(int(inventory.get("gold",100)),0,2000000000)}
+	var wallet := {"weapon":str(gear.get("weapon","training_blade")),"armor":str(gear.get("armor","trail_leathers")),"class_id":str(inventory.get("class_id","warrior")),"gold":clampi(int(inventory.get("gold",100)),0,2000000000),"story_flags":inventory.get("story_flags",{})}
 	rows.append({"user_id":user_id,"item_key":"wallet_equipment","quantity":wallet.gold,"metadata":wallet})
 	var items: Dictionary = inventory.get("items", {})
 	for item_key in items.keys():
