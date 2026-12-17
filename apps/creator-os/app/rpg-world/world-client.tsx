@@ -403,7 +403,7 @@ export default function RPGWorldClient() {
     const channel = client.channel("rpg:world:shattered-vale", {
       config: { private: true, broadcast: { self: false }, presence: { key: PLAYER_ID } },
     });
-    channel.on("broadcast", { event: "player-state" }, ({ payload }) => {
+    channel.on("broadcast", { event: "player-state" }, ({ payload }: { payload: GamePlayerPresence }) => {
       if (!payload || payload.id === PLAYER_ID || typeof payload.id !== "string" ||
           typeof payload.name !== "string" || !Number.isFinite(payload.x) ||
           !Number.isFinite(payload.z) || !Number.isFinite(payload.yaw)) return;
@@ -411,11 +411,11 @@ export default function RPGWorldClient() {
     });
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState();
-      const activeIds = new Set(Object.values(state).flatMap(entries => entries.map((entry: any) => entry.id).filter((id: unknown): id is string => typeof id === "string")));
+      const activeIds = new Set(Object.values(state).flatMap((entries: unknown) => (Array.isArray(entries) ? entries : []).map((entry: { id?: unknown }) => entry.id).filter((id: unknown): id is string => typeof id === "string")));
       for (const id of remoteRef.current.keys()) if (!activeIds.has(id)) remoteRef.current.delete(id);
       setOnline(Object.keys(state).length || 1);
     });
-    channel.subscribe(async status => {
+    channel.subscribe(async (status: string) => {
       if (status === "SUBSCRIBED") {
         setMultiplayer("Secure shared world · authenticated");
         await channel.track({ id: PLAYER_ID, userId: cloudUserId, name: playerNameRef.current, online_at: new Date().toISOString() });
