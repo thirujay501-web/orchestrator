@@ -26,11 +26,17 @@ async function snapRequest<T>(env: Env, path: string, method = "GET", body?: Jso
   if (!snapTradeConfigured(env)) throw new Error("SnapTrade credentials are not configured on the backend Worker.");
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const query = new URLSearchParams({ clientId: env.SNAPTRADE_CLIENT_ID!, timestamp, ...extraQuery }).toString();
-  const payload = canonical({ content: body && Object.keys(body).length ? body : null, path: "/api/v1" + path, query });
+  // SnapTrade's authentication endpoints (including /snapTrade/login) live at
+  // the API host root. Account, connection, symbol and trading endpoints live
+  // under /api/v1. Sign the exact path that is sent on the wire.
+  const isAuthenticationPath = path.startsWith("/snapTrade/");
+  const requestPath = isAuthenticationPath ? path : "/api/v1" + path;
+  const requestUrl = "https://api.snaptrade.com" + requestPath + "?" + query;
+  const payload = canonical({ content: body && Object.keys(body).length ? body : null, path: requestPath, query });
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SNAPTRADE_CONSUMER_KEY!), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
   const signature = base64(new Uint8Array(digest));
-  const response = await fetch(API + path + "?" + query, {
+  const response = await fetch(requestUrl, {
     method,
     headers: { "Signature": signature, "Content-Type": "application/json", "Accept": "application/json" },
     body: body && Object.keys(body).length ? JSON.stringify(body) : undefined
