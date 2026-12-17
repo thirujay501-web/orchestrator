@@ -1,0 +1,105 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+type Holding = { id: string; symbol: string; name: string; shares: number; averageCost: number; currency: "CAD" | "USD" };
+type Candidate = { id: string; symbol: string; thesis: string; catalyst: string; risks: string; price: number; target: number; horizon: string; source: string };
+
+const money = (value: number, currency: string) => new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+
+export default function InvestingTerminal() {
+  const [tab, setTab] = useState<"overview" | "watchlist" | "research" | "positions">("overview");
+  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [watchlist, setWatchlist] = useState<string[]>([]);
+  const [symbol, setSymbol] = useState("");
+  const [name, setName] = useState("");
+  const [shares, setShares] = useState("1");
+  const [cost, setCost] = useState("");
+  const [currency, setCurrency] = useState<"CAD" | "USD">("CAD");
+  const [researchSymbol, setResearchSymbol] = useState("");
+  const [price, setPrice] = useState("");
+  const [target, setTarget] = useState("");
+  const [horizon, setHorizon] = useState("3–5 years");
+  const [thesis, setThesis] = useState("");
+  const [catalyst, setCatalyst] = useState("");
+  const [risks, setRisks] = useState("");
+  const [source, setSource] = useState("");
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("Demo workspace · no brokerage account connected");
+
+  const totalCost = useMemo(() => holdings.reduce((sum, h) => sum + h.shares * h.averageCost, 0), [holdings]);
+  const scenario = Number(price) > 0 && Number(target) > 0 ? (Number(target) / Number(price) - 1) * 100 : null;
+  const addHolding = () => {
+    const ticker = symbol.trim().toUpperCase();
+    if (!ticker || !(Number(shares) > 0) || !(Number(cost) > 0)) return;
+    setHoldings(old => [...old, { id: crypto.randomUUID(), symbol: ticker, name: name.trim() || ticker, shares: Number(shares), averageCost: Number(cost), currency }]);
+    setSymbol(""); setName(""); setShares("1"); setCost("");
+    setNotice("Position added to this device's demo portfolio");
+  };
+  const addWatch = () => {
+    const ticker = symbol.trim().toUpperCase();
+    if (ticker && !watchlist.includes(ticker)) setWatchlist(old => [...old, ticker]);
+    setSymbol("");
+  };
+  const saveResearch = () => {
+    if (!researchSymbol.trim() || !(Number(price) > 0) || !(Number(target) > 0) || !thesis.trim()) return;
+    setCandidates(old => [{ id: crypto.randomUUID(), symbol: researchSymbol.trim().toUpperCase(), thesis: thesis.trim(), catalyst: catalyst.trim(), risks: risks.trim(), price: Number(price), target: Number(target), horizon, source: source.trim() }, ...old]);
+    setNotice("Research scenario saved locally — it is not a verified forecast");
+    setResearchSymbol(""); setPrice(""); setTarget(""); setThesis(""); setCatalyst(""); setRisks(""); setSource("");
+  };
+  const tabs = [{ id: "overview", label: "Overview" }, { id: "positions", label: "Positions" }, { id: "watchlist", label: "Watchlist" }, { id: "research", label: "Opportunity lab" }] as const;
+
+  return <section className="invest-terminal">
+    <div className="invest-head">
+      <div><div className="eyebrow">WEALTH EMPIRE · INVESTING</div><h2>Portfolio & Market Intelligence</h2><p>Wealthsimple-inspired investing workspace with ValuEdge-style portfolio analysis.</p></div>
+      <span className="invest-connection"><i /> Demo mode · brokerage not linked</span>
+    </div>
+    <div className="invest-tabs" role="tablist" aria-label="Investing views">{tabs.map(t => <button key={t.id} className={tab===t.id?"selected":""} onClick={()=>setTab(t.id)} role="tab" aria-selected={tab===t.id}>{t.label}</button>)}</div>
+    {tab === "overview" && <>
+      <div className="invest-metrics">
+        <article><span>Tracked positions</span><strong>{holdings.length}</strong><small>Manually entered · not synced</small></article>
+        <article><span>Cost basis entered</span><strong>{money(totalCost,"CAD")}</strong><small>Mixed currencies are not converted</small></article>
+        <article><span>Watchlist symbols</span><strong>{watchlist.length}</strong><small>Saved on this device</small></article>
+        <article><span>Research scenarios</span><strong>{candidates.length}</strong><small>Not analyst price targets</small></article>
+      </div>
+      <div className="invest-grid">
+        <article className="invest-card"><div className="invest-card-head"><div><h3>Portfolio snapshot</h3><p>Your holdings and cost basis at a glance</p></div><button onClick={()=>setTab("positions")}>View positions ↗</button></div>
+          {holdings.length ? <div className="invest-table">{holdings.slice(0,5).map(h=><div className="invest-row" key={h.id}><div><b>{h.symbol}</b><small>{h.name}</small></div><span>{h.shares} shares</span><strong>{money(h.shares*h.averageCost,h.currency)}</strong></div>)}</div> : <div className="invest-empty"><b>Your portfolio starts here</b><p>Add positions manually or connect a supported brokerage when an authorized integration is available.</p><button onClick={()=>setTab("positions")}>Add a position</button></div>}
+        </article>
+        <article className="invest-card"><div className="invest-card-head"><div><h3>Market opportunity scanner</h3><p>Research workflow, not a live signal feed</p></div><span className="invest-pill">Evidence first</span></div>
+          <div className="scanner-steps"><div><b>01</b><span>Screen fundamentals, growth and valuation</span></div><div><b>02</b><span>Check filings, catalysts and dilution risk</span></div><div><b>03</b><span>Stress-test bear, base and bull scenarios</span></div><div><b>04</b><span>Compare expected return with downside</span></div></div>
+          <button className="invest-primary" onClick={()=>setTab("research")}>Open opportunity lab</button>
+        </article>
+      </div>
+      <div className="invest-disclaimer"><b>Data status</b><p>{notice}. Prices, balances, holdings and market rankings are not live. The interface will not invent a “best buy” or display fabricated 1,000% predictions.</p></div>
+    </>}
+    {tab === "positions" && <div className="invest-card">
+      <div className="invest-card-head"><div><h3>Positions</h3><p>Manual portfolio ledger · cost basis only until market-price data is connected</p></div><span className="invest-pill">{holdings.length} assets</span></div>
+      <div className="invest-form-grid">
+        <label>Symbol<input value={symbol} onChange={e=>setSymbol(e.target.value)} placeholder="e.g. VFV" /></label><label>Company / fund<input value={name} onChange={e=>setName(e.target.value)} placeholder="Optional name" /></label><label>Shares<input type="number" min="0" step="any" value={shares} onChange={e=>setShares(e.target.value)} /></label><label>Average cost<input type="number" min="0" step="any" value={cost} onChange={e=>setCost(e.target.value)} placeholder="0.00" /></label><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value as "CAD"|"USD")}><option>CAD</option><option>USD</option></select></label><button className="invest-primary" onClick={addHolding}>Add position</button>
+      </div>
+      {holdings.length ? <div className="invest-table">{holdings.map(h=><div className="invest-row" key={h.id}><div><b>{h.symbol}</b><small>{h.name}</small></div><span>{h.shares} shares</span><strong>{money(h.shares*h.averageCost,h.currency)}</strong><button className="invest-remove" onClick={()=>setHoldings(old=>old.filter(x=>x.id!==h.id))}>Remove</button></div>)}</div> : <p className="invest-muted">No positions yet. Add one above to build a local portfolio ledger.</p>}
+    </div>}
+    {tab === "watchlist" && <div className="invest-card"><div className="invest-card-head"><div><h3>Watchlist</h3><p>Track symbols you want to research. Quotes are not connected.</p></div></div>
+      <div className="invest-form-grid"><label>Symbol<input value={symbol} onChange={e=>setSymbol(e.target.value)} placeholder="e.g. SHOP.TO" /></label><button className="invest-primary" onClick={addWatch}>Add to watchlist</button></div>
+      {watchlist.length ? <div className="invest-chip-list">{watchlist.map(t=><span key={t}>{t}<button aria-label={"Remove "+t} onClick={()=>setWatchlist(old=>old.filter(x=>x!==t))}>×</button></span>)}</div> : <p className="invest-muted">No watchlist symbols saved yet.</p>}
+    </div>}
+    {tab === "research" && <div className="invest-research-layout">
+      <article className="invest-card"><div className="invest-card-head"><div><h3>Build an investment scenario</h3><p>Enter source-backed inputs; Orchestrator calculates the scenario, not a prediction.</p></div></div>
+        <div className="invest-form-grid"><label>Symbol<input value={researchSymbol} onChange={e=>setResearchSymbol(e.target.value)} placeholder="Ticker" /></label><label>Current price<input type="number" min="0" step="any" value={price} onChange={e=>setPrice(e.target.value)} placeholder="Price in quote currency" /></label><label>Scenario target<input type="number" min="0" step="any" value={target} onChange={e=>setTarget(e.target.value)} placeholder="Your researched target" /></label><label>Time horizon<select value={horizon} onChange={e=>setHorizon(e.target.value)}><option>Under 1 year</option><option>1–3 years</option><option>3–5 years</option><option>5+ years</option></select></label></div>
+        <label className="invest-wide-label">Investment thesis<textarea value={thesis} onChange={e=>setThesis(e.target.value)} placeholder="What is the business, why could it grow, and what evidence supports that?" rows={3}/></label>
+        <label className="invest-wide-label">Catalysts<textarea value={catalyst} onChange={e=>setCatalyst(e.target.value)} placeholder="Product launches, market expansion, regulatory changes, profitability milestones..." rows={2}/></label>
+        <label className="invest-wide-label">Risks / thesis breakers<textarea value={risks} onChange={e=>setRisks(e.target.value)} placeholder="Dilution, debt, cash burn, competition, valuation, execution, liquidity..." rows={2}/></label>
+        <label className="invest-wide-label">Sources and as-of date<input value={source} onChange={e=>setSource(e.target.value)} placeholder="Paste filing / investor presentation / reputable research URL and date" /></label>
+        {scenario !== null && <div className="scenario-result"><span>Calculated upside / downside scenario</span><strong>{scenario>=0?"+":""}{scenario.toFixed(1)}%</strong><small>From {money(Number(price),"USD")} to {money(Number(target),"USD")} in the same quote currency. Change the currency context in your source notes if needed.</small>{scenario>=1000 && <em>Extreme bull-case scenario — independently validate every assumption.</em>}</div>}
+        <button className="invest-primary" onClick={saveResearch} disabled={!researchSymbol.trim()||!(Number(price)>0)||!(Number(target)>0)||!thesis.trim()}>Save research scenario</button>
+      </article>
+      <aside className="invest-card"><h3>What would a 1,000% gain require?</h3><p className="invest-muted">A 1,000% gain means the investment grows to 11 times its starting value (not merely 10 times).</p><div className="ten-bagger"><strong>11×</strong><span>starting price / value</span></div><p className="invest-muted">This is an extreme speculative outcome, not a normal target. Require a credible addressable market, defensible advantage, financing runway, realistic margins, manageable dilution and valuation support.</p><div className="invest-warning"><b>Never rank a stock as “best buy” solely because it has a huge upside target.</b><p>Check the probability of permanent loss, liquidity, volatility, share issuance and whether the target depends on unrealistic assumptions.</p></div></aside>
+      <article className="invest-card invest-full"><div className="invest-card-head"><div><h3>Saved research scenarios</h3><p>{candidates.length} saved locally · user-entered assumptions</p></div></div>
+        {candidates.length ? candidates.map(c=><div className="saved-scenario" key={c.id}><div><b>{c.symbol}</b><small>{c.horizon} · {c.source||"No source attached"}</small></div><strong>{((c.target/c.price-1)*100)>=0?"+":""}{((c.target/c.price-1)*100).toFixed(1)}%</strong><p>{c.thesis}</p><p><b>Catalysts:</b> {c.catalyst||"Not supplied"} · <b>Risks:</b> {c.risks||"Not supplied"}</p><button className="invest-remove" onClick={()=>setCandidates(old=>old.filter(x=>x.id!==c.id))}>Delete scenario</button></div>) : <p className="invest-muted">No scenarios saved. Create one using source-backed assumptions above.</p>}
+      </article>
+    </div>}
+    <div className="invest-footnote">Inspired by common portfolio-dashboard patterns; not affiliated with or a copy of Wealthsimple. ValuEdge brokerage sync is not connected here. No orders are routed and no investment advice is generated.</div>
+  </section>;
+}
