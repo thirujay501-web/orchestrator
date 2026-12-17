@@ -24,6 +24,7 @@ var account_password_input: LineEdit
 var account_status_label: Label
 var restored_character: Dictionary = {}
 var class_select: OptionButton
+var class_hud_select: OptionButton
 var class_label: Label
 var class_by_peer: Dictionary = {}
 var class_resource: Dictionary = {}
@@ -902,6 +903,16 @@ func _build_lobby() -> void:
 	skill_label = Label.new()
 	skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(skill_label)
+	class_hud_select = OptionButton.new()
+	for class_id in ["warrior", "mage", "rogue", "dragon_lord", "paladin", "necromancer", "ranger", "soulweaver"]:
+		var class_data: Dictionary = ClassData.get_class(class_id)
+		class_hud_select.add_item("%s · Lv %d" % [class_data.name, int(class_data.unlock)])
+		class_hud_select.set_item_metadata(class_hud_select.item_count - 1, class_id)
+	hud_stack.add_child(class_hud_select)
+	var change_class_button := Button.new()
+	change_class_button.text = "Change class (trainer unlocks apply)"
+	change_class_button.pressed.connect(_apply_selected_class)
+	hud_stack.add_child(change_class_button)
 	hint_label = Label.new()
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(hint_label)
@@ -1001,9 +1012,10 @@ func _save_local_character() -> void:
 	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")), story_flags_by_peer.get(local_id, story_flags))
 
 func _apply_selected_class() -> void:
-	if class_select == null:
+	var picker: OptionButton = class_hud_select if multiplayer.multiplayer_peer != null else class_select
+	if picker == null:
 		return
-	var class_id := str(class_select.get_item_metadata(class_select.selected))
+	var class_id := str(picker.get_item_metadata(picker.selected))
 	if multiplayer.multiplayer_peer == null:
 		if is_instance_valid(class_label):
 			class_label.text = "Class selected: %s · host or join to begin" % ClassData.get_class(class_id).name
@@ -1044,6 +1056,7 @@ func sync_class_change(peer_id: int, class_id: String) -> void:
 	if avatars.has(peer_id):
 		(avatars[peer_id] as GrovePlayer).set_class_visual(class_id)
 	if peer_id == multiplayer.get_unique_id():
+		_select_class_in_picker(class_id)
 		_update_class_ui()
 
 @rpc("authority", "call_remote", "reliable")
@@ -1052,6 +1065,7 @@ func receive_class_change(class_id: String) -> void:
 	class_by_peer[peer_id] = class_id
 	if avatars.has(peer_id):
 		(avatars[peer_id] as GrovePlayer).set_class_visual(class_id)
+	_select_class_in_picker(class_id)
 	_update_class_ui()
 
 func _update_class_ui() -> void:
@@ -1573,3 +1587,13 @@ func receive_resource(value: int) -> void:
 	var peer_id := multiplayer.get_unique_id()
 	class_resource[peer_id] = clampf(float(value), 0.0, 100.0)
 	_update_class_ui()
+
+
+func _select_class_in_picker(class_id: String) -> void:
+	for picker in [class_select, class_hud_select]:
+		if not is_instance_valid(picker):
+			continue
+		for index in range(picker.item_count):
+			if str(picker.get_item_metadata(index)) == class_id:
+				picker.select(index)
+				break
