@@ -37,3 +37,26 @@ The SnapTrade client ID and consumer key come from the SnapTrade Commercial dash
 - SnapTrade's free Build tier is for development/testing and supports up to five brokerage connections. Commercial production Launch pricing currently starts at USD $100/month plus applicable connected-user charges. Check https://snaptrade.com/pricing before launch.
 - Crypto.com is not included in the SnapTrade brokerage list in this app. Its exchange market-data and private account APIs require a separate integration.
 - No real brokerage account has been connected or tested by this code change. Test with SnapTrade Sandbox first, then use the user's own brokerage login through the hosted portal.
+
+
+## Trading support (guarded equity orders)
+
+The Wealth Terminal now includes a confirmed equity order ticket for BUY and SELL orders using SnapTrade's commercial API.
+
+- New and existing brokerage connections are sent through the hosted portal with `connectionType: "trade-if-available"`.
+- Existing read-only connections must be re-authorized using their connection ID before trading is permitted.
+- The server checks that the selected investment account belongs to the signed-in Orchestrator user and that its associated SnapTrade connection is active and has `type: "trade"`.
+- The order API accepts equity Market, Limit, Stop and StopLimit orders with Day, GTC, FOK or IOC duration.
+- The UI presents a review step and requires a separate authorization checkbox and confirmation click for each order.
+- No automatic trading, scheduled orders, options, short selling or crypto orders are enabled.
+- The API is disabled by default. Set `SNAPTRADE_TRADING_ENABLED=true` only after SnapTrade has approved the commercial account for trading and sandbox testing has passed. Keep it false otherwise.
+- SnapTrade and the connected broker determine order acceptance, execution, fees and fill status. A successful submission is not proof of a fill.
+- Market orders have no guaranteed price. Limit gross calculations exclude commissions, fees, FX and slippage. The current ticket does not show a broker-supplied order-impact preview.
+
+Relevant SnapTrade references:
+- Trading workflow: https://docs.snaptrade.com/docs/trading-with-snaptrade
+- Order confirmation requirements: https://docs.snaptrade.com/docs/order-impact-and-confirmation
+- Trading connection permissions: https://docs.snaptrade.com/reference/Authentication/Authentication_loginSnapTradeUser
+- Place equity order: https://docs.snaptrade.com/reference/Trading/Trading_placeForceOrder
+
+Do not enable production trading merely because the UI is present. First validate the complete flow with a SnapTrade Sandbox account and confirm institution-specific trading support.
