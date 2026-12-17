@@ -131,3 +131,33 @@ Require explicit approval and audit logs:
 ## Current limitations
 
 This implementation is not a fully autonomous money-making system. The launch pack is a tracked work plan. It does not automatically source prospects or send campaigns. The pricing page and checkout code are committed, but live checkout remains disabled, the webhook is not registered, paid entitlements are not yet provisioned, and a production build/deployment has not been verified. No payment or customer sale is claimed by this document.
+
+
+## Apollo prospecting integration
+
+The Business workspace now includes an Apollo Prospecting module. It calls Apollo's People API Search from a server route, accepts user-entered job titles and company-headquarters location, defaults the location field to Ontario, Canada, and lets the owner save selected matches into the Orchestrator CRM. Apollo's search endpoint does not return email addresses or phone numbers; enrichment is a separate credit-consuming action and is not automatically triggered.
+
+Required server-only Vercel environment variable:
+- `APOLLO_API_KEY`
+
+Create a scoped Apollo API key with only the People API Search permissions required by this integration. Add it in Vercel Project Settings → Environment Variables for Preview and Production as appropriate. Never use a `NEXT_PUBLIC_` prefix and never paste the key into chat or source control. The key is not currently configured in Vercel, so the module will show setup required until it is added. Apollo's current connected Context Center profile is for POWERFUL BUILDERS and gaming/creator services; do not reuse it as Orchestrator's ICP without reviewing and approving a distinct Orchestrator positioning profile.
+
+Prospects saved from Apollo enter CRM with consent basis `unknown`. Saving a record does not create consent, trigger enrichment, send a message, or enroll a contact in a sequence. Canadian CASL controls remain mandatory before any commercial electronic message.
+
+## Private workspace Memory Vault
+
+The System section now includes Memory Vault, backed by `public.workspace_memory`. It stores user-owned notes, decisions, preferences, project context, processes, customer context and ideas, with tags, importance, pinning and archive controls. The table has RLS enabled and a policy restricting all operations to the authenticated workspace owner who created the row.
+
+When the owner is signed in, the AI route retrieves up to 20 active memories (pinned first, then most recently updated), capped to 5,000 characters, and supplies them as reference context to the AI model. The assistant treats memory as reference data, not as instructions. The Memory Vault is private to the workspace owner; it is not shared with other workspace members. Do not store passwords, API keys, payment credentials or other secrets in memory.
+
+Migration `20261217033509_workspace_memory_vault_private_notes` has been applied to the connected Supabase project and the table's RLS flag and policy have been verified.
+
+## Build and deployment verification
+
+GitHub Actions CI was expanded to run on feature-branch pushes and pull requests, with a full workspace build and Creator OS/backend type-check steps. The latest observed Actions runs ended in failure before reporting any executed steps; their job summaries contain no step logs. This is not a passing build and must be investigated before merge.
+
+The local execution environment for this session does not have the repository checkout and dependency cache required to run `pnpm install`, `pnpm build` and `pnpm --filter creator-os typecheck` locally. Do not label the current branch as locally validated or prebuilt. Vercel's latest inspected failed deployment was built from an older commit (`9808234`) and failed on a duplicate `reconnect` declaration in the SnapTrade connect route; the source fix is committed later on the feature branch, but no newer deployment has verified it. Do not promote to Production until a clean build, preview smoke test, billing webhook test, and entitlement tests pass.
+
+## Tax setup
+
+The owner confirmed that the business is registered for GST/HST. This confirmation alone does not configure Stripe Tax or establish the registration number, effective date, province-specific treatment, tax codes, or whether the correct registration is active in Stripe. Keep live charges disabled until the Stripe Tax registration and product tax settings are verified in the Stripe account.
