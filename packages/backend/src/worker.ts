@@ -155,17 +155,17 @@ app.get("/api/integrations/snaptrade/snapshot",async c=>{
  catch{return c.json({error:"Brokerage snapshot table is not ready. Apply migration 0002_investing_integrations.sql."},503)}
 });
 app.post("/api/investing/scan",async c=>{
- const userId=c.get("userId");
+ const userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
  try{
   const accessToken=await getValuEdgeAccessToken(c.env,sql,userId);
   const result=await runValuEdgeMarketScan(c.env,accessToken);
-  const sql=neon(c.env.DATABASE_URL);
   await sql`INSERT INTO market_scan_runs(user_id,provider,result) VALUES(${userId},'valuedge_mcp',${JSON.stringify(result)}::jsonb)`;
   return c.json({ok:true,result});
  }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge market scan failed"},502)}
 });
 
 app.post("/api/investing/backtests/preview",async c=>{
+ const userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
  let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
  const symbol=typeof body.symbol==="string"?body.symbol.trim().toUpperCase():"";
  const years=Number(body.lookbackYears);
@@ -173,7 +173,7 @@ app.post("/api/investing/backtests/preview",async c=>{
  try{
   const accessToken=await getValuEdgeAccessToken(c.env,sql,userId);
   const prepared=await previewValuEdgeBacktest(c.env,symbol,years as 3|5|10,accessToken);
-  const id=crypto.randomUUID(),userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
+  const id=crypto.randomUUID();
   await sql`INSERT INTO valuedge_backtest_previews(id,user_id,symbol,config,strategy,preview_fingerprint,request_id,preview) VALUES(${id},${userId},${symbol},${JSON.stringify(prepared.config)}::jsonb,${JSON.stringify(prepared.strategy)}::jsonb,${prepared.previewFingerprint},${prepared.requestId},${JSON.stringify(prepared.preview)}::jsonb)`;
   return c.json({previewId:id,symbol,lookbackYears:years,preview:prepared.preview,expiresInMinutes:120});
  }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge backtest preview failed"},502)}
