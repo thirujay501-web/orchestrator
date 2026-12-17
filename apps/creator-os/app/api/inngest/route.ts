@@ -1,6 +1,6 @@
 import { serve } from "inngest/next";
 import { createClient } from "@supabase/supabase-js";
-import { inngest } from "../../../../lib/inngest/client";
+import { inngest } from "../../../lib/inngest/client";
 
 export const runtime = "nodejs";
 
