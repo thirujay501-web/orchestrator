@@ -8,6 +8,7 @@ import DecisionGuides from "./decision-guides";
 import StockResearch from "./stock-research";
 import HREssayStudio from "./hr-studio";
 import BusinessJourney from "./business-journey";
+import RevenueEngine from "./revenue-engine";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
 import ProjectLibrary from "./project-library";
@@ -162,6 +163,7 @@ export default function Home() {
       {cloudMessage && !user && <p role="status" style={{ margin: "6px 28px 0", color: "var(--muted, #87909f)", fontSize: 13 }}>{cloudMessage}</p>}
       {active === "overview" ? <div className="dashboard-content"><div className="welcome-row"><div><div className="eyebrow">YOUR COMMAND CENTRE</div><h1>Orchestrator is ready.</h1><p>Manage your projects, content, business operations and workflows from one workspace.</p></div><button className="button-primary" onClick={() => navigate("integrations")}>＋ View connections</button></div>
         <div className="stat-grid">{statValues.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className="stat-icon">{stat.icon}</span></div><div className="stat-value">{stat.value}</div><div className="stat-note">{stat.note}</div></article>)}</div>
+        <RevenueEngine />
         <BusinessJourney records={records} addRecord={addRecord} onNavigate={navigate} />
         <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">11 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Website social connections</strong><p>{websiteConnectionCount === null ? "Sign in to check website OAuth connections. vidIQ connections are separate." : websiteConnectionCount === 0 ? "No website OAuth accounts connected yet. Your vidIQ accounts remain separate." : `${websiteConnectionCount} website OAuth account${websiteConnectionCount === 1 ? "" : "s"} connected.`}</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
