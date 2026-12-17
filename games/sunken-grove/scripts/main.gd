@@ -326,7 +326,6 @@ func _server_attack(peer_id: int) -> void:
 		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
 		_send_hint(peer_id, "%s defeated · +%d XP" % [enemy.name, 50 if best_id == 103 else 25])
 		if int(player_kills[peer_id]) >= QUEST_KILLS:
-			quest_complete = true
 			_send_hint(peer_id, "Quest complete: clear the grove · return to the shrine")
 		_broadcast_player_progress(peer_id)
 		rpc("enemy_defeated", best_id)
@@ -341,10 +340,11 @@ func _server_interact(peer_id: int) -> void:
 	if avatar.global_position.distance_to(Vector3(0, 0, -18)) > 7.0:
 		_send_hint(peer_id, "Find the Wayfarer's Shrine to turn in your quest")
 		return
-	if quest_complete:
+	if int(player_kills.get(peer_id, 0)) >= QUEST_KILLS:
 		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + 100
 		player_kills[peer_id] = 0
-		quest_complete = false
+		if peer_id == multiplayer.get_unique_id():
+			quest_complete = false
 		_broadcast_player_progress(peer_id)
 		_send_hint(peer_id, "Shrine blessing received · +100 bonus XP · the grove stirs again")
 	else:
@@ -387,7 +387,7 @@ func _set_hint(message: String) -> void:
 		hint_label.text = message
 
 func _broadcast_player_progress(peer_id: int) -> void:
-	var data := {"xp": int(player_xp.get(peer_id, 0)), "kills": int(player_kills.get(peer_id, 0)), "complete": quest_complete}
+	var data := {"xp": int(player_xp.get(peer_id, 0)), "kills": int(player_kills.get(peer_id, 0)), "complete": int(player_kills.get(peer_id, 0)) >= QUEST_KILLS}
 	if peer_id == multiplayer.get_unique_id():
 		_receive_progress(data)
 	else:
@@ -756,6 +756,10 @@ func _on_character_loaded(data: Dictionary) -> void:
 	_apply_character_save(restored_character)
 
 func _apply_character_save(data: Dictionary) -> void:
+	if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+		if is_instance_valid(account_status_label):
+			account_status_label.text = "Account signed in. Guest cloud saves activate after dedicated-server account verification."
+		return
 	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
 	if avatars.has(local_id):
 		var avatar: GrovePlayer = avatars[local_id]
@@ -768,6 +772,8 @@ func _apply_character_save(data: Dictionary) -> void:
 	_update_quest_ui()
 
 func _save_local_character() -> void:
+	if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+		return
 	if CloudSave.user_id.is_empty():
 		return
 	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
