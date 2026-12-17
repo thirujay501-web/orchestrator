@@ -18,6 +18,12 @@ export default function StockResearch({ records, addRecord, removeRecord, onNavi
   const [ticker,setTicker]=useState("");
   const [thesis,setThesis]=useState("");
   const [risk,setRisk]=useState("");
+  const [netProfit,setNetProfit]=useState("0");
+  const realizedNetProfit=Math.max(0,Number(netProfit)||0);
+  const reinvestAmount=Math.round(realizedNetProfit*50)/100;
+  const bmoReserveAmount=Math.round((realizedNetProfit-reinvestAmount)*100)/100;
+  const formatCAD=(value:number)=>new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(value);
+  const saveProfitAllocation=()=>{if(realizedNetProfit>0){addRecord("wealth","Profit allocation · "+formatCAD(realizedNetProfit),"Realized net profit: "+formatCAD(realizedNetProfit)+". 50% reinvestment allocation: "+formatCAD(reinvestAmount)+". 50% BMO non-registered reserve: "+formatCAD(bmoReserveAmount)+". Planning ledger only; no trade, bank transfer or payout was executed.");}};
   const [horizon,setHorizon]=useState("3–5 years");
   const [watch,setWatch]=useState("");
   const saveCompare=()=>{ if(a.trim()&&b.trim()) { addRecord("wealth",`Compare ${a.trim().toUpperCase()} vs ${b.trim().toUpperCase()}`,`Framework: ${kind}. Horizon: ${horizon}. Research notes: ${notes.trim()||"Not entered"}. Compare using the checklist: business quality, revenue growth, margins, free cash flow, balance sheet, valuation, competitive advantage, dilution, risks and catalysts. No live quote or verified financial figures included.`); setNotes(""); }};
@@ -53,6 +59,19 @@ export default function StockResearch({ records, addRecord, removeRecord, onNavi
       ].map(([t,d])=><div key={t} style={{border:"1px solid var(--border)",borderRadius:12,padding:12}}><strong>{t}</strong><p style={{fontSize:12,color:"var(--muted)",marginBottom:0}}>{d}</p></div>)}</div>
     </article>
     <article className="surface" style={{padding:18}}><div className="eyebrow">04 · VALUEDGE DATA WORKFLOW</div><h3>What connected brokerage data can help with</h3><ol style={{paddingLeft:20,lineHeight:1.8,fontSize:13}}><li>Account balances and saved position snapshots, with original currencies preserved.</li><li>Portfolio concentration and valuation coverage for the priced subset.</li><li>Recorded cash dividends and imported transactions, noting that history may be incomplete.</li><li>Position-level cost-basis coverage where the provider has supplied it.</li><li>Review of data freshness and last successful sync before relying on a report.</li></ol><p className="page-subtitle">ValuEdge analysis is based on saved snapshots and cached prices; it is not live order status, a complete performance history or trade execution.</p></article>
+    <article className="surface profit-allocation-panel" style={{padding:18}}>
+      <div className="eyebrow">05 · REALIZED PROFIT POLICY · CAD</div>
+      <h3 style={{font:"600 16px 'Space Grotesk'",margin:"6px 0"}}>50 / 50 profit allocation</h3>
+      <p className="page-subtitle">Allocate only positive realized net profits after fees and your tax provision. Half is assigned to reinvestment capital; half is reserved for your BMO non-registered account.</p>
+      <label style={{display:"grid",gap:7,maxWidth:360,fontSize:11,color:"var(--muted)"}}>Realized net profit (CAD)
+        <input type="number" min="0" step="0.01" value={netProfit} onChange={e=>setNetProfit(e.target.value)} aria-label="Realized net profit in Canadian dollars" style={{width:"100%",padding:11,border:"1px solid var(--border)",borderRadius:9,background:"var(--background)",color:"var(--text)"}}/>
+      </label>
+      <div className="profit-split-grid">
+        <div><span>50% · Reinvest into capital</span><strong>{formatCAD(reinvestAmount)}</strong></div>
+        <div><span>50% · BMO non-registered reserve</span><strong>{formatCAD(bmoReserveAmount)}</strong></div>
+      </div>
+      <div className="profit-allocation-footer"><p>Paper / planning ledger only. No brokerage order, bank transfer or withdrawal is executed. Any future live-trading pilot remains approval-controlled and capped at CAD $100.</p><button className="button-primary" type="button" onClick={saveProfitAllocation} disabled={realizedNetProfit<=0}>Save allocation record</button></div>
+    </article>
     <article className="surface" style={{padding:18}}><div className="section-head"><div><h3>Saved stock research</h3><p>{records.length} saved research item{records.length===1?"":"s"} in your Wealth Empire workspace</p></div></div>{records.length?records.map(r=><div className="record-row" key={r.id}><div className="record-main"><strong>{r.title}</strong><p>{r.detail}</p><small>{r.status} · {r.createdAt}</small></div><button className="delete-record" type="button" onClick={()=>removeRecord("wealth",r.id)}>Delete</button></div>):<p className="page-subtitle">No research saved yet. Start with a comparison or thesis above.</p>}</article>
     <CryptoMarket records={records} addRecord={addRecord} removeRecord={removeRecord} />
     <div className="notice"><strong>Important</strong><p>This is a research and education workspace, not a live quote terminal. Enter source-dated figures and verify them against company filings. No trades are placed and no stock is automatically recommended.</p></div>
