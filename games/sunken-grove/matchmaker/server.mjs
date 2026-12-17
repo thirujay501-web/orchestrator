@@ -18,7 +18,7 @@ function send(res, code, body) {
 function prune() {
   const now = Date.now();
   for (const [id, session] of sessions) {
-    if (now - session.heartbeat > TTL * 1000 || session.players >= session.capacity) sessions.delete(id);
+    if (now - session.heartbeat > TTL * 1000) sessions.delete(id);
   }
 }
 const server = http.createServer(async (req, res) => {
