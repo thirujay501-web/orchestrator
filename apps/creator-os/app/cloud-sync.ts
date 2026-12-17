@@ -203,7 +203,19 @@ export function useCloudSync(initialStore: Store) {
     if (!supabase) return null;
     const { data, error } = await supabase.auth.getSession();
     if (error) { setMessage(error.message); return null; }
-    return data.session?.access_token ?? null;
+    if (!data.session) return null;
+
+    const expiresAt = data.session.expires_at ?? 0;
+    const refreshSoon = expiresAt > 0 && expiresAt <= Math.floor(Date.now() / 1000) + 60;
+    if (refreshSoon) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.error) {
+        setMessage("Your sign-in session expired. Sign in again to reconnect integrations.");
+        return null;
+      }
+      return refreshed.data.session?.access_token ?? null;
+    }
+    return data.session.access_token;
   }, [supabase]);
 
   const signOut = useCallback(async () => {
