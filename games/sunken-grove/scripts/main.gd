@@ -30,6 +30,7 @@ var class_resource: Dictionary = {}
 var skill_cooldowns: Dictionary = {}
 var guard_until: Dictionary = {}
 var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
+var story_flags_by_peer: Dictionary = {}
 var ability_clock := 0.0
 var dedicated_mode := false
 var inventory_by_peer: Dictionary = {}
@@ -223,6 +224,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		DedicatedAccounts.forget_peer(peer_id)
 		player_health.erase(peer_id)
 		class_by_peer.erase(peer_id)
+		story_flags_by_peer.erase(peer_id)
 		class_resource.erase(peer_id)
 		skill_cooldowns.erase(peer_id)
 		guard_until.erase(peer_id)
@@ -251,6 +253,8 @@ func _spawn_avatar(peer_id: int) -> void:
 		player_health[peer_id] = 100
 	if not class_by_peer.has(peer_id):
 		class_by_peer[peer_id] = "warrior"
+	if not story_flags_by_peer.has(peer_id):
+		story_flags_by_peer[peer_id] = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
 	class_resource[peer_id] = 100.0
 	inventory_by_peer[peer_id] = {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}
 	equipment_by_peer[peer_id] = {"weapon": "training_blade", "armor": "trail_leathers"}
@@ -405,8 +409,10 @@ func _server_attack(peer_id: int) -> void:
 		enemies[best_id] = enemy
 		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (250 if best_id == 104 else (50 if best_id == 103 else 25))
 		if best_id == 104:
-			story_flags["grave_secret"] = true
-			story_flags["spirit_bond"] = true
+			var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+			flags["grave_secret"] = true
+			flags["spirit_bond"] = true
+			story_flags_by_peer[peer_id] = flags
 		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
 		gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 0)) + (35 if best_id == 104 else 12)
 		var drops: Dictionary = inventory_by_peer.get(peer_id, {})
@@ -435,11 +441,15 @@ func _server_interact(peer_id: int) -> void:
 		_send_hint(peer_id, "Returned to the Sunken Grove")
 		return
 	if avatar.global_position.distance_to(Vector3(30, 0, 24)) < 7.0:
-		story_flags["dawn_vow"] = true
+		var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+		flags["dawn_vow"] = true
+		story_flags_by_peer[peer_id] = flags
 		_send_hint(peer_id, "Elder Mara: The old watch still stands. Prove your courage. Paladin path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(26, 0, 30)) < 7.0:
-		story_flags["wyrm_oath"] = true
+		var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+		flags["wyrm_oath"] = true
+		story_flags_by_peer[peer_id] = flags
 		_send_hint(peer_id, "Scout Ilyra: Follow the ember marks beyond the watchtower. Dragon Lord path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(36, 0, 27)) < 7.0:
@@ -938,7 +948,7 @@ func _save_local_character() -> void:
 	var avatar: GrovePlayer = avatars[local_id]
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
-	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")), story_flags)
+	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")), story_flags_by_peer.get(local_id, story_flags))
 
 func _apply_selected_class() -> void:
 	if class_select == null:
@@ -965,7 +975,7 @@ func _server_select_class(peer_id: int, class_id: String) -> void:
 	if not avatars.has(peer_id) or not ClassData.CLASSES.has(class_id):
 		return
 	var level := int(player_xp.get(peer_id, 0) / 100) + 1
-	if not ClassData.is_unlocked(class_id, level, story_flags):
+	if not ClassData.is_unlocked(class_id, level, story_flags_by_peer.get(peer_id, {})):
 		_send_hint(peer_id, "That class is still locked · progress its story quest")
 		return
 	class_by_peer[peer_id] = class_id
@@ -1258,7 +1268,7 @@ func _server_shop_purchase(peer_id: int) -> void:
 
 
 func _broadcast_inventory(peer_id: int) -> void:
-	var data := {"items": inventory_by_peer.get(peer_id, {}), "equipment": equipment_by_peer.get(peer_id, {}), "gold": int(gold_by_peer.get(peer_id, 100)), "class_id": str(class_by_peer.get(peer_id, "warrior"))}
+	var data := {"items": inventory_by_peer.get(peer_id, {}), "equipment": equipment_by_peer.get(peer_id, {}), "gold": int(gold_by_peer.get(peer_id, 100)), "class_id": str(class_by_peer.get(peer_id, "warrior")), "story_flags": story_flags_by_peer.get(peer_id, {})}
 	if peer_id == multiplayer.get_unique_id():
 		_apply_inventory_data(data)
 		_save_local_character()
@@ -1276,6 +1286,7 @@ func _apply_inventory_data(data: Dictionary) -> void:
 	gold_by_peer[peer_id] = int(data.get("gold", 100))
 	class_by_peer[peer_id] = str(data.get("class_id", class_by_peer.get(peer_id, "warrior")))
 	story_flags = data.get("story_flags", story_flags)
+	story_flags_by_peer[peer_id] = story_flags.duplicate(true)
 	_update_inventory_ui()
 	_update_class_ui()
 
@@ -1331,6 +1342,7 @@ func _on_remote_character_loaded(peer_id: int, data: Dictionary) -> void:
 	var class_id := str(inventory_data.get("class_id", "warrior"))
 	class_by_peer[peer_id] = class_id if ClassData.CLASSES.has(class_id) else "warrior"
 	story_flags = inventory_data.get("story_flags", story_flags)
+	story_flags_by_peer[peer_id] = story_flags.duplicate(true)
 	avatar.set_class_visual(str(class_by_peer[peer_id]))
 	rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
 	rpc_id(peer_id, "receive_progress", {"xp":int(player_xp[peer_id]),"kills":int(player_kills[peer_id]),"complete":int(player_kills[peer_id]) >= QUEST_KILLS})
@@ -1346,11 +1358,11 @@ func _save_peer_character(peer_id: int) -> void:
 	var xp := int(player_xp.get(peer_id, 0))
 	var character := {"name":"Wanderer","level":clampi(int(xp / 100) + 1,1,1000),"xp":clampi(xp % 100,0,99),"health":clampi(int(player_health.get(peer_id,100)),0,100),"position_x":clampf(avatar.global_position.x,-10000.0,10000.0),"position_z":clampf(avatar.global_position.z,-10000.0,10000.0),"quest_state":"complete" if int(player_kills.get(peer_id,0)) >= QUEST_KILLS else "active","stalker_defeated":int(player_kills.get(peer_id,0)) >= QUEST_KILLS}
 	var quest := {"kills":clampi(int(player_kills.get(peer_id,0)),0,QUEST_KILLS)}
-	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior")),"story_flags":story_flags.duplicate(true)}
+	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior")),"story_flags":story_flags_by_peer.get(peer_id, {}).duplicate(true)}
 	if peer_id == 1:
 		if not CloudSave.user_id.is_empty():
 			CloudSave.save_character("Wanderer",int(character.level),xp,int(character.health),avatar.global_position,int(quest.kills))
-			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id),story_flags)
+			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id),story_flags_by_peer.get(peer_id, {}))
 	else:
 		DedicatedAccounts.save_peer(peer_id,character,quest,inventory)
 
