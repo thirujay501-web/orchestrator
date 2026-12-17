@@ -92,9 +92,12 @@ export default function RevenueEngine() {
           Start a tracked launch workflow for offer validation, pricing, sales setup, lead pipeline, approved outreach, onboarding and profit measurement. This first release creates an actionable work plan; it does not invent leads, send messages, spend money or claim sales.
         </p>
       </div>
-      <button className="button-primary" type="button" onClick={launch} disabled={busy}>
-        {busy ? "Starting workflow…" : "▶ Launch revenue workflow"}
-      </button>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <a href="/pricing" className="text-link">View public pricing ↗</a>
+        <button className="button-primary" type="button" onClick={launch} disabled={busy}>
+          {busy ? "Starting workflow…" : "▶ Launch revenue workflow"}
+        </button>
+      </div>
     </div>
     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
       <span className="status ready">Approval-gated</span>
