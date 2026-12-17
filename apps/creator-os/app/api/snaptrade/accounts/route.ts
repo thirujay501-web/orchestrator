@@ -26,7 +26,13 @@ export async function GET() {
             userId,
             userSecret,
           });
-          positions = result.data ?? [];
+          const positionPayload: unknown = result.data;
+          if (Array.isArray(positionPayload)) {
+            positions = positionPayload;
+          } else if (positionPayload && typeof positionPayload === "object" && "positions" in positionPayload) {
+            const nestedPositions = (positionPayload as { positions?: unknown }).positions;
+            positions = Array.isArray(nestedPositions) ? nestedPositions : [];
+          }
         } catch {
           // Preserve account visibility if an institution temporarily withholds positions.
         }
