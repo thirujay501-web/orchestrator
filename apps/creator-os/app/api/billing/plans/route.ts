@@ -4,9 +4,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PLAN_ENV = {
-  starter: "STRIPE_PRICE_ID_STARTER",
-  growth: "STRIPE_PRICE_ID_GROWTH",
-  scale: "STRIPE_PRICE_ID_SCALE",
+  creator: "STRIPE_PRICE_CREATOR_PRO_CAD",
+  business: "STRIPE_PRICE_BUSINESS_PRO_CAD",
+  factory: "STRIPE_PRICE_FACTORY_PRO_CAD",
+  wealth: "STRIPE_PRICE_WEALTH_PRO_CAD",
+  property: "STRIPE_PRICE_PROPERTY_PRO_CAD",
 } as const;
 
 export async function GET() {
