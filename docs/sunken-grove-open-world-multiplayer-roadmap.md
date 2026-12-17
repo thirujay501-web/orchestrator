@@ -37,7 +37,8 @@ Next acceptance steps:
 **Greybox content now present:**
 - Sunken Grove hub, Wayfarer's Shrine and Old Watchtower.
 - Mossfall settlement with five simple buildings, campfire and Elder Mara, Scout Ilyra and Tovin the Smith.
-- Drowned Hollow cave entrance, enclosed Sunken Court boss arena with collision-backed walls and pillars, rune-lit corners, separated entry point and Hollow Regent encounter.
+- Drowned Hollow cave entrance gated behind the first guardian quest, enclosed Sunken Court boss arena with collision-backed walls and pillars, rune-lit corners, separated entry point and Hollow Regent encounter.
+- First chapter progression: three guardian kills → shrine turn-in and dungeon unlock → Hollow Regent defeat and chapter completion. Unlock flags are saved with the character inventory metadata.
 - Connected Emberfall Highlands and Ashen Coast greybox regions.
 - Cinderfang, Basalt Brute, Salt Wraith and Drowned Marauder.
 - Timed Blight Warden world event in Emberfall.
