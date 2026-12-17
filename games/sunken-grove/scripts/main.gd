@@ -13,6 +13,9 @@ var enemies: Dictionary = {}
 var attack_cooldowns: Dictionary = {}
 var player_xp: Dictionary = {}
 var player_kills: Dictionary = {}
+var player_health: Dictionary = {}
+var enemy_attack_timers: Dictionary = {}
+var health_label: Label
 var snapshot_clock := 0.0
 var world_clock := 0.0
 var enemy_clock := 0.0
@@ -150,6 +153,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		attack_cooldowns.erase(peer_id)
 		player_xp.erase(peer_id)
 		player_kills.erase(peer_id)
+		player_health.erase(peer_id)
 		_set_status("Player left · %d connected" % avatars.size())
 
 func _spawn_avatar(peer_id: int) -> void:
@@ -165,6 +169,7 @@ func _spawn_avatar(peer_id: int) -> void:
 	pending_inputs[peer_id] = {"axis": Vector2.ZERO, "jump": false, "sprint": false}
 	player_xp[peer_id] = 0
 	player_kills[peer_id] = 0
+	player_health[peer_id] = 100
 
 func _remove_avatar(peer_id: int) -> void:
 	if avatars.has(peer_id):
@@ -207,6 +212,59 @@ func _spawn_enemy(enemy_id: int, enemy_name: String, at: Vector3, health: int) -
 	root.add_child(marker)
 	add_child(root)
 	enemies[enemy_id] = {"node": root, "name": enemy_name, "hp": health, "max_hp": health, "marker": marker, "respawn": 0.0}
+
+
+func _simulate_enemies(delta: float) -> void:
+	for raw_id in enemies.keys():
+		var enemy_id := int(raw_id)
+		var enemy: Dictionary = enemies[enemy_id]
+		if int(enemy.hp) <= 0:
+			continue
+		var node: Node3D = enemy.node
+		var closest_peer := -1
+		var closest_distance := 18.0
+		for player_key in avatars.keys():
+			var peer_id := int(player_key)
+			var avatar: GrovePlayer = avatars[peer_id]
+			var distance := node.global_position.distance_to(avatar.global_position)
+			if distance < closest_distance:
+				closest_distance = distance
+				closest_peer = peer_id
+		if closest_peer == -1:
+			continue
+		var target: GrovePlayer = avatars[closest_peer]
+		var offset := target.global_position - node.global_position
+		if closest_distance > 1.65:
+			var direction := Vector3(offset.x, 0.0, offset.z).normalized()
+			node.position += direction * 2.1 * delta
+			node.look_at(Vector3(target.global_position.x, node.global_position.y, target.global_position.z))
+		else:
+			var now := Time.get_ticks_msec() / 1000.0
+			var timer_key := str(enemy_id) + ":" + str(closest_peer)
+			if now - float(enemy_attack_timers.get(timer_key, 0.0)) >= 1.5:
+				enemy_attack_timers[timer_key] = now
+				player_health[closest_peer] = max(0, int(player_health.get(closest_peer, 100)) - 15)
+				var hp := int(player_health[closest_peer])
+				var message := "A " + str(enemy.name) + " hit you · " + str(hp) + " / 100 health"
+				if closest_peer == multiplayer.get_unique_id():
+					_set_hint(message)
+					_update_health_ui(hp)
+				else:
+					rpc_id(closest_peer, "receive_hint", message)
+					rpc_id(closest_peer, "receive_health", hp)
+				if hp <= 0:
+					player_health[closest_peer] = 100
+					target.global_position = Vector3(0, 0.1, 8)
+					if closest_peer == multiplayer.get_unique_id():
+						_set_hint("You fell in battle · returned to the shrine")
+						_update_health_ui(100)
+					else:
+						rpc_id(closest_peer, "receive_hint", "You fell in battle · returned to the shrine")
+						rpc_id(closest_peer, "receive_health", 100)
+
+func _update_health_ui(value: int) -> void:
+	if is_instance_valid(health_label):
+		health_label.text = "VITALITY · " + str(value) + " / 100"
 
 func _server_attack(peer_id: int) -> void:
 	if not multiplayer.is_server() or not avatars.has(peer_id):
@@ -283,7 +341,7 @@ func _broadcast_enemy_state() -> void:
 				enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 				enemies[enemy_id] = enemy
 				rpc("enemy_respawned", enemy_id, int(enemy.hp))
-		state.append({"id": enemy_id, "hp": int(enemy.hp), "max": int(enemy.max_hp)})
+		state.append({"id": enemy_id, "hp": int(enemy.hp), "max": int(enemy.max_hp), "p": enemy.node.position, "visible": enemy.node.visible})
 	rpc("enemy_state", state)
 
 func _send_enemy_roster(peer_id: int) -> void:
@@ -375,6 +433,8 @@ func enemy_state(state: Array) -> void:
 		if enemies.has(enemy_id):
 			var enemy: Dictionary = enemies[enemy_id]
 			enemy.hp = int(entry.hp)
+			enemy.node.position = entry.get("p", enemy.node.position)
+			enemy.node.visible = entry.get("visible", enemy.hp > 0)
 			enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 			enemy.node.visible = enemy.hp > 0
 			enemies[enemy_id] = enemy
@@ -407,6 +467,10 @@ func enemy_respawned(enemy_id: int, hp: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func receive_hint(message: String) -> void:
 	_set_hint(message)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_health(value: int) -> void:
+	_update_health_ui(value)
 
 func _build_world() -> void:
 	var environment := WorldEnvironment.new()
@@ -577,6 +641,9 @@ func _build_lobby() -> void:
 	hud_layer.add_child(hud_panel)
 	var hud_stack := VBoxContainer.new()
 	hud_panel.add_child(hud_stack)
+	health_label = Label.new()
+	health_label.text = "VITALITY · 100 / 100"
+	hud_stack.add_child(health_label)
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(quest_label)
