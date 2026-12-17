@@ -56,7 +56,7 @@ Next acceptance steps:
 - Warrior, Mage and Rogue starting classes, plus Dragon Lord, Paladin, Necromancer, Ranger, Soulweaver, DeathKnight, Ninja, Pirate, Technomancer, DragonSlayer, Guardian and DragonRider advanced paths.
 - Dragon Lord, Paladin, Necromancer, Ranger and Soulweaver advanced paths.
 - Four abilities per class, resource costs, cooldowns and class-specific roles.
-- Class movement tuning and visual tint; basic procedural locomotion and attack motion.
+- Class movement tuning and visual tint; procedural locomotion and attack motion; class-coloured armour pieces and distinct staff, bow, polearm, dagger, mace and blade silhouettes.
 - Class weapons, armor mitigation, gold, moss bark, iron shards, healing tonics and a forge crafting recipe.
 - Enemy drops and class/story unlock flags.
 - The opening quest now counts only Grove Stalker, Mossfang and Hollow Sentinel defeats; boss and expansion-region kills cannot skip the first-region objective.
@@ -104,7 +104,7 @@ Next acceptance steps:
 
 ## 6. Production art, animation, music and sound
 
-**Current status:** the project uses original procedural greybox geometry, primitive characters and a first procedural locomotion/attack animation pass. This is not production art.
+**Current status:** the project uses original procedural greybox geometry, an improved primitive character rig with class-specific weapon silhouettes, and a first procedural locomotion/attack animation pass. An original production art/animation/audio bible is now in `games/sunken-grove/ART_BIBLE.md`. This is not production art or a finished soundtrack.
 
 Next acceptance steps:
 - Lock an original visual art bible and character/region style guide.
