@@ -283,7 +283,7 @@ func _spawn_avatar(peer_id: int) -> void:
 	if not class_by_peer.has(peer_id):
 		class_by_peer[peer_id] = "warrior"
 	if not story_flags_by_peer.has(peer_id):
-		story_flags_by_peer[peer_id] = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false}
+		story_flags_by_peer[peer_id] = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false, "drowned_hollow_unlocked": false, "hollow_regent_defeated": false}
 	class_resource[peer_id] = 100.0
 	inventory_by_peer[peer_id] = {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}
 	equipment_by_peer[peer_id] = {"weapon": "training_blade", "armor": "trail_leathers"}
