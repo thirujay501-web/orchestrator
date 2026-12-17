@@ -20,7 +20,9 @@ The ambition is a large, persistent, co-operative world. The six requested works
 
 **Implemented:** Godot project, main scene, player scene, autoloads, headless dedicated server, and a GitHub Actions import/launch workflow.
 
-**Not verified:** The latest GitHub Actions attempts ended before a runner was allocated (runner_id 0 and no job steps). Godot is not installed in the editing environment. No successful import, script parse, launch, gameplay or multiplayer test has been recorded.
+**Additional checks added:** Python resource/autoload/class-contract validation and Node syntax validation for the matchmaker are now part of CI. The resource/class contracts were checked against the current branch and passed. A Godot SceneTree class-catalogue test has also been added to CI.
+
+**Not verified:** The latest GitHub Actions attempts ended before a runner was allocated (runner_id 0 and no job steps). Godot is not installed in the editing environment. No successful Godot import, GDScript parse, launch, gameplay or multiplayer test has been recorded.
 
 Next acceptance steps:
 - Obtain a functioning Godot 4.3+ runtime and run headless editor import.
@@ -35,7 +37,7 @@ Next acceptance steps:
 **Greybox content now present:**
 - Sunken Grove hub, Wayfarer's Shrine and Old Watchtower.
 - Mossfall settlement with five simple buildings, campfire and Elder Mara, Scout Ilyra and Tovin the Smith.
-- Drowned Hollow cave entrance, boss chamber and Hollow Regent encounter.
+- Drowned Hollow cave entrance, enclosed Sunken Court boss arena with collision-backed walls and pillars, rune-lit corners, separated entry point and Hollow Regent encounter.
 - Connected Emberfall Highlands and Ashen Coast greybox regions.
 - Cinderfang, Basalt Brute, Salt Wraith and Drowned Marauder.
 - Timed Blight Warden world event in Emberfall.
@@ -57,6 +59,7 @@ Next acceptance steps:
 - Class movement tuning and visual tint; basic procedural locomotion and attack motion.
 - Class weapons, armor mitigation, gold, moss bark, iron shards, healing tonics and a forge crafting recipe.
 - Enemy drops and class/story unlock flags.
+- The opening quest now counts only Grove Stalker, Mossfang and Hollow Sentinel defeats; boss and expansion-region kills cannot skip the first-region objective.
 
 Next acceptance steps:
 - Balance skills with cooldown, resource, hitbox, stagger, status, range and animation testing.
