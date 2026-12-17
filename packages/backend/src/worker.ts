@@ -6,7 +6,7 @@ import type { Env } from "./env";
 import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
 import { runHistoricalBacktest } from "./paper-backtest.js";
 import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured, searchSnapTradeSymbols, previewSnapTradeBuy, submitSnapTradeCheckedOrder, fetchSnapTradeAccountOrders } from "./snaptrade";
-import { runValuEdgeMarketScan, previewValuEdgeBacktest, runValuEdgeBacktest } from "./valuedge";
+import { runValuEdgeMarketScan, previewValuEdgeBacktest, runValuEdgeBacktest, getValuEdgeQuotes } from "./valuedge";
 import { startValuEdgeOAuth, completeValuEdgeOAuth, getValuEdgeAccessToken } from "./valuedge-oauth";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
@@ -189,6 +189,16 @@ app.get("/api/integrations/snaptrade/snapshot",async c=>{
  try{const rows=await sql`SELECT snapshot,synced_at FROM brokerage_sync_snapshots WHERE user_id=${userId} AND provider='snaptrade' LIMIT 1`;return c.json(rows[0]??{snapshot:null,synced_at:null})}
  catch{return c.json({error:"Brokerage snapshot table is not ready. Apply migration 0002_investing_integrations.sql."},503)}
 });
+
+app.post("/api/investing/quote",async c=>{
+ const userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const symbol=typeof body.symbol==="string"?body.symbol.trim().toUpperCase():"";
+ if(!/^[A-Z0-9][A-Z0-9.\\-/:^=_]{0,31}$/.test(symbol))return c.json({error:"Provide a valid exchange-qualified ticker."},400);
+ try{const accessToken=await getValuEdgeAccessToken(c.env,sql,userId);const quote=await getValuEdgeQuotes(c.env,[symbol],accessToken);return c.json({quote})}
+ catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge quote lookup failed."},502)}
+});
+
 app.post("/api/investing/scan",async c=>{
  const userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
  try{
