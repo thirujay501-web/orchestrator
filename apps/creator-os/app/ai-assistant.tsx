@@ -59,17 +59,17 @@ export default function AiAssistant({ getAccessToken }: { getAccessToken: () => 
       <div className="eyebrow">AI WORKSPACE · MODEL CHOICE</div>
       <h1>AI Assistant</h1>
       <p className="page-subtitle">
-        Gemini is the active Orchestrator assistant for business planning, writing, analysis and workflow design.
+        Gemini is configured for business planning, writing, analysis and workflow design. Availability is confirmed only after a successful request.
       </p>
       <div className="surface" style={{ padding: 22, marginTop: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
             <h2 style={{ margin: 0 }}>Orchestrator Copilot</h2>
             <p style={{ margin: "6px 0 0", color: "var(--muted, #87909f)" }}>
-              Google Gemini via Vercel AI Gateway · $5 project spend cap
+              Google Gemini via Vercel AI Gateway · project budget must be verified in Vercel
             </p>
           </div>
-          <span className="status ready">Gemini active</span>
+          <span className="status pending">Live check required</span>
         </div>
         <label htmlFor="ai-model" style={{ display: "block", marginTop: 20, marginBottom: 7, fontWeight: 600 }}>
           AI model
@@ -126,7 +126,7 @@ export default function AiAssistant({ getAccessToken }: { getAccessToken: () => 
           />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <small style={{ color: "var(--muted, #87909f)" }}>
-              {prompt.length}/2,000 characters · 6 requests/minute and 20/day per running instance
+              {prompt.length}/2,000 characters · best-effort per-user limit: 6/minute and 20/day per instance
             </small>
             <button className="button-primary" type="submit" disabled={busy || !prompt.trim()}>
               {busy ? "Working…" : "Send to AI"}
@@ -137,7 +137,7 @@ export default function AiAssistant({ getAccessToken }: { getAccessToken: () => 
       <div className="notice" style={{ marginTop: 16 }}>
         <strong>Usage and privacy</strong>
         <p>
-          Gemini 2.5 Flash Lite is the only active model for now. It is metered by token through Vercel AI Gateway; the Orchestrator project has a $5 non-renewing spend ceiling. Claude and DeepSeek will remain inactive until their provider credentials are securely installed. The app sends only the conversation messages shown here; it cannot read private workspace records or execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.
+          Gemini 2.5 Flash Lite is the only active model for now. It is metered by token through Vercel AI Gateway; the actual project spend limit must be checked in Vercel before relying on a budget ceiling. Claude and DeepSeek will remain inactive until their provider credentials are securely installed. The app sends only the conversation messages shown here; it cannot read private workspace records or execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.
         </p>
       </div>
     </div>
