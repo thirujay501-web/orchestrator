@@ -99,7 +99,7 @@ app.post("/api/investing/backtests/run",async c=>{
  let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
  const previewId=typeof body.previewId==="string"?body.previewId:"";
  if(!/^[0-9a-f-]{36}$/i.test(previewId))return c.json({error:"Invalid preview ID"},400);
- const userId=c.get("userId"),sql=neon(c.env);
+ const userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
  try{
   const existing=await sql`SELECT id,result,created_at FROM valuedge_backtest_runs WHERE user_id=${userId} AND preview_id=${previewId} LIMIT 1`;
   if(existing.length)return c.json({run:existing[0],reused:true});
@@ -112,7 +112,7 @@ app.post("/api/investing/backtests/run",async c=>{
  }catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge backtest run failed"},502)}
 });
 app.get("/api/investing/backtests",async c=>{
- const sql=neon(c.env);
+ const sql=neon(c.env.DATABASE_URL);
  try{const rows=await sql`SELECT id,preview_id,result,created_at FROM valuedge_backtest_runs WHERE user_id=${c.get("userId")} ORDER BY created_at DESC LIMIT 20`;return c.json({runs:rows})}
  catch{return c.json({error:"Backtest persistence is not ready. Apply migration 0002_investing_integrations.sql."},503)}
 });
