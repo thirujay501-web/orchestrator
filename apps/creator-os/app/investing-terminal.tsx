@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type Holding = { id: string; symbol: string; name: string; shares: number; averageCost: number; currency: "CAD" | "USD" };
 type Candidate = { id: string; symbol: string; thesis: string; catalyst: string; risks: string; price: number; target: number; horizon: string; source: string };
+type LiveCoin = { id:number; name:string; symbol:string; price:number|null; change24h:number|null; marketCap:number|null };
 
 const money = (value: number, currency: string) => new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 
@@ -26,7 +27,11 @@ export default function InvestingTerminal() {
   const [risks, setRisks] = useState("");
   const [source, setSource] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [notice, setNotice] = useState("Demo workspace · no brokerage account connected");
+  const [notice, setNotice] = useState("Manual portfolio ledger · brokerage accounts are not connected");
+  const [liveCoins, setLiveCoins] = useState<LiveCoin[]>([]);
+  const [marketUpdatedAt, setMarketUpdatedAt] = useState<string | null>(null);
+  const [marketError, setMarketError] = useState("");
+  const [marketLoading, setMarketLoading] = useState(true);
 
   useEffect(() => {
     try {
@@ -51,6 +56,22 @@ export default function InvestingTerminal() {
       setNotice("Local browser storage is unavailable; changes may not persist after this session");
     }
   }, [hydrated, holdings, watchlist, candidates]);
+
+  useEffect(() => {
+    let active = true;
+    const loadMarket = async () => {
+      try {
+        const response = await fetch("/api/crypto", { cache: "no-store" });
+        const json = await response.json();
+        if (!response.ok) throw new Error(json.error || "Live crypto market feed unavailable.");
+        if (active) { setLiveCoins((json.coins || []).slice(0, 6)); setMarketUpdatedAt(json.fetchedAt || null); setMarketError(""); }
+      } catch (error) { if (active) setMarketError(error instanceof Error ? error.message : "Live market data unavailable."); }
+      finally { if (active) setMarketLoading(false); }
+    };
+    void loadMarket();
+    const timer = window.setInterval(loadMarket, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   const totalCost = useMemo(() => holdings.reduce((sum, h) => sum + h.shares * h.averageCost, 0), [holdings]);
   const scenario = Number(price) > 0 && Number(target) > 0 ? (Number(target) / Number(price) - 1) * 100 : null;
@@ -96,7 +117,7 @@ export default function InvestingTerminal() {
           <button className="invest-primary" onClick={()=>setTab("research")}>Open opportunity lab</button>
         </article>
       </div>
-      <div className="invest-disclaimer"><b>Data status</b><p>{notice}. Prices, balances, holdings and market rankings are not live. The interface will not invent a “best buy” or display fabricated 1,000% predictions.</p></div>
+      <div className="invest-disclaimer"><b>Data status</b><p>{notice}. Only the crypto market panel above uses a live external feed. Brokerage balances, stock quotes, holdings and orders are not synced. The interface will not invent a “best buy” or display fabricated 1,000% predictions.</p></div>
     </>}
     {tab === "positions" && <div className="invest-card">
       <div className="invest-card-head"><div><h3>Positions</h3><p>Manual portfolio ledger · cost basis only until market-price data is connected</p></div><span className="invest-pill">{holdings.length} assets</span></div>
