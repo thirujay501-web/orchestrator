@@ -7,6 +7,7 @@ type Status={configured:boolean;marketDataConnected:boolean;tradingConnected:boo
 type Scan={provider:string;retrievedAt:string;candidateCount:number;candidates:Candidate[];basis:string;ranking?:string;screens?:{tsx?:{total?:number|null;resultSetComplete?:boolean};us?:{total?:number|null;resultSetComplete?:boolean}}};
 
 export default function ValuEdgeResearch({getAccessToken,onOpenIntegrations}:{getAccessToken:()=>Promise<string|null>;onOpenIntegrations:()=>void}) {
+ function formatMoney(value:number,currency:string|null){try{return new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"USD"}).format(value);}catch{return value.toFixed(2)+" "+(currency||"");}}
  const [status,setStatus]=useState<Status|null>(null);
  const [scan,setScan]=useState<Scan|null>(null);
  const [busy,setBusy]=useState("");
@@ -41,8 +42,8 @@ export default function ValuEdgeResearch({getAccessToken,onOpenIntegrations}:{ge
    <div className="valuedge-results-heading"><strong>{scan.candidateCount} candidates</strong><small>Retrieved {new Date(scan.retrievedAt).toLocaleString()}</small></div>
    {scan.candidates.slice(0,12).map(candidate=><article className="valuedge-candidate" key={candidate.market+"-"+candidate.symbol}>
     <div><strong>{candidate.symbol}</strong><small>{candidate.name||candidate.market} · {candidate.market}</small></div>
-    <div><span>Price</span><strong>{candidate.price===null?"—":new Intl.NumberFormat("en-CA",{style:"currency",currency:candidate.currency||"USD"}).format(candidate.price)}</strong></div>
-    <div><span>Fair value</span><strong>{candidate.fairValue===null?"—":new Intl.NumberFormat("en-CA",{style:"currency",currency:candidate.currency||"USD"}).format(candidate.fairValue)}</strong></div>
+    <div><span>Price</span><strong>{candidate.price===null?"—":formatMoney(candidate.price,candidate.currency)}</strong></div>
+    <div><span>Fair value</span><strong>{candidate.fairValue===null?"—":formatMoney(candidate.fairValue,candidate.currency)}</strong></div>
     <div><span>Opportunity score</span><strong>{candidate.opportunityScore??"—"}</strong></div>
     <p>{candidate.riskFlags?.length?candidate.riskFlags.join(" · "):"No normalized risk flags returned."}</p>
    </article>)}
