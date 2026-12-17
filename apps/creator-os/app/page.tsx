@@ -10,11 +10,14 @@ import HREssayStudio from "./hr-studio";
 import BusinessJourney from "./business-journey";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
+import AppSuggestions from "./app-suggestions";
+import SupplierSourcing from "./supplier-sourcing";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
   { id: "guides", name: "Guides & Intelligence", icon: "▤", group: "WORKSPACE", desc: "Side-by-side comparisons and decision support" },
+  { id: "supplier", name: "Supplier Business", icon: "▣", group: "BUSINESS", desc: "Product sourcing, supplier comparison and profit modelling" },
   { id: "market", name: "Market Research Lab", icon: "⌕", group: "WORKSPACE", desc: "Demand, competitors, trends and opportunity validation" },
   { id: "creator", name: "Creator OS", icon: "◈", group: "WORKSPACE", desc: "Content, sponsorships and creator growth" },
   { id: "video", name: "Video Studio", icon: "▶", group: "WORKSPACE", desc: "Video ideas, clips and production queue" },
@@ -36,6 +39,7 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
   creator: { title: "Content idea", detail: "Platform, format, topic or brief", status: "Idea", action: "Add content" },
   video: { title: "Video / clip", detail: "Source video, hook or editing notes", status: "Queued", action: "Add to queue" },
   social: { title: "Social post", detail: "Caption, platform and publishing notes", status: "Draft", action: "Save draft" },
+  supplier: { title: "Product / supplier opportunity", detail: "Product, supplier, unit cost and sourcing notes", status: "Researching", action: "Save sourcing opportunity" },
   business: { title: "Lead / customer", detail: "Company, contact and next step", status: "New lead", action: "Add record" },
   wealth: { title: "Ticker / research item", detail: "Symbol, asset class or research note", status: "Watchlist", action: "Add to watchlist" },
   hr: { title: "HR essay / research", detail: "Assignment, source or writing note", status: "Draft", action: "Add HR record" },
@@ -48,8 +52,8 @@ const fieldHints: Record<string, { title: string; detail: string; status: string
 
 const initialStore: Store = Object.fromEntries(Object.keys(fieldHints).map((key) => [key, []]));
 
-function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate }: {
-  active: string; records: Store;
+function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, onNavigate, isAuthenticated }: {
+  active: string; records: Store; isAuthenticated: boolean;
   addRecord: (module: string, title: string, detail: string) => void;
   removeRecord: (module: string, id: string) => void;
   updateStatus: (module: string, id: string, status: string) => void;
@@ -61,10 +65,11 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
+  if (active === "supplier") return <section className="module-page"><SupplierSourcing records={records.supplier ?? []} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} isPrivate={isAuthenticated} /></section>;
   if (active === "guides") return <DecisionGuides />;
-  if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
-  if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
-  if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
+  if (active === "market") return <><AppSuggestions active="market" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} /></>;
+  if (active === "wealth") return <section className="module-page"><AppSuggestions active="wealth" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
+  if (active === "hr") return <><AppSuggestions active="hr" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} /><HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} /></>;
   if (active === "integrations") return <section className="module-page">
     <div className="page-heading"><div><div className="eyebrow">SYSTEM</div><h1>Integrations</h1><p>Account connections in ChatGPT are separate from connections inside this website.</p></div></div>
     <div className="integration-grid">
@@ -97,6 +102,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
     <div className="module-hero surface"><div className="module-icon">{module.icon}</div><div><h2>{module.name} workspace</h2><p>Add and manage your own records below. Changes save in this browser and sync after sign-in. External account data is not imported until its provider is properly connected.</p></div></div>
     {active === "creator" && <CreatorGrowthEngine />}
     {active === "business" && <BusinessIntelligence />}
+    <AppSuggestions active={active} records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); onNavigate(target); }} />
     <form className="record-form surface" onSubmit={(event) => { event.preventDefault(); if (title.trim()) { addRecord(active, title.trim(), detail.trim()); setTitle(""); setDetail(""); } }}>
       <h3>{hint.action}</h3><div className="record-fields"><input aria-label={hint.title} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={hint.title} required /><input aria-label={hint.detail} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={hint.detail} /><button className="button-primary" type="submit">{hint.action}</button></div>
     </form>
@@ -144,10 +150,11 @@ export default function Home() {
       {active === "overview" ? <div className="dashboard-content"><div className="welcome-row"><div><div className="eyebrow">YOUR COMMAND CENTRE</div><h1>Orchestrator is ready.</h1><p>Manage your projects, content, business operations and workflows from one workspace.</p></div><button className="button-primary" onClick={() => navigate("integrations")}>＋ View connections</button></div>
         <div className="stat-grid">{statValues.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className="stat-icon">{stat.icon}</span></div><div className="stat-value">{stat.value}</div><div className="stat-note">{stat.note}</div></article>)}</div>
         <BusinessJourney records={records} addRecord={addRecord} onNavigate={navigate} />
-        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">11 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
+        <AppSuggestions active="overview" records={records} onApply={(target, title, detail) => { addRecord(target, title, detail); navigate(target); }} />
+        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).length} modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>HyperPwr, PowerfulGamer30 Instagram and TikTok are linked in ChatGPT.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>{user ? "Your workspace is connected to the cloud." : "Your records are backed up on this device."}</strong><p>{user ? "Changes sync to Supabase while local backup remains enabled." : "Sign in above to enable secure cloud sync across devices."}</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
-      </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} /></div>}
+      </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} isAuthenticated={Boolean(user)} /></div>}
       <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified AI workspace</span><span>Free-first infrastructure <i>·</i> {user ? "Supabase cloud sync" : "Local backup mode"}</span></footer>
     </section>
   </main>;
