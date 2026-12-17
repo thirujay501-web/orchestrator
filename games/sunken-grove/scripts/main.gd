@@ -415,9 +415,14 @@ func _server_attack(peer_id: int) -> void:
 	enemies[best_id] = enemy
 	if int(enemy.hp) == 0:
 		enemy.node.visible = false
-		enemy.respawn = 18.0
+		enemy.respawn = -1.0 if best_id == 105 else 18.0
 		enemies[best_id] = enemy
-		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (250 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25)))
+		if best_id == 105:
+			world_event_active = false
+			world_event_clock = 0.0
+			for participant in avatars.keys():
+				_send_hint(int(participant), "WORLD EVENT COMPLETE · the Emberfall Blight Warden has fallen")
+		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (200 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25)))
 		if best_id == 104:
 			var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 			flags["grave_secret"] = true
@@ -429,8 +434,8 @@ func _server_attack(peer_id: int) -> void:
 		drops["moss_bark"] = int(drops.get("moss_bark", 0)) + (3 if best_id in [104, 105] else 1)
 		drops["iron_shard"] = int(drops.get("iron_shard", 0)) + (2 if best_id == 104 else 1)
 		inventory_by_peer[peer_id] = drops
-		_update_inventory_ui()
-		_send_hint(peer_id, "%s defeated · +%d XP" % [enemy.name, 50 if best_id == 103 else 25])
+		_broadcast_inventory(peer_id)
+		_send_hint(peer_id, "%s defeated · +%d XP" % [enemy.name, 200 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25))])
 		if int(player_kills[peer_id]) >= QUEST_KILLS:
 			_send_hint(peer_id, "Quest complete: clear the grove · return to the shrine")
 		_broadcast_player_progress(peer_id)
@@ -1119,8 +1124,19 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 				world_event_clock = 0.0
 				for participant in avatars.keys():
 					_send_hint(int(participant), "WORLD EVENT COMPLETE · the Emberfall Blight Warden has fallen")
-			player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (50 if best_id == 103 else 25)
+			player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (200 if best_id == 105 else (250 if best_id == 104 else (50 if best_id == 103 else 25)))
+			if best_id == 104:
+				var unlocks: Dictionary = story_flags_by_peer.get(peer_id, {})
+				unlocks["grave_secret"] = true
+				unlocks["spirit_bond"] = true
+				story_flags_by_peer[peer_id] = unlocks
 			player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
+			gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 100)) + (75 if best_id == 105 else (35 if best_id == 104 else 12))
+			var drops: Dictionary = inventory_by_peer.get(peer_id, {})
+			drops["moss_bark"] = int(drops.get("moss_bark", 0)) + 3
+			drops["iron_shard"] = int(drops.get("iron_shard", 0)) + 3
+			inventory_by_peer[peer_id] = drops
+			_broadcast_inventory(peer_id)
 			_broadcast_player_progress(peer_id)
 			rpc("enemy_defeated", best_id)
 		rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
