@@ -1,0 +1,55 @@
+name: Import archived Orchestrator applications
+
+on:
+  push:
+    branches:
+      - feat/phase1-3-supabase-inngest
+    paths:
+      - scripts/import_archived_apps.py
+      - .github/workflows/import-archived-apps.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-import-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  extract-archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Orchestrator
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download, inspect and safely extract archived apps
+        id: importer
+        continue-on-error: true
+        run: python scripts/import_archived_apps.py
+
+      - name: Commit extracted workspaces and import manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/legacy-imports docs/archive-import-manifest.json
+          if git diff --cached --quiet; then
+            echo "No extracted files to commit."
+          else
+            git commit -m "Import archived applications as isolated workspaces"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Report partial archive failures
+        if: steps.importer.outcome == 'failure'
+        run: |
+          echo "Some archives could not be extracted. See docs/archive-import-manifest.json for per-application details."
+          exit 1
