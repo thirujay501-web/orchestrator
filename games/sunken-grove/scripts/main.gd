@@ -147,6 +147,11 @@ func _physics_process(delta: float) -> void:
 			_server_craft(1)
 		else:
 			rpc_id(1, "request_craft")
+	if Input.is_action_just_pressed("use_tonic"):
+		if multiplayer.is_server():
+			_server_use_tonic(1)
+		else:
+			rpc_id(1, "request_use_tonic")
 	if Input.is_action_just_pressed("attack"):
 		if multiplayer.is_server():
 			_server_attack(1)
@@ -942,7 +947,7 @@ func _build_lobby() -> void:
 	class_label.text = "Warrior · Vanguard · 1 / 4 abilities"
 	stack.add_child(class_label)
 	var controls := Label.new()
-	controls.text = "WASD move · Space jump · Shift sprint · F attack · 1–4 skills · E interact · I inventory · C craft"
+	controls.text = "WASD move · Space jump · Shift sprint · F attack · 1–4 skills · Q tonic · E interact · I inventory · C craft"
 	stack.add_child(controls)
 	var hint := Label.new()
 	hint.text = "Host allows UDP 2456 · up to 8 peers · test build only"
@@ -1320,6 +1325,9 @@ func _server_craft(peer_id: int) -> void:
 		_send_hint(peer_id, "Crafting requires Tovin's settlement forge.")
 		return
 	var items: Dictionary = inventory_by_peer.get(peer_id, {})
+	if str(equipment_by_peer.get(peer_id, {}).get("armor", "")) == "moss_guard":
+		_send_hint(peer_id, "Mossguard Cuirass is already equipped.")
+		return
 	if int(items.get("moss_bark", 0)) < 3 or int(items.get("iron_shard", 0)) < 2:
 		_send_hint(peer_id, "Need 3 moss bark and 2 iron shards to craft Mossguard Cuirass.")
 		return
@@ -1345,6 +1353,9 @@ func _server_shop_purchase(peer_id: int) -> void:
 			break
 	var weapon: Dictionary = ClassData.WEAPONS.get(weapon_id, {})
 	var price := int(weapon.get("price", 0))
+	if str(equipment_by_peer.get(peer_id, {}).get("weapon", "")) == weapon_id:
+		_send_hint(peer_id, "That weapon is already equipped.")
+		return
 	if weapon_id == "training_blade":
 		_send_hint(peer_id, "Your Wayfarer Blade is already the Warrior's starting weapon.")
 		return
@@ -1597,3 +1608,32 @@ func _select_class_in_picker(class_id: String) -> void:
 			if str(picker.get_item_metadata(index)) == class_id:
 				picker.select(index)
 				break
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_use_tonic() -> void:
+	if multiplayer.is_server():
+		_server_use_tonic(multiplayer.get_remote_sender_id())
+
+func _server_use_tonic(peer_id: int) -> void:
+	if not multiplayer.is_server() or not avatars.has(peer_id):
+		return
+	var items: Dictionary = inventory_by_peer.get(peer_id, {})
+	var count := int(items.get("healing_tonic", 0))
+	if count <= 0:
+		_send_hint(peer_id, "No healing tonics remaining.")
+		return
+	var current := int(player_health.get(peer_id, 100))
+	if current >= 100:
+		_send_hint(peer_id, "Vitality is already full.")
+		return
+	items["healing_tonic"] = count - 1
+	inventory_by_peer[peer_id] = items
+	player_health[peer_id] = min(100, current + 35)
+	_send_hint(peer_id, "Healing tonic used · +%d vitality" % (int(player_health[peer_id]) - current))
+	if peer_id == multiplayer.get_unique_id():
+		_update_health_ui(int(player_health[peer_id]))
+	else:
+		rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
+	_broadcast_inventory(peer_id)
+	_save_peer_character(peer_id)
