@@ -143,13 +143,13 @@ export default function InvestingTerminal() {
         <small className="invest-timestamp">{marketUpdatedAt ? `Last market response: ${new Date(marketUpdatedAt).toLocaleString()}` : "No market response received yet."} · USD quotes · indicative, not an executable broker quote.</small>
       </div>
       <div className="invest-card">
-        <div className="invest-card-head"><div><h3>Brokerage connections</h3><p>Secure broker linking is planned through one normalized integration. No credentials are stored in this browser.</p></div><span className="invest-pill">Setup required</span></div>
+        <div className="invest-card-head"><div><h3>Brokerage connections</h3><p>Secure broker linking runs through SnapTrade’s hosted portal. No credentials are stored in this browser.</p></div><span className="invest-pill">{brokerAccounts.length ? `${brokerAccounts.length} accounts linked` : "No accounts linked"}</span></div>
         <div className="invest-broker-grid">
           {[
-            {name:"Wealthsimple",detail:"Canadian investing · supported through SnapTrade",state:"Not connected",url:"https://snaptrade.com/brokerage-integrations/wealthsimple-api"},
-            {name:"Questrade",detail:"Canadian brokerage · native API and SnapTrade",state:"Not connected",url:"https://www.questrade.com/api"},
-            {name:"moomoo",detail:"Brokerage integration through SnapTrade",state:"Not connected",url:"https://snaptrade.com/brokerage-integrations"},
-            {name:"Robinhood",detail:"US brokerage · regional eligibility applies",state:"Not connected",url:"https://snaptrade.com/brokerage-integrations/robinhood-api"},
+            {name:"Wealthsimple",detail:"Canadian investing · supported through SnapTrade",state:brokerAccounts.some(a=>`${a.institution} ${a.name}`.toLowerCase().includes("wealthsimple"))?"Connected":"Not connected",url:"https://snaptrade.com/brokerage-integrations/wealthsimple-api"},
+            {name:"Questrade",detail:"Canadian brokerage · native API and SnapTrade",state:brokerAccounts.some(a=>`${a.institution} ${a.name}`.toLowerCase().includes("questrade"))?"Connected":"Not connected",url:"https://www.questrade.com/api"},
+            {name:"moomoo",detail:"Brokerage integration through SnapTrade",state:brokerAccounts.some(a=>`${a.institution} ${a.name}`.toLowerCase().includes("moomoo"))?"Connected":"Not connected",url:"https://snaptrade.com/brokerage-integrations"},
+            {name:"Robinhood",detail:"US brokerage · regional eligibility applies",state:brokerAccounts.some(a=>`${a.institution} ${a.name}`.toLowerCase().includes("robinhood"))?"Connected":"Not connected",url:"https://snaptrade.com/brokerage-integrations/robinhood-api"},
             {name:"Crypto.com",detail:"Exchange API documented · not wired into this dashboard",state:"Not connected",url:"https://exchange-developer.crypto.com/exchange/v1/docs/api/rest-single-page/"}
           ].map(broker => <article key={broker.name}><div><b>{broker.name}</b><small>{broker.detail}</small></div><span>{broker.state}</span><a href={broker.url} target="_blank" rel="noreferrer">Integration details ↗</a></article>)}
         </div>
