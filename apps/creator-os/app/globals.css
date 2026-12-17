@@ -214,3 +214,19 @@
 .invest-cli-command button{flex:0 0 auto;border:1px solid #46536a;border-radius:6px;background:#202a3b;color:#e5eaf2;padding:5px 8px;font-size:8px;cursor:pointer}
 .invest-cli-safety{font-size:8px;line-height:1.6;color:#d7bd8a;margin:10px 0 0}
 @media(max-width:560px){.invest-cli-heading{display:grid}.invest-cli-commands{grid-template-columns:1fr}}
+
+
+/* SnapTrade trading controls */
+.invest-trade-ticket{margin-top:14px;padding:14px;border:1px solid #3b465b;border-radius:11px;background:linear-gradient(145deg,rgba(26,34,51,.8),rgba(11,17,29,.8))}
+.invest-trade-permission{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0;font-size:9px;color:var(--muted)}
+.invest-trade-permission b{color:#e7c98c}
+.invest-order-confirm{margin-top:13px;padding:13px;border:1px solid #a78bfa66;border-radius:9px;background:rgba(124,92,190,.08)}
+.invest-order-confirm h4{font-size:11px;margin:0 0 10px}
+.invest-order-summary{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr);gap:8px;font-size:9px}
+.invest-order-summary span{color:var(--muted)}.invest-order-summary b{overflow-wrap:anywhere}
+.invest-trade-disclaimer{font-size:8px;line-height:1.65;color:#d6bd8c;margin:11px 0}
+.invest-trade-authorize{display:flex;align-items:flex-start;gap:8px;font-size:9px;line-height:1.5;color:var(--text);margin:12px 0}
+.invest-trade-authorize input{margin:1px 0 0;accent-color:#a78bfa}
+.invest-trade-message,.invest-trade-error{font-size:9px;line-height:1.6;padding:9px 11px;border-radius:7px;overflow-wrap:anywhere}
+.invest-trade-message{color:#9ce0bb;background:rgba(35,120,82,.12);border:1px solid rgba(88,180,133,.25)}
+.invest-trade-error{color:#f0a5aa;background:rgba(150,45,58,.12);border:1px solid rgba(210,90,100,.25)}
