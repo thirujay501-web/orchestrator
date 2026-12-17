@@ -23,9 +23,10 @@ export async function GET(request: NextRequest) {
     const result = await completeValuEdgeOAuth(code, state);
     url.searchParams.set("valuedge", "connected");
     url.searchParams.set("resource", result.resource);
-  } catch {
+  } catch (error) {
     url.searchParams.set("valuedge", "error");
-    url.searchParams.set("reason", "token_exchange_failed");
+    const reason = error instanceof Error ? error.message.slice(0, 160) : "ValuEdge token exchange failed. Reconnect and retry.";
+    url.searchParams.set("reason", reason);
   }
   return NextResponse.redirect(url);
 }
