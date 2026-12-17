@@ -10,10 +10,12 @@ import HREssayStudio from "./hr-studio";
 import BusinessJourney from "./business-journey";
 import MarketResearch from "./market-research";
 import WorkflowRail from "./workflow-rail";
+import ProjectLibrary from "./project-library";
 import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
+  { id: "projects", name: "My Apps & Projects", icon: "▧", group: "PROJECTS", desc: "All apps, GitHub repositories and archived projects" },
   { id: "guides", name: "Guides & Intelligence", icon: "▤", group: "WORKSPACE", desc: "Side-by-side comparisons and decision support" },
   { id: "market", name: "Market Research Lab", icon: "⌕", group: "WORKSPACE", desc: "Demand, competitors, trends and opportunity validation" },
   { id: "creator", name: "Creator OS", icon: "◈", group: "WORKSPACE", desc: "Content, sponsorships and creator growth" },
@@ -61,6 +63,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   const [filter, setFilter] = useState("All");
   useEffect(() => { setTitle(""); setDetail(""); setFilter("All"); }, [active]);
   if (active === "ai") return <section className="module-page"><AiAssistant /></section>;
+  if (active === "projects") return <ProjectLibrary />;
   if (active === "guides") return <DecisionGuides />;
   if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} /></section>;
@@ -128,7 +131,7 @@ export default function Home() {
     return () => { active = false; };
   }, [user]);
   const filtered = useMemo(() => modules.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
-  const groups = ["WORKSPACE", "BUSINESS", "AUTOMATION", "SYSTEM"];
+  const groups = ["WORKSPACE", "PROJECTS", "BUSINESS", "AUTOMATION", "SYSTEM"];
   const current = modules.find((item) => item.id === active) ?? modules[0];
   const navigate = (id: string) => { setActive(id); setMobileOpen(false); };
   const addRecord = (key: string, title: string, detail: string) => cloud.addRecord(key, title, detail, fieldHints[key].status);
