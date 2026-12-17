@@ -29,6 +29,8 @@ export async function POST(request: NextRequest) {
     workspace = created.data;
   }
 
+  if (!workspace?.id) return NextResponse.json({ error: "Workspace is unavailable." }, { status: 502 });
+
   const inserted = await auth.supabase.from("crm_leads").insert({
     workspace_id: workspace.id,
     created_by: auth.user.id,
