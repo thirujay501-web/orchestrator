@@ -19,6 +19,8 @@ export default function RevenueEngine() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [plans, setPlans] = useState<BillingPlan[]>([]);
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
+  const [billingSetupMessage, setBillingSetupMessage] = useState("");
   const [billingBusy, setBillingBusy] = useState("");
   const [billingMessage, setBillingMessage] = useState("");
 
@@ -35,7 +37,7 @@ export default function RevenueEngine() {
 
   useEffect(() => {
     void refresh();
-    fetch("/api/billing/plans", { cache: "no-store" }).then((response) => response.json()).then((data) => setPlans(data.plans ?? [])).catch(() => setPlans([]));
+    fetch("/api/billing/plans", { cache: "no-store" }).then((response) => response.json()).then((data) => { setPlans(data.plans ?? []); setCheckoutEnabled(Boolean(data.checkoutEnabled)); setBillingSetupMessage(data.message || ""); }).catch(() => { setPlans([]); setCheckoutEnabled(false); setBillingSetupMessage("Stripe billing status could not be loaded."); });
   }, [refresh]);
 
   async function launch() {
@@ -117,10 +119,11 @@ export default function RevenueEngine() {
       <div className="integration-grid" style={{ marginTop: 12 }}>
         {plans.map((plan) => <article key={plan.key} className="integration-card" style={{ alignItems: "flex-start", flexDirection: "column" }}>
           <strong>{plan.name || (plan.key[0].toUpperCase() + plan.key.slice(1))}</strong>
-          {plan.configured ? <><strong style={{ fontSize: 18 }}>{plan.unitAmount == null ? "Custom price" : new Intl.NumberFormat("en-CA", { style: "currency", currency: (plan.currency || "cad").toUpperCase() }).format(plan.unitAmount / 100)}{plan.interval ? " / " + (plan.intervalCount && plan.intervalCount > 1 ? plan.intervalCount + " " : "") + plan.interval : ""}</strong><p style={{ fontSize: 11 }}>{plan.description || "Orchestrator subscription"}</p><button className="button-primary" type="button" disabled={!!billingBusy} onClick={() => void checkout(plan.key)}>{billingBusy === plan.key ? "Opening checkout…" : "Subscribe"}</button></> : <span className="status pending">Stripe price not configured</span>}
+          {plan.configured ? <><strong style={{ fontSize: 18 }}>{plan.unitAmount == null ? "Custom price" : new Intl.NumberFormat("en-CA", { style: "currency", currency: (plan.currency || "cad").toUpperCase() }).format(plan.unitAmount / 100)}{plan.interval ? " / " + (plan.intervalCount && plan.intervalCount > 1 ? plan.intervalCount + " " : "") + plan.interval : ""}</strong><p style={{ fontSize: 11 }}>{plan.description || "Orchestrator subscription"}</p><button className="button-primary" type="button" disabled={!!billingBusy || !checkoutEnabled} onClick={() => void checkout(plan.key)}>{billingBusy === plan.key ? "Opening checkout…" : "Subscribe"}</button></> : <span className="status pending">Stripe price not configured</span>}
         </article>)}
       </div>
       {plans.length === 0 && <p style={{ color: "var(--muted)", fontSize: 11, marginTop: 8 }}>Stripe credentials or recurring Price IDs are not configured yet.</p>}
+      {!checkoutEnabled && billingSetupMessage && <p style={{ color: "var(--muted)", fontSize: 11, marginTop: 8 }}>{billingSetupMessage}</p>}
       {billingMessage && <p role="alert" style={{ color: "#e6a4b0", fontSize: 11, marginTop: 8 }}>{billingMessage}</p>}
     </div>
     <p style={{ color: "var(--muted)", fontSize: 10, lineHeight: 1.6, marginTop: 12 }}>
