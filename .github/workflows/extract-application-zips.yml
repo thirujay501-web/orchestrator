@@ -1,8 +1,5 @@
 name: Extract archived applications
 on:
-  push:
-    branches:
-      - wealth-paper-bot
   workflow_dispatch:
 permissions:
   contents: write
