@@ -135,7 +135,7 @@ function SnapTradeCliPanel() {
   return <div className="invest-cli-panel">
     <div className="invest-cli-heading"><div><span className="eyebrow">DEVELOPER TOOL</span><h4>SnapTrade CLI · local diagnostics</h4><p>Use the official terminal tool to verify your SnapTrade profile and brokerage data. Orchestrator continues to use its secure server-side API for the website.</p></div><a href="https://github.com/passiv/snaptrade-cli" target="_blank" rel="noreferrer">Official GitHub ↗</a></div>
     <div className="invest-cli-commands">{commands.map(command => <div className="invest-cli-command" key={command.label}><div><small>{command.label}</small><code>{command.value}</code></div><button type="button" onClick={() => void copyCommand(command.value)}>{copied === command.value ? "Copied" : "Copy"}</button></div>)}</div>
-    <p className="invest-cli-safety">Run these commands in your own computer’s terminal, not in this webpage or on Vercel. Authenticate with your own SnapTrade profile; never paste your consumer key into Orchestrator chat or browser code. This dashboard remains read-only and does not expose trade or order commands.</p>
+    <p className="invest-cli-safety">Run these commands in your own computer’s terminal, not in this webpage or on Vercel. Authenticate with your own SnapTrade profile; never paste your consumer key into Orchestrator chat or browser code. The CLI panel is for read-only diagnostics; the separate in-app equity ticket can submit an order only after a fresh, explicit confirmation.</p>
     {copied && !commands.some(command => command.value === copied) && <small role="status">{copied}</small>}
   </div>;
 }
@@ -276,7 +276,7 @@ export default function InvestingTerminal() {
         <small className="invest-timestamp">{marketUpdatedAt ? `Last market response: ${new Date(marketUpdatedAt).toLocaleString()}` : "No market response received yet."} · USD quotes · indicative, not an executable broker quote.</small>
       </div>
       <div className="invest-card">
-        <div className="invest-card-head"><div><h3>Brokerage connections</h3><p>Secure broker linking runs through SnapTrade’s hosted portal. No credentials are stored in this browser.</p></div><span className="invest-pill">{brokerAccounts.length ? `${brokerAccounts.length} accounts linked` : "No accounts linked"}</span></div>
+        <div className="invest-card-head"><div><h3>Brokerage connections</h3><p>Secure broker linking runs through SnapTrade’s hosted portal. Trading is requested only when the broker supports it and you authorize it.</p></div><span className="invest-pill">{brokerAccounts.length ? `${brokerAccounts.length} accounts linked` : "No accounts linked"}</span></div>
         <div className="invest-broker-grid">
           {[
             {name:"Wealthsimple",detail:"Canadian investing · supported through SnapTrade",state:brokerAccounts.some(a=>`${a.institution} ${a.name}`.toLowerCase().includes("wealthsimple"))?"Connected":"Not connected",url:"https://snaptrade.com/brokerage-integrations/wealthsimple-api"},
@@ -290,7 +290,7 @@ export default function InvestingTerminal() {
         {brokerAccounts.length > 0 && <div className="invest-connected-accounts"><h4>Connected accounts</h4>{brokerAccounts.map(account => <article key={account.id}><div><b>{account.name}</b><small>{account.institution} · {account.kind}</small></div><strong>{account.netValue == null ? "Value unavailable" : new Intl.NumberFormat("en-CA",{style:"currency",currency:account.currency || "CAD"}).format(Number(account.netValue))}</strong>{account.positions?.length > 0 && <div className="invest-account-positions">{account.positions.map((position:any,index:number)=><span key={index}>{position.symbol} · {position.units ?? "—"} units</span>)}</div>}</article>)}</div>}
         <SnapTradeCliPanel />
         <SnapTradeTradeTicket accounts={brokerAccounts} />
-        <p className="invest-broker-note">Broker linking uses SnapTrade's hosted authorization and MFA portal. Orchestrator requests read-only access; account values and position freshness depend on the broker and SnapTrade plan. Crypto.com private exchange balances are not connected by this brokerage portal.</p>
+        <p className="invest-broker-note">Broker linking uses SnapTrade's hosted authorization and MFA portal. Orchestrator requests trade-if-available access; existing read-only connections must be re-authorized. Order submission remains disabled until server-side approval is enabled. Account values and position freshness depend on the broker and SnapTrade plan. Crypto.com private exchange balances are not connected by this brokerage portal.</p>
       </div>
       <div className="invest-metrics">
         <article><span>Tracked positions</span><strong>{holdings.length}</strong><small>Manually entered · not synced</small></article>
@@ -307,7 +307,7 @@ export default function InvestingTerminal() {
           <button className="invest-primary" onClick={()=>setTab("research")}>Open opportunity lab</button>
         </article>
       </div>
-      <div className="invest-disclaimer"><b>Data status</b><p>{notice}. Only the crypto market panel above uses a live external feed. Brokerage balances, stock quotes, holdings and orders are not synced. The interface will not invent a “best buy” or display fabricated 1,000% predictions.</p></div>
+      <div className="invest-disclaimer"><b>Data status</b><p>{notice}. Only the crypto market panel above uses a live external feed. Brokerage balances, stock quotes and holdings depend on the linked account feed; order history is not yet shown in this dashboard. The interface will not invent a “best buy” or display fabricated 1,000% predictions.</p></div>
     </>}
     {tab === "positions" && <div className="invest-card">
       <div className="invest-card-head"><div><h3>Positions</h3><p>Manual portfolio ledger · cost basis only until market-price data is connected</p></div><span className="invest-pill">{holdings.length} assets</span></div>
@@ -335,6 +335,6 @@ export default function InvestingTerminal() {
         {candidates.length ? candidates.map(c=><div className="saved-scenario" key={c.id}><div><b>{c.symbol}</b><small>{c.horizon} · {c.source||"No source attached"}</small></div><strong>{((c.target/c.price-1)*100)>=0?"+":""}{((c.target/c.price-1)*100).toFixed(1)}%</strong><p>{c.thesis}</p><p><b>Catalysts:</b> {c.catalyst||"Not supplied"} · <b>Risks:</b> {c.risks||"Not supplied"}</p><button className="invest-remove" onClick={()=>setCandidates(old=>old.filter(x=>x.id!==c.id))}>Delete scenario</button></div>) : <p className="invest-muted">No scenarios saved. Create one using source-backed assumptions above.</p>}
       </article>
     </div>}
-    <div className="invest-footnote">Inspired by common portfolio-dashboard patterns; not affiliated with or a copy of Wealthsimple. ValuEdge brokerage sync is not connected here. No orders are routed and no investment advice is generated.</div>
+    <div className="invest-footnote">Inspired by common portfolio-dashboard patterns; not affiliated with or a copy of Wealthsimple. ValuEdge brokerage sync is not connected here. Equity orders can be routed only after explicit per-order confirmation and server-side trading enablement. No investment advice is generated.</div>
   </section>;
 }
