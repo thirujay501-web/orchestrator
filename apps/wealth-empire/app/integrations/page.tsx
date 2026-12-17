@@ -4,7 +4,7 @@ import {orchestratorFetch} from "@orchestrator/backend-client";
 type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:string|null;connectionCount:number;accountCount:number};valuedge:{server:string;connected:boolean;tokenExpiresAt:string|null;refreshAvailable:boolean;encryptionKeyConfigured:boolean;lastScanAttemptAt:string|null;scheduledScanStatus:string;scheduledScanError:string|null;note:string}};
 type Position={symbol?:{symbol?:string;description?:string}|string;units?:number|string;price?:number|string;currency?:string;market_value?:{amount?:string;currency?:string};average_purchase_price?:number|string};
 type Account={account:{id:string;name:string|null;institutionName:string|null;currency:string|null;kind:string|null;cashOrMargin:string|null};balances:{net_value?:{amount?:string;currency?:string}|null;cash?:{amount?:string;currency?:string}[]|null;buying_power?:{amount?:string;currency?:string;basis?:string}[]|null;data_freshness?:{as_of?:string}};positions:Position[]};
-type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;disabled?:boolean|null}[];accounts:Account[];dataFreshness:string};
+type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;brokerageSlug?:string|null;allowsTrading?:boolean|null;connectionType?:string;disabled?:boolean|null;dataFreshnessMode?:unknown}[];accounts:Account[];dataFreshness:string};
 type Candidate={symbol:string;name?:string;exchange?:string;currency?:string;changePercent:number|null;relativeVolume:number|null;researchScore:number;riskFlags:string[];tradingDate?:string|null};
 type Scan={provider:string;retrievedAt:string;basis:string;ranking:string;candidateCount:number;candidates:Candidate[]};
 type Preview={previewId:string;symbol:string;lookbackYears:number;preview:unknown};
@@ -133,6 +133,7 @@ export default function Integrations(){
   </section>
   <section className="panel">
    <h2>Verified brokerage snapshot</h2>
+   {snapshot?.connections?.length>0&&<div><h3>Brokerage authorizations</h3>{snapshot.connections.map((connection,i)=><p key={connection.brokerageSlug??i}>{connection.brokerageName??connection.brokerageSlug??"Brokerage"} · {connection.disabled?"Disabled":"Enabled"} · Access: {connection.connectionType??"unknown"} · Trading allowed: {connection.allowsTrading===true?"Yes":connection.allowsTrading===false?"No":"Unknown"} · Data freshness: {JSON.stringify(connection.dataFreshnessMode??"not reported")}</p>)}</div>}
    {snapshot?.accounts?.length? snapshot.accounts.map(a=><article key={a.account.id} style={{borderTop:"1px solid #34405a",paddingTop:12,marginTop:12}}>
     <h3>{a.account.institutionName??"Brokerage"} · {a.account.name??a.account.kind??"Investment account"}</h3>
     <p>Account currency: {a.account.currency??"Not reported"} · Balance as of: {a.balances.data_freshness?.as_of??snapshot.fetchedAt}</p>
