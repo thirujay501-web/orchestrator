@@ -67,12 +67,12 @@ export default function StudioV2() {
         completed += 1;
         setResult((current) => current + (current ? "\n\n" : "") + "## " + agent.name + "\n" + prior);
       }
-      saveAudit([{ id: crypto.randomUUID(), at: new Date().toISOString(), task: cleanTask.slice(0, 120), outcome: "Completed", stages: completed }, ...audit].slice(0, 30));
+      saveAudit([{ id: crypto.randomUUID(), at: new Date().toISOString(), task: cleanTask.slice(0, 120), outcome: "Completed" as const, stages: completed }, ...audit].slice(0, 30));
       setStage("Pipeline complete");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Pipeline failed.";
       setError(message);
-      saveAudit([{ id: crypto.randomUUID(), at: new Date().toISOString(), task: cleanTask.slice(0, 120), outcome: "Failed", stages: completed }, ...audit].slice(0, 30));
+      saveAudit([{ id: crypto.randomUUID(), at: new Date().toISOString(), task: cleanTask.slice(0, 120), outcome: "Failed" as const, stages: completed }, ...audit].slice(0, 30));
       setStage("Stopped after " + completed + " of " + agents.length + " stages");
     } finally {
       setBusy(false);
