@@ -31,6 +31,7 @@ var skill_cooldowns: Dictionary = {}
 var guard_until: Dictionary = {}
 var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
 var ability_clock := 0.0
+var dedicated_mode := false
 var inventory_by_peer: Dictionary = {}
 var equipment_by_peer: Dictionary = {}
 var gold_by_peer: Dictionary = {}
@@ -49,6 +50,10 @@ var quest_complete := false
 func _ready() -> void:
 	_build_world()
 	_build_lobby()
+	DedicatedAccounts.peer_data_loaded.connect(_on_remote_character_loaded)
+	DedicatedAccounts.peer_auth_failed.connect(_on_remote_auth_failed)
+	if OS.get_cmdline_user_args().has("--dedicated"):
+		_start_dedicated_server()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -205,6 +210,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		attack_cooldowns.erase(peer_id)
 		player_xp.erase(peer_id)
 		player_kills.erase(peer_id)
+		_save_peer_character(peer_id)
+		DedicatedAccounts.forget_peer(peer_id)
 		player_health.erase(peer_id)
 		class_by_peer.erase(peer_id)
 		class_resource.erase(peer_id)
@@ -330,8 +337,7 @@ func _simulate_enemies(delta: float) -> void:
 				else:
 					rpc_id(closest_peer, "receive_hint", message)
 					rpc_id(closest_peer, "receive_health", hp)
-				if closest_peer == multiplayer.get_unique_id():
-					_save_local_character()
+						_save_peer_character(closest_peer)
 				if hp <= 0:
 					player_health[closest_peer] = 100
 					target.global_position = Vector3(0, 0.1, 8)
@@ -483,6 +489,7 @@ func _broadcast_player_progress(peer_id: int) -> void:
 		_receive_progress(data)
 	else:
 		rpc_id(peer_id, "receive_progress", data)
+	_save_peer_character(peer_id)
 
 @rpc("authority", "call_remote", "reliable")
 func receive_progress(data: Dictionary) -> void:
@@ -871,6 +878,8 @@ func _sign_out_account() -> void:
 func _on_auth_status_changed(ready: bool, message: String) -> void:
 	if is_instance_valid(account_status_label):
 		account_status_label.text = message
+	if ready:
+		_send_account_token_to_host()
 
 func _on_save_status_changed(ok: bool, message: String) -> void:
 	if is_instance_valid(account_status_label):
@@ -909,6 +918,11 @@ func _save_local_character() -> void:
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
 	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")))
+	if multiplayer.multiplayer_peer != null and multiplayer.is_server():
+		for raw_peer in avatars.keys():
+			var peer_id := int(raw_peer)
+			if peer_id != 1:
+				_save_peer_character(peer_id)
 
 func _apply_selected_class() -> void:
 	if class_select == null:
@@ -1243,3 +1257,72 @@ func _apply_inventory_data(data: Dictionary) -> void:
 
 func _on_inventory_loaded(data: Dictionary) -> void:
 	_apply_inventory_data(data)
+
+
+func _start_dedicated_server() -> void:
+	dedicated_mode = true
+	var enet := ENetMultiplayerPeer.new()
+	var error := enet.create_server(PORT, MAX_PLAYERS - 1)
+	if error != OK:
+		push_error("Dedicated server failed to bind UDP %d: %s" % [PORT, error])
+		get_tree().quit(1)
+		return
+	multiplayer.multiplayer_peer = enet
+	_start_server_world()
+	lobby_panel.hide()
+	hud_layer.hide()
+	print("Sunken Grove dedicated server listening on UDP %d" % PORT)
+
+@rpc("any_peer", "call_remote", "reliable")
+func submit_auth_token(token: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not avatars.has(peer_id):
+		return
+	DedicatedAccounts.verify_peer(peer_id, token)
+
+func _send_account_token_to_host() -> void:
+	if multiplayer.multiplayer_peer == null or multiplayer.is_server() or CloudSave.access_token.is_empty():
+		return
+	rpc_id(1, "submit_auth_token", CloudSave.access_token)
+
+func _on_remote_auth_failed(peer_id: int, message: String) -> void:
+	if multiplayer.multiplayer_peer != null and multiplayer.is_server() and peer_id > 1:
+		rpc_id(peer_id, "receive_hint", message)
+
+func _on_remote_character_loaded(peer_id: int, data: Dictionary) -> void:
+	if not multiplayer.is_server() or not avatars.has(peer_id):
+		return
+	var avatar: GrovePlayer = avatars[peer_id]
+	avatar.global_position = Vector3(float(data.get("position_x", 0.0)), 0.1, float(data.get("position_z", 8.0)))
+	player_xp[peer_id] = (int(data.get("level", 1)) - 1) * 100 + int(data.get("xp", 0))
+	player_health[peer_id] = int(data.get("health", 100))
+	player_kills[peer_id] = clampi(int(data.get("kills", 0)), 0, QUEST_KILLS)
+	var inventory_data: Dictionary = data.get("inventory", {})
+	inventory_by_peer[peer_id] = inventory_data.get("items", {"moss_bark":0,"iron_shard":0,"healing_tonic":2})
+	equipment_by_peer[peer_id] = inventory_data.get("equipment", {"weapon":"training_blade","armor":"trail_leathers"})
+	gold_by_peer[peer_id] = int(inventory_data.get("gold", 100))
+	var class_id := str(inventory_data.get("class_id", "warrior"))
+	class_by_peer[peer_id] = class_id if ClassData.CLASSES.has(class_id) else "warrior"
+	avatar.set_class_visual(str(class_by_peer[peer_id]))
+	rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
+	rpc_id(peer_id, "receive_progress", {"xp":int(player_xp[peer_id]),"kills":int(player_kills[peer_id]),"complete":int(player_kills[peer_id]) >= QUEST_KILLS})
+	rpc_id(peer_id, "receive_class_change", str(class_by_peer[peer_id]))
+	_broadcast_inventory(peer_id)
+	_send_hint(peer_id, "Account verified · your cloud character is loaded.")
+
+func _save_peer_character(peer_id: int) -> void:
+	if not multiplayer.is_server() or not avatars.has(peer_id):
+		return
+	var avatar: GrovePlayer = avatars[peer_id]
+	var xp := int(player_xp.get(peer_id, 0))
+	var character := {"name":"Wanderer","level":clampi(int(xp / 100) + 1,1,1000),"xp":clampi(xp % 100,0,99),"health":clampi(int(player_health.get(peer_id,100)),0,100),"position_x":clampf(avatar.global_position.x,-10000.0,10000.0),"position_z":clampf(avatar.global_position.z,-10000.0,10000.0),"quest_state":"complete" if int(player_kills.get(peer_id,0)) >= QUEST_KILLS else "active","stalker_defeated":int(player_kills.get(peer_id,0)) >= QUEST_KILLS}
+	var quest := {"kills":clampi(int(player_kills.get(peer_id,0)),0,QUEST_KILLS)}
+	var inventory := {"items":inventory_by_peer.get(peer_id,{}),"equipment":equipment_by_peer.get(peer_id,{}),"gold":int(gold_by_peer.get(peer_id,100)),"class_id":str(class_by_peer.get(peer_id,"warrior"))}
+	if peer_id == 1:
+		if not CloudSave.user_id.is_empty():
+			CloudSave.save_character("Wanderer",int(character.level),xp,int(character.health),avatar.global_position,int(quest.kills))
+			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id))
+	else:
+		DedicatedAccounts.save_peer(peer_id,character,quest,inventory)
