@@ -45,27 +45,64 @@ function subscriptionIdForEvent(type: string, object: StripeObject): string | nu
   return null;
 }
 
-async function retrieveSubscription(id: string, secret: string, livemode: boolean) {
+async function stripeGet(path: string, secret: string, livemode: boolean): Promise<StripeObject> {
   const isLiveKey = secret.startsWith("sk_live_") || secret.startsWith("rk_live_");
   const isTestKey = secret.startsWith("sk_test_") || secret.startsWith("rk_test_");
   if ((!isLiveKey && !isTestKey) || isLiveKey !== livemode) {
     throw new Error("Stripe API key mode does not match the webhook event mode.");
   }
-
-  const response = await fetch(
-    "https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(id),
-    {
-      method: "GET",
-      headers: { Authorization: "Bearer " + secret },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    },
-  );
+  const response = await fetch("https://api.stripe.com" + path, {
+    method: "GET",
+    headers: { Authorization: "Bearer " + secret },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
   const result = await response.json();
   if (!response.ok || !result?.id) {
-    throw new Error("Could not retrieve the subscription from Stripe (HTTP " + response.status + ").");
+    throw new Error("Could not retrieve a related Stripe resource (HTTP " + response.status + ").");
   }
   return result as StripeObject;
+}
+
+async function retrieveSubscription(id: string, secret: string, livemode: boolean) {
+  return stripeGet("/v1/subscriptions/" + encodeURIComponent(id), secret, livemode);
+}
+
+async function subscriptionForRiskEvent(type: string, object: StripeObject, secret: string, livemode: boolean) {
+  const chargeId = type === "charge.refunded" ? stripeId(object.id) : stripeId(object.charge);
+  if (!chargeId) return null;
+
+  const charge = type === "charge.refunded"
+    ? object
+    : await stripeGet("/v1/charges/" + encodeURIComponent(chargeId), secret, livemode);
+
+  let invoice: StripeObject | null =
+    charge.invoice && typeof charge.invoice === "object" ? charge.invoice as StripeObject : null;
+  const invoiceId = stripeId(charge.invoice);
+  if (!invoice && invoiceId) {
+    invoice = await stripeGet("/v1/invoices/" + encodeURIComponent(invoiceId), secret, livemode);
+  }
+  if (invoice) return subscriptionIdForEvent("invoice.paid", invoice);
+
+  const paymentIntentId = stripeId(charge.payment_intent);
+  if (!paymentIntentId) return null;
+  const paymentIntent = await stripeGet(
+    "/v1/payment_intents/" + encodeURIComponent(paymentIntentId),
+    secret,
+    livemode,
+  );
+  const paymentInvoice = paymentIntent.invoice;
+  if (paymentInvoice && typeof paymentInvoice === "object") {
+    return subscriptionIdForEvent("invoice.paid", paymentInvoice as StripeObject);
+  }
+  const paymentInvoiceId = stripeId(paymentInvoice);
+  if (!paymentInvoiceId) return null;
+  const resolvedInvoice = await stripeGet(
+    "/v1/invoices/" + encodeURIComponent(paymentInvoiceId),
+    secret,
+    livemode,
+  );
+  return subscriptionIdForEvent("invoice.paid", resolvedInvoice);
 }
 
 async function syncSubscription(admin: ReturnType<typeof createClient>, subscription: StripeObject, eventCreated: number) {
@@ -218,8 +255,21 @@ export async function POST(request: NextRequest) {
       }
 
       if (subscription) await syncSubscription(admin, subscription, Number(event.created) || 0);
-      // Refund, dispute, and early-fraud events are retained in the event ledger for review.
-      // They do not automatically revoke access or issue refunds.
+
+      if (["charge.refunded", "charge.dispute.created", "radar.early_fraud_warning.created"].includes(event.type)) {
+        const secret = process.env.STRIPE_SECRET_KEY?.trim();
+        if (!secret) throw new Error("STRIPE_SECRET_KEY is required to resolve the subscription behind a risk event.");
+        const relatedSubscriptionId = await subscriptionForRiskEvent(event.type, object, secret, event.livemode);
+        if (relatedSubscriptionId) {
+          // Resolve the canonical Subscription, but keep risk events audit-only:
+          // no automatic entitlement revocation, refund, or payout is performed.
+          await retrieveSubscription(relatedSubscriptionId, secret, event.livemode);
+          const linked = await admin.from("stripe_webhook_events")
+            .update({ related_subscription_id: relatedSubscriptionId })
+            .eq("id", event.id);
+          if (linked.error) throw linked.error;
+        }
+      }
     }
 
     const marked = await admin.from("stripe_webhook_events")
