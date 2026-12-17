@@ -78,7 +78,7 @@ Subscribe it to at least:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-Existing Vercel configuration has the five CAD product Price ID variables and Stripe secret/webhook variables in Production; the `STRIPE_LIVE_CHARGES_ENABLED` kill switch is currently `false`. The checkout endpoint blocks live-mode charges while that switch is false. The connected live Stripe account currently has no webhook endpoints registered, so subscription synchronization is not live yet. Register the endpoint only after the code is deployed and the matching webhook secret is installed. Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
+Existing Vercel configuration has the five CAD product Price ID variables and Stripe secret/webhook variables in Production; the `STRIPE_LIVE_CHARGES_ENABLED` kill switch is currently `false`. The checkout endpoint blocks live-mode charges while that switch is false. The connected live Stripe account currently has no webhook endpoints registered, so subscription synchronization is not live yet. The production Vercel environment also does not yet contain `INNGEST_EVENT_KEY` or `INNGEST_SIGNING_KEY`, so the one-click background launch pack cannot execute in production. Register the Stripe webhook and configure Inngest only after the code is deployed and the matching secrets are installed. Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
 
 ## Automation prerequisites
 
@@ -89,7 +89,7 @@ Required for the Revenue Engine launch:
 - `INNGEST_SIGNING_KEY` configured for the deployed Inngest endpoint.
 - `SUPABASE_SERVICE_ROLE_KEY` stored server-side for the background worker.
 
-The worker uses existing `automation_definitions`, `automation_runs`, and `app_records` tables. It does not require a new schema migration.
+The worker uses existing `automation_definitions`, `automation_runs`, and `app_records` tables. Stripe billing uses the additive `workspace_subscriptions` table so one customer can hold separate Creator, Business, Factory, Wealth and Property subscriptions without overwriting a single user-level subscription row. RLS allows users to read only their own subscription rows; server-side webhook writes use the service role.
 
 ## Canadian customer outreach controls
 
