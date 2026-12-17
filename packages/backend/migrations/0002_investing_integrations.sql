@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS market_scan_scheduler_state (
   last_attempt_at timestamptz,
   last_status text NOT NULL DEFAULT 'idle',
   last_error text,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, resource)
 );
 
 CREATE TABLE IF NOT EXISTS valuedge_backtest_previews (
@@ -70,6 +71,7 @@ CREATE INDEX IF NOT EXISTS snaptrade_order_previews_user_created_idx
 CREATE TABLE IF NOT EXISTS valuedge_oauth_states (
   state_hash text PRIMARY KEY,
   user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  resource text NOT NULL CHECK (resource IN ('market-data','trading')),
   code_verifier_ciphertext text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL
@@ -78,7 +80,8 @@ CREATE INDEX IF NOT EXISTS valuedge_oauth_states_expires_idx
   ON valuedge_oauth_states(expires_at);
 
 CREATE TABLE IF NOT EXISTS valuedge_oauth_tokens (
-  user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  resource text NOT NULL CHECK (resource IN ('market-data','trading')),
   access_token_ciphertext text NOT NULL,
   refresh_token_ciphertext text,
   expires_at timestamptz NOT NULL,
