@@ -14,6 +14,7 @@ import { useCloudSync, type RecordItem, type Store } from "./cloud-sync";
 import IntegrationsWorkspace from "./integrations-workspace";
 import ApplicationLibrary from "./application-library";
 import PropertyFinanceDesk from "./property-finance";
+import AutomationCenter from "./automation-center";
 
 const modules = [
   { id: "overview", name: "Overview", icon: "⌂", group: "WORKSPACE", desc: "Your unified command centre" },
@@ -30,7 +31,7 @@ const modules = [
   { id: "airbnb", name: "Airbnb Host OS", icon: "⌂", group: "BUSINESS", desc: "Listings, guest stays and hosting tasks" },
   { id: "turo", name: "Turo Fleet", icon: "▣", group: "BUSINESS", desc: "Vehicles, trips and fleet operations" },
   { id: "factory", name: "AI App Factory", icon: "✳", group: "AUTOMATION", desc: "Plan and track app projects" },
-  { id: "automations", name: "Automations", icon: "⟳", group: "AUTOMATION", desc: "Workflow checklist and runbook" },
+  { id: "automations", name: "Revenue Engine", icon: "⟳", group: "AUTOMATION", desc: "Scheduled research scans, job queue and run history" },
   { id: "ai", name: "AI Assistant", icon: "✦", group: "AUTOMATION", desc: "Authenticated business and research copilot" },
   { id: "integrations", name: "Integrations", icon: "⌘", group: "SYSTEM", desc: "Connected services and setup status" },
   { id: "settings", name: "Settings", icon: "⚙", group: "SYSTEM", desc: "Workspace and data preferences" },
@@ -69,6 +70,7 @@ function ModulePanel({ active, records, addRecord, removeRecord, updateStatus, o
   if (active === "guides") return <DecisionGuides />;
   if (active === "library") return <ApplicationLibrary onOpen={onNavigate} />;
   if (active === "property") return <PropertyFinanceDesk records={records.property ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
+  if (active === "automations") return <AutomationCenter getAccessToken={getAccessToken} onNavigate={onNavigate} />;
   if (active === "market") return <MarketResearch records={records.business ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
   if (active === "wealth") return <section className="module-page"><StockResearch records={records.wealth ?? []} addRecord={addRecord} removeRecord={removeRecord} onNavigate={onNavigate} getAccessToken={getAccessToken} /></section>;
   if (active === "hr") return <HREssayStudio records={records.hr ?? []} addRecord={addRecord} removeRecord={removeRecord} />;
@@ -113,7 +115,7 @@ export default function Home() {
   const updateStatus = (key: string,id: string,status: string) => cloud.updateStatus(key, id, status);
   const total = Object.values(records).reduce((sum,items) => sum+items.length,0);
   const activeWorkflows = (records.automations??[]).filter((x) => x.status!=="Done" && x.status!=="Archived").length;
-  const statValues = [{label:"Workspace records",value:String(total),note:user?"Local cache + cloud sync":"Local browser backup",icon:"▦"},{label:"Workflow plans",value:String(activeWorkflows),note:"Plans only · not yet auto-running",icon:"⟳"},{label:"Provider directory",value:"10",note:"Connected, pending and manual services",icon:"◎"},{label:"Workspace health",value:user && cloudStatus==="Synced to Supabase" ? "Cloud synced" : user ? "Sync issue" : "Local only",note:cloudStatus,icon:"◉"}];
+  const statValues = [{label:"Workspace records",value:String(total),note:user?"Local cache + cloud sync":"Local browser backup",icon:"▦"},{label:"Workflow plans",value:String(activeWorkflows),note:"Revenue Engine has a secure job ledger",icon:"⟳"},{label:"Provider directory",value:"10",note:"Connected, pending and manual services",icon:"◎"},{label:"Workspace health",value:user && cloudStatus==="Synced to Supabase" ? "Cloud synced" : user ? "Sync issue" : "Local only",note:cloudStatus,icon:"◉"}];
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
       <div className="brand-row"><div className="brand-symbol">O</div><div><div className="brand-name">ORCHESTRATOR</div><div className="brand-caption">AI BUSINESS SUITE</div></div><button className="mobile-close" onClick={() => setMobileOpen(false)}>×</button></div>
@@ -132,11 +134,11 @@ export default function Home() {
       {active === "overview" ? <div className="dashboard-content"><div className="welcome-row"><div><div className="eyebrow">YOUR COMMAND CENTRE</div><h1>Orchestrator is ready.</h1><p>Manage your projects, content, business operations and workflows from one workspace.</p></div><button className="button-primary" onClick={() => navigate("integrations")}>＋ View connections</button></div>
         <div className="stat-grid">{statValues.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className="stat-icon">{stat.icon}</span></div><div className="stat-value">{stat.value}</div><div className="stat-note">{stat.note}</div></article>)}</div>
         <BusinessJourney records={records} addRecord={addRecord} onNavigate={navigate} />
-        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">11 modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
+        <div className="content-grid"><section className="surface modules-surface"><div className="section-head"><div><h2>Your applications</h2><p>Open a module to add and manage workspace records.</p></div><span className="muted-tag">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).length} modules</span></div><div className="app-grid">{modules.filter((m) => !["overview","integrations","settings"].includes(m.id)).map((item) => <button className="app-tile" key={item.id} onClick={() => navigate(item.id)}><span className="tile-icon">{item.icon}</span><span className="tile-text"><strong>{item.name}</strong><small>{item.desc}</small></span><span className="tile-arrow">↗</span></button>)}</div></section>
         <section className="surface activity-surface"><div className="section-head"><div><h2>Getting started</h2><p>Useful next steps</p></div></div><div className="activity-list"><div className="activity-item"><div className="activity-icon">◎</div><div className="activity-copy"><strong>Social accounts</strong><p>HyperPwr, PowerfulGamer30 Instagram and TikTok are linked in ChatGPT.</p></div></div><div className="activity-item"><div className="activity-icon">⟳</div><div className="activity-copy"><strong>Automations</strong><p>Plan workflows here; background execution still needs backend setup.</p></div></div></div><button className="text-link" onClick={() => navigate("integrations")}>Review connection status ↗</button></section></div>
         <section className="bottom-banner"><div className="banner-orb">✦</div><div><strong>{user ? "Your workspace is connected to the cloud." : "Your records are backed up on this device."}</strong><p>{user ? "Changes sync to Supabase while local backup remains enabled." : "Sign in above to enable secure cloud sync across devices."}</p></div><button onClick={() => navigate("settings")}>Workspace settings ↗</button></section>
       </div> : <div className="dashboard-content"><WorkflowRail active={active} onNavigate={navigate} /><ModulePanel active={active} records={records} addRecord={addRecord} removeRecord={removeRecord} updateStatus={updateStatus} onNavigate={navigate} getAccessToken={getAccessToken} /></div>}
-      <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified AI workspace</span><span>Free-first infrastructure <i>·</i> {user ? "Supabase cloud sync" : "Local backup mode"}</span></footer>
+      <footer className="app-footer"><span>ORCHESTRATOR <i>·</i> Unified AI workspace</span><span>Pro+ workspace <i>·</i> {user ? "Supabase cloud sync" : "Local backup mode"}</span></footer>
     </section>
   </main>;
 }
