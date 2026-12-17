@@ -488,12 +488,14 @@ func _server_interact(peer_id: int) -> void:
 		flags["dawn_vow"] = true
 		story_flags_by_peer[peer_id] = flags
 		_join_guild(peer_id)
+		_broadcast_inventory(peer_id)
 		_send_hint(peer_id, "Elder Mara: The old watch still stands. Prove your courage. Paladin path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(26, 0, 30)) < 7.0:
 		var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 		flags["wyrm_oath"] = true
 		story_flags_by_peer[peer_id] = flags
+		_broadcast_inventory(peer_id)
 		_send_hint(peer_id, "Scout Ilyra: Follow the ember marks beyond the watchtower. Dragon Lord path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(36, 0, 27)) < 7.0:
@@ -1417,9 +1419,12 @@ func _on_remote_character_loaded(peer_id: int, data: Dictionary) -> void:
 	equipment_by_peer[peer_id] = inventory_data.get("equipment", {"weapon":"training_blade","armor":"trail_leathers"})
 	gold_by_peer[peer_id] = int(inventory_data.get("gold", 100))
 	var class_id := str(inventory_data.get("class_id", "warrior"))
-	class_by_peer[peer_id] = class_id if ClassData.CLASSES.has(class_id) else "warrior"
-	story_flags = inventory_data.get("story_flags", story_flags)
-	story_flags_by_peer[peer_id] = story_flags.duplicate(true)
+	var guest_flags: Dictionary = inventory_data.get("story_flags", {})
+	var guest_level := int(player_xp.get(peer_id, 0) / 100) + 1
+	if not ClassData.CLASSES.has(class_id) or not ClassData.is_unlocked(class_id, guest_level, guest_flags):
+		class_id = "warrior"
+	class_by_peer[peer_id] = class_id
+	story_flags_by_peer[peer_id] = guest_flags.duplicate(true)
 	avatar.set_class_visual(str(class_by_peer[peer_id]))
 	rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
 	rpc_id(peer_id, "receive_progress", {"xp":int(player_xp[peer_id]),"kills":int(player_kills[peer_id]),"complete":int(player_kills[peer_id]) >= QUEST_KILLS})
