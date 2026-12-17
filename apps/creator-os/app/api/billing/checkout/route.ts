@@ -24,6 +24,14 @@ export async function POST(request: Request) {
   const priceId = process.env[envName];
   if (!priceId) return NextResponse.json({ error: `The ${plan} plan is not configured in Stripe yet.` }, { status: 503 });
 
+  const priceResponse = await fetch(`https://api.stripe.com/v1/prices/${encodeURIComponent(priceId)}`, {
+    headers: { Authorization: `Bearer ${secret}` }, cache: "no-store",
+  });
+  const configuredPrice = await priceResponse.json().catch(() => ({}));
+  if (!priceResponse.ok || !configuredPrice.active || !configuredPrice.recurring || configuredPrice.currency !== "cad") {
+    return NextResponse.json({ error: "The selected Stripe price must be active, recurring and denominated in CAD." }, { status: 409 });
+  }
+
   const { data: workspace, error: workspaceError } = await supabase.from("workspaces")
     .select("id").eq("owner_id", user.id).order("created_at", { ascending: true }).limit(1).maybeSingle();
   if (workspaceError) return NextResponse.json({ error: workspaceError.message }, { status: 500 });
