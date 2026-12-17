@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authenticateRequest } from "../_lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,17 +12,14 @@ type ModelId = keyof typeof MODELS;
 const WINDOW_MS = 60_000;
 const MAX_PER_WINDOW = 6;
 const MAX_PER_DAY = 20;
+// Per-instance, per-user throttling is a best-effort abuse guard. It is not a
+// substitute for a durable shared rate limiter across serverless instances.
 const usage = new Map<string, { minuteStart: number; minuteCount: number; dayStart: number; dayCount: number }>();
 
-function getClientKey(request: NextRequest) {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip") || "unknown";
-}
-
-function allowRequest(key: string) {
+function allowRequest(userId: string) {
   const now = Date.now();
   const day = Math.floor(now / 86_400_000) * 86_400_000;
-  const current = usage.get(key) ?? { minuteStart: now, minuteCount: 0, dayStart: day, dayCount: 0 };
+  const current = usage.get(userId) ?? { minuteStart: now, minuteCount: 0, dayStart: day, dayCount: 0 };
   if (now - current.minuteStart >= WINDOW_MS) {
     current.minuteStart = now;
     current.minuteCount = 0;
@@ -31,16 +29,28 @@ function allowRequest(key: string) {
     current.dayCount = 0;
   }
   if (current.minuteCount >= MAX_PER_WINDOW || current.dayCount >= MAX_PER_DAY) {
-    usage.set(key, current);
+    usage.set(userId, current);
     return false;
   }
   current.minuteCount += 1;
   current.dayCount += 1;
-  usage.set(key, current);
+  usage.set(userId, current);
+  // Bound memory growth on long-lived instances.
+  if (usage.size > 5_000) {
+    for (const [key, value] of usage) {
+      if (now - value.dayStart >= 2 * 86_400_000) usage.delete(key);
+      if (usage.size <= 4_000) break;
+    }
+  }
   return true;
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await authenticateRequest(request);
+  if (!auth) {
+    return NextResponse.json({ error: "Sign in to use Orchestrator AI." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
   const token = request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
   if (!token) {
     return NextResponse.json(
@@ -49,7 +59,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!allowRequest(getClientKey(request))) {
+  if (!allowRequest(auth.user.id)) {
     return NextResponse.json(
       { error: "AI request limit reached. Please try again later." },
       { status: 429, headers: { "Cache-Control": "no-store" } }
@@ -85,7 +95,7 @@ export async function POST(request: NextRequest) {
       messages: [
         {
           role: "system",
-          content: "You are Orchestrator's practical business operations copilot. Help with planning, writing, analysis, and workflow design. You cannot see the user's private workspace records or connected accounts, and you cannot execute external actions. Never claim an action was completed. Ask for approval before recommending consequential external actions. Be concise, specific, and honest. Do not ask for passwords, API keys, payment details, or sensitive personal information. Return the user-facing answer directly; do not output private reasoning.",
+          content: "You are Orchestrator's practical business operations copilot. Help with planning, writing, analysis, and workflow design. You cannot see the user's private workspace records or connected accounts, and you cannot execute external actions. Never claim an action was completed. For investing, do not promise profits or a net-positive result; discuss downside, liquidity, fees, FX, taxes, uncertainty and position sizing, and recommend no trade when evidence is inadequate. Ask for approval before consequential external actions. Be concise, specific, and honest. Do not ask for passwords, API keys, payment details, or sensitive personal information. Return the user-facing answer directly; do not output private reasoning.",
         },
         ...messages,
       ],
@@ -101,6 +111,7 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify(requestBody),
       cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
     });
 
     if (!upstream.ok) {
@@ -130,7 +141,7 @@ export async function POST(request: NextRequest) {
         : "";
     if (!answer.trim()) {
       return NextResponse.json(
-        { error: "The selected model returned no visible answer. Try another model or a shorter prompt.", finishReason: data?.choices?.[0]?.finish_reason ?? null },
+        { error: "The selected model returned no visible answer. Try a shorter prompt.", finishReason: data?.choices?.[0]?.finish_reason ?? null },
         { status: 502, headers: { "Cache-Control": "no-store" } }
       );
     }

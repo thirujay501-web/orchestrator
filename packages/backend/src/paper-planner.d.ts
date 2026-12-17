@@ -1,0 +1,1 @@
+export function planPaperAllocation(input: {cash:number;holdings:Record<string,number>;targets:Record<string,number>;minTrade?:number}): {mode:string;total:number;orders:{symbol:string;side:string;amount:number;mode:string;reason:string}[];remainingCash:number;liveExecution:boolean};

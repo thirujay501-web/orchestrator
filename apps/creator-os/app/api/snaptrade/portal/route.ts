@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   try {
     const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
     const result = await snaptradeRequest<{ redirectURI?: string; sessionId?: string }>(
-      "/api/v1/snapTrade/login",
+      "/snapTrade/login",
       "POST",
       { connectionType: "read", darkMode: true, customRedirect: `${origin}/?module=integrations` }
     );

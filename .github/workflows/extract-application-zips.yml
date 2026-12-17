@@ -1,0 +1,119 @@
+name: Extract archived applications
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: extract-application-zips-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source branch
+        uses: actions/checkout@v4
+        with:
+          ref: wealth-paper-bot
+          fetch-depth: 0
+      - name: Extract application archives safely
+        shell: bash
+        run: |
+          python3 <<'PY'
+          import json, re, stat, traceback, zipfile
+          from pathlib import Path, PurePosixPath
+
+          root = Path.cwd()
+          out = root / "imports" / "extracted"
+          out.mkdir(parents=True, exist_ok=True)
+          report = []
+          skipped_dirs = {"node_modules", ".next", ".git", ".turbo", ".vercel", "dist", "build", "__pycache__"}
+          secret_names = {".env", ".env.local", ".env.production", ".npmrc", ".pypirc"}
+          archives = sorted(root.glob("*.zip"))
+          if not archives:
+              raise SystemExit("No root-level ZIP archives were found.")
+          print("Found", len(archives), "archives:", [p.name for p in archives])
+
+          for archive in archives:
+              slug = re.sub(r"[^a-z0-9]+", "-", archive.stem.lower()).strip("-") or "application"
+              target = out / slug
+              target.mkdir(parents=True, exist_ok=True)
+              count, bytes_written, skipped, error = 0, 0, [], None
+              try:
+                  with zipfile.ZipFile(archive) as zf:
+                      bad = zf.testzip()
+                      if bad:
+                          raise RuntimeError("CRC check failed for " + bad)
+                      for info in zf.infolist():
+                          raw = info.filename.replace("\\", "/")
+                          p = PurePosixPath(raw)
+                          if p.is_absolute() or any(part in ("..", "") for part in p.parts):
+                              skipped.append({"path": raw, "reason": "unsafe path"})
+                              continue
+                          if not p.parts or any(part in skipped_dirs for part in p.parts):
+                              skipped.append({"path": raw, "reason": "generated/dependency directory"})
+                              continue
+                          name = p.name.lower()
+                          if name in secret_names or name.startswith(".env.") or name.endswith((".pem", ".key", ".p12", ".pfx")):
+                              skipped.append({"path": raw, "reason": "potential secret"})
+                              continue
+                          mode = info.external_attr >> 16
+                          if stat.S_ISLNK(mode):
+                              skipped.append({"path": raw, "reason": "symbolic link"})
+                              continue
+                          dest = target.joinpath(*p.parts)
+                          if info.is_dir():
+                              dest.mkdir(parents=True, exist_ok=True)
+                              continue
+                          if info.file_size > 95 * 1024 * 1024:
+                              skipped.append({"path": raw, "reason": "over GitHub's 100 MB file limit"})
+                              continue
+                          bytes_written += info.file_size
+                          if bytes_written > 1024 * 1024 * 1024:
+                              raise RuntimeError("Archive exceeds 1 GiB extracted-size safety limit")
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          with zf.open(info) as src, open(dest, "wb") as dst:
+                              while True:
+                                  chunk = src.read(1024 * 1024)
+                                  if not chunk: break
+                                  dst.write(chunk)
+                          count += 1
+                  manifests = [str(p.relative_to(target)) for p in target.rglob("package.json") if "node_modules" not in p.parts]
+                  report.append({"archive": archive.name, "destination": str(target.relative_to(root)), "files_extracted": count, "bytes_extracted": bytes_written, "package_manifests": manifests, "skipped": skipped, "error": error})
+                  print(f"Extracted {archive.name}: {count} files, {bytes_written} bytes")
+              except Exception as exc:
+                  error = str(exc)
+                  report.append({"archive": archive.name, "destination": str(target.relative_to(root)), "files_extracted": count, "bytes_extracted": bytes_written, "package_manifests": [], "skipped": skipped, "error": error})
+                  print("FAILED", archive.name, error)
+                  traceback.print_exc()
+
+          report_path = root / "imports" / "ZIP-EXTRACTION-REPORT.json"
+          report_path.write_text(json.dumps(report, indent=2) + "\n")
+          print(report_path.read_text())
+          total_files = sum(item["files_extracted"] for item in report)
+          error_count = sum(1 for item in report if item["error"])
+          summary = ["## ZIP extraction report", "Archives found: " + str(len(report)), "Extracted files: " + str(total_files), "Archives with errors: " + str(error_count)]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(summary) + "\n")
+          if not any(item["files_extracted"] for item in report):
+              print("No files were extracted; preserving the report artifact for diagnosis.")
+          PY
+      - name: Upload extracted sources as a backup artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orchestrator-extracted-applications
+          path: imports/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Commit extracted application source to staging branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add imports/extracted imports/ZIP-EXTRACTION-REPORT.json
+          if git diff --cached --quiet; then
+            echo "No new extracted files to commit."
+            exit 0
+          fi
+          git commit -m "chore: extract archived applications into import staging"
+          git push origin HEAD:refs/heads/extracted-apps-staging-2026-12-17 || echo "Could not push extracted source branch; the Actions artifact remains available."

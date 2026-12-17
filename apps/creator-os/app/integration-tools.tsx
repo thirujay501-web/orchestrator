@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Person = { id:string; firstName:string; lastNameObfuscated:string; title:string; organization:string; website:string; hasEmail:boolean; hasCity:boolean; hasCountry:boolean };
 type BillingSubscription = { stripe_subscription_id:string; plan_key:string; status:string; current_period_end:string|null; cancel_at_period_end:boolean; updated_at:string };
 type Portfolio = { fetchedAt:string; accountCount:number; accounts:Array<{id:string;name:string;institution:string;kind:string;status:string;balances?:{netValue:unknown;cash:unknown[];buyingPower:unknown};positions?:Array<{symbol:unknown;quantity:unknown;marketValue:unknown;currency:unknown}>}>; note:string };
+type ValuEdgeStatus = { configured:boolean; marketDataConnected:boolean; tradingConnected:boolean; connections:Array<{resource:string;status:string;expiresAt:string|null;expired:boolean;updatedAt:string}> };
+type ValuEdgeCandidate = { market:string; symbol:string; name:string|null; price:number|null; fairValue:number|null; opportunityScore:number|null; currency:string|null; riskFlags:string[] };
+type ValuEdgeScan = { provider:string; retrievedAt:string; candidateCount:number; candidates:ValuEdgeCandidate[]; basis:string };
+type ApolloStatus = { configured:boolean; note:string };
 
 export default function IntegrationTools({ getAccessToken }: { getAccessToken:()=>Promise<string|null> }) {
   const [busy,setBusy]=useState("");
@@ -15,6 +19,9 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
   const [saved,setSaved]=useState<string[]>([]);
   const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);
   const [billingSubscriptions,setBillingSubscriptions]=useState<BillingSubscription[]>([]);
+  const [valuedgeStatus,setValuedgeStatus]=useState<ValuEdgeStatus|null>(null);
+  const [valuedgeScan,setValuedgeScan]=useState<ValuEdgeScan|null>(null);
+  const [apolloStatus,setApolloStatus]=useState<ApolloStatus|null>(null);
 
   async function tokenOrThrow() {
     const token=await getAccessToken();
@@ -43,6 +50,50 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
       setMessage("Loaded "+data.accountCount+" brokerage account(s) from SnapTrade.");
     } catch(e) {setMessage(e instanceof Error?e.message:"Portfolio refresh failed.");}
     finally {setBusy("");}
+  }
+  async function connectValuEdge(resource:"market-data"|"trading") {
+    setBusy("valuedge-"+resource);setMessage("");
+    try {
+      const token=await tokenOrThrow();
+      const response=await fetch("/api/valuedge/connect",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({resource})});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Could not start ValuEdge authorization.");
+      if(typeof data.authorizationUrl!=="string") throw new Error("ValuEdge did not return an authorization URL.");
+      window.location.assign(data.authorizationUrl);
+    } catch(e) {setMessage(e instanceof Error?e.message:"ValuEdge authorization failed.");}
+    finally {setBusy("");}
+  }
+  async function refreshValuEdgeStatus() {
+    try {
+      const token=await getAccessToken();
+      if(!token) return;
+      const response=await fetch("/api/valuedge/status",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Could not load ValuEdge status.");
+      setValuedgeStatus(data);
+    } catch(e) {setMessage(e instanceof Error?e.message:"Could not load ValuEdge status.");}
+  }
+  async function runValuEdgeScan() {
+    setBusy("valuedge-scan");setMessage("");setValuedgeScan(null);
+    try {
+      const token=await tokenOrThrow();
+      const response=await fetch("/api/valuedge/scan",{method:"POST",headers:{Authorization:"Bearer "+token}});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"ValuEdge market scan failed.");
+      setValuedgeScan(data);
+      setMessage("ValuEdge returned "+(data.candidateCount||0)+" ranked research candidates. No orders were placed.");
+    } catch(e) {setMessage(e instanceof Error?e.message:"ValuEdge market scan failed.");}
+    finally {setBusy("");}
+  }
+  async function refreshApolloStatus() {
+    try {
+      const token=await getAccessToken();
+      if(!token) return;
+      const response=await fetch("/api/apollo/status",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Could not check Apollo configuration.");
+      setApolloStatus(data);
+    } catch(e) {setMessage(e instanceof Error?e.message:"Could not check Apollo configuration.");}
   }
   async function openStripePortal() {
     setBusy("portal-stripe");setMessage("");
@@ -86,7 +137,7 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
       const token=await tokenOrThrow();
       const response=await fetch("/api/apollo/search",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({keywords:keyword})});
       const data=await response.json();
-      if(!response.ok) throw new Error(data.error||"Apollo search failed.");
+      if(!response.ok) throw new Error([data.error||"Apollo search failed.",data.providerStatus?"Apollo HTTP "+data.providerStatus:null,data.detail].filter(Boolean).join(" · "));
       setPeople(data.people||[]);
       setMessage("Apollo returned "+(data.people?.length||0)+" preview result(s) from "+(data.total||0)+" matches.");
     } catch(e) {setMessage(e instanceof Error?e.message:"Apollo search failed.");}
@@ -104,6 +155,8 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
     } catch(e) {setMessage(e instanceof Error?e.message:"Could not save lead.");}
     finally {setBusy("");}
   }
+
+  useEffect(()=>{void refreshValuEdgeStatus();void refreshApolloStatus();},[getAccessToken]);
 
   return <section className="surface" style={{padding:20,marginTop:18,display:"grid",gap:18}}>
     <div>
@@ -123,6 +176,26 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
           </div>
         </article>)}
         <small>{portfolio.note}</small>
+      </div>}
+    </div>
+    <div style={{height:1,background:"var(--border)"}}/>
+    <div>
+      <div className="eyebrow">VALUEDGE · MARKET DATA + BACKTESTING</div>
+      <h2 style={{margin:"6px 0"}}>ValuEdge connection</h2>
+      <p className="page-subtitle">Authorize the market-data resource for TSX and US opportunity scans. The separate trading resource is used for backtest tools only. Orchestrator does not submit brokerage orders or move money through ValuEdge.</p>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}>
+        <button className="button-primary" type="button" disabled={!!busy} onClick={()=>void connectValuEdge("market-data")}>{busy==="valuedge-market-data"?"Opening ValuEdge…":"Connect market data"}</button>
+        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void connectValuEdge("trading")}>{busy==="valuedge-trading"?"Opening ValuEdge…":"Connect backtesting tools"}</button>
+        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void refreshValuEdgeStatus()}>Refresh status</button>
+        <button className="button-secondary" type="button" disabled={!!busy||!valuedgeStatus?.marketDataConnected} onClick={()=>void runValuEdgeScan()}>{busy==="valuedge-scan"?"Scanning markets…":"Run market scan"}</button>
+      </div>
+      {valuedgeStatus&&<p role="status" style={{marginTop:10}}>Server encryption: {valuedgeStatus.configured?"ready":"not configured"} · Market data: {valuedgeStatus.marketDataConnected?"connected":"not connected"} · Backtesting resource: {valuedgeStatus.tradingConnected?"connected":"not connected"}</p>}
+      {valuedgeScan&&<div style={{display:"grid",gap:8,marginTop:14}}>
+        <strong>{valuedgeScan.candidateCount} ranked candidates · retrieved {new Date(valuedgeScan.retrievedAt).toLocaleString()}</strong>
+        {valuedgeScan.candidates.slice(0,8).map(candidate=><article className="integration-card" key={candidate.market+"-"+candidate.symbol}>
+          <div className="integration-copy"><h3>{candidate.symbol} · {candidate.name||candidate.market}</h3><p>{candidate.market} · {candidate.currency||"Currency not supplied"} · Price {candidate.price??"n/a"} · Fair value {candidate.fairValue??"n/a"} · Opportunity score {candidate.opportunityScore??"n/a"}</p><small>{candidate.riskFlags?.length?candidate.riskFlags.join(" · "):"No normalized risk flags returned."}</small></div>
+        </article>)}
+        <small>{valuedgeScan.basis}</small>
       </div>}
     </div>
     <div style={{height:1,background:"var(--border)"}}/>
@@ -147,6 +220,7 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
       <div className="eyebrow">APOLLO · PROSPECT RESEARCH</div>
       <h2 style={{margin:"6px 0"}}>Find potential customers</h2>
       <p className="page-subtitle">Search Apollo's public prospect profiles. Results are limited and obfuscated; save only prospects you have a lawful reason to retain.</p>
+      <p className="page-subtitle">{apolloStatus ? (apolloStatus.configured ? "Apollo server key is present in Vercel; run a search to verify live API permissions." : "Apollo server key is missing from Vercel.") : "Checking Apollo server key…"}</p>
       <form onSubmit={searchApollo} style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
         <input value={keyword} onChange={e=>setKeyword(e.target.value)} placeholder="e.g. Toronto property managers" maxLength={120} required style={{flex:"1 1 260px",border:"1px solid var(--border)",borderRadius:10,padding:11,font:"inherit",background:"var(--background)",color:"inherit"}}/>
         <button className="button-primary" type="submit" disabled={!!busy}>{busy==="apollo"?"Searching…":"Search Apollo"}</button>
