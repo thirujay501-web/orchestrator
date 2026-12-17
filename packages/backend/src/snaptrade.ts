@@ -22,10 +22,10 @@ export function snapTradeConfigured(env: Env): boolean {
   return Boolean(env.SNAPTRADE_CLIENT_ID && env.SNAPTRADE_CONSUMER_KEY);
 }
 
-async function snapRequest<T>(env: Env, path: string, method = "GET", body?: JsonObject): Promise<T> {
+async function snapRequest<T>(env: Env, path: string, method = "GET", body?: JsonObject, extraQuery:Record<string,string>={}): Promise<T> {
   if (!snapTradeConfigured(env)) throw new Error("SnapTrade credentials are not configured on the backend Worker.");
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const query = new URLSearchParams({ clientId: env.SNAPTRADE_CLIENT_ID!, timestamp }).toString();
+  const query = new URLSearchParams({ clientId: env.SNAPTRADE_CLIENT_ID!, timestamp, ...extraQuery }).toString();
   const payload = canonical({ content: body && Object.keys(body).length ? body : null, path: "/api/v1" + path, query });
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SNAPTRADE_CONSUMER_KEY!), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
@@ -168,4 +168,9 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
 export async function submitSnapTradeCheckedOrder(env:Env,tradeId:string){
  if(!/^[0-9a-f-]{36}$/i.test(tradeId))throw new Error("Invalid checked trade ID.");
  return snapRequest<JsonObject>(env,"/trade/"+encodeURIComponent(tradeId),"POST",{wait_to_confirm:true});
+}
+
+export async function fetchSnapTradeAccountOrders(env:Env,accountId:string,days=30){
+ const result=await snapRequest<unknown>(env,"/accounts/"+encodeURIComponent(accountId)+"/orders/all","GET",undefined,{days:String(Math.min(90,Math.max(1,days)))});
+ return rows(result);
 }
