@@ -38,11 +38,12 @@ function isSnapTradeOwner(env:Env,userId:string){return Boolean(env.SNAPTRADE_AL
 app.get("/api/integrations/status",async c=>{
  const userId=c.get("userId");
  const sql=neon(c.env.DATABASE_URL);
- let saved:any=null;
+ let saved:any=null,scanState:any=null;
  try{const rows=await sql`SELECT synced_at,snapshot FROM brokerage_sync_snapshots WHERE user_id=${userId} AND provider='snaptrade' LIMIT 1`;saved=rows[0]??null}catch{}
+ try{const rows=await sql`SELECT last_attempt_at,last_status,last_error FROM market_scan_scheduler_state WHERE user_id=${userId} LIMIT 1`;scanState=rows[0]??null}catch{}
  return c.json({
   snaptrade:{configured:snapTradeConfigured(c.env),ownerAuthorized:isSnapTradeOwner(c.env,userId),lastSyncedAt:saved?.synced_at??null,connectionCount:saved?.snapshot?.connectionCount??0,accountCount:saved?.snapshot?.accountCount??0},
-  valuedge:{server:"https://valuedge.app/mcp/market-data",oauthTokenConfigured:Boolean(c.env.VALUEDGE_MCP_ACCESS_TOKEN),note:"ChatGPT's ValuEdge authorization is separate from Orchestrator's app authorization."}
+  valuedge:{server:"https://valuedge.app/mcp/market-data",oauthTokenConfigured:Boolean(c.env.VALUEDGE_MCP_ACCESS_TOKEN),lastScanAttemptAt:scanState?.last_attempt_at??null,scheduledScanStatus:scanState?.last_status??"not scheduled",scheduledScanError:scanState?.last_error??null,note:"ChatGPT's ValuEdge authorization is separate from Orchestrator's app authorization."}
  });
 });
 app.post("/api/integrations/snaptrade/portal",async c=>{
