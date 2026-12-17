@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runValuEdgeMarketScan } from "@orchestrator/backend/valuedge";
+import { runValuEdgeMarketScan } from "../market";
 import { authenticateRequest } from "../../_lib/auth";
 import { getWorkspaceId, refreshValuEdgeAccessToken } from "../_lib";
 
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   try {
     const workspaceId = await getWorkspaceId(auth);
     const accessToken = await refreshValuEdgeAccessToken(workspaceId, "market-data");
-    const result = await runValuEdgeMarketScan({} as never, accessToken);
+    const result = await runValuEdgeMarketScan(accessToken);
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "ValuEdge market scan failed.";
