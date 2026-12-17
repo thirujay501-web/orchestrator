@@ -41,12 +41,18 @@ export async function POST(request: Request) {
   if (workspaceError) return NextResponse.json({ error: workspaceError.message }, { status: 500 });
   if (!workspace) return NextResponse.json({ error: "Your cloud workspace is not ready. Sign in and retry after workspace sync." }, { status: 409 });
 
-  const { data: current, error: billingError } = await supabase.from("billing_subscriptions")
-    .select("stripe_customer_id,status").eq("user_id", user.id).maybeSingle();
+  const { data: currentSubscriptions, error: billingError } = await supabase.from("workspace_subscriptions")
+    .select("stripe_customer_id,status,price_id").eq("user_id", user.id)
+    .in("status", ["active", "trialing", "past_due"])
+    .order("updated_at", { ascending: false }).limit(50);
   if (billingError) return NextResponse.json({ error: billingError.message }, { status: 500 });
-  if (current && ["active", "trialing", "past_due"].includes(current.status)) {
-    return NextResponse.json({ error: "An existing subscription was found. Use the billing portal to manage it instead of creating a duplicate." }, { status: 409 });
+  if ((currentSubscriptions ?? []).some((subscription) => subscription.price_id === priceId)) {
+    return NextResponse.json({ error: "This account already has an active subscription for that product. Use Manage billing to change or cancel it." }, { status: 409 });
   }
+  const { data: legacySubscription, error: legacyError } = await supabase.from("billing_subscriptions")
+    .select("stripe_customer_id,status").eq("user_id", user.id).maybeSingle();
+  if (legacyError) return NextResponse.json({ error: legacyError.message }, { status: 500 });
+  const existingCustomerId = currentSubscriptions?.[0]?.stripe_customer_id || legacySubscription?.stripe_customer_id || null;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
   const form = new URLSearchParams();
@@ -59,11 +65,12 @@ export async function POST(request: Request) {
   form.set("metadata[plan]", plan);
   form.set("subscription_data[metadata][user_id]", user.id);
   form.set("subscription_data[metadata][workspace_id]", workspace.id);
+  form.set("subscription_data[metadata][plan]", plan);
   form.set("allow_promotion_codes", "true");
   form.set("billing_address_collection", "auto");
   form.set("success_url", `${siteUrl}/?billing=success&session_id={CHECKOUT_SESSION_ID}`);
   form.set("cancel_url", `${siteUrl}/?billing=cancelled`);
-  if (current?.stripe_customer_id) form.set("customer", current.stripe_customer_id);
+  if (existingCustomerId) form.set("customer", existingCustomerId);
   else if (user.email) form.set("customer_email", user.email);
 
   const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
