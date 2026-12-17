@@ -9,6 +9,9 @@ type Candidate={symbol:string;name?:string;exchange?:string;currency?:string;cha
 type Scan={provider:string;retrievedAt:string;basis:string;ranking:string;candidateCount:number;candidates:Candidate[]};
 type Preview={previewId:string;symbol:string;lookbackYears:number;preview:unknown};
 type BacktestRun={id:string;preview_id:string;result:unknown;created_at:string};
+type SnapSymbol={id:string;symbol:string;rawSymbol:string;description:string;currency:string;exchange:string;exchangeName:string;securityType:string};
+type OrderPreview={previewId:string;order:{symbol:string;currency:string;side:string;orderType:string;timeInForce:string;units:number;limitPrice:number;estimatedCost:number;estimatedCommission:number;estimatedForexFees:number;settledBuyingPower:number;maxOrderValue:number;account:{id:string;name:string|null;institutionName:string|null;currency:string|null}};impact:unknown;expiresAt:string};
+type OrderRecord={id:string;status:string;order_request:OrderPreview["order"];order_result:unknown;created_at:string;expires_at:string;confirmed_at:string|null};
 const money=(amount:string|number|undefined,currency:string|undefined)=>amount==null?"Not reported":new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"CAD",maximumFractionDigits:2}).format(Number(amount));
 export default function Integrations(){
  const [status,setStatus]=useState<Status|null>(null);
@@ -18,19 +21,29 @@ export default function Integrations(){
  const [lookbackYears,setLookbackYears]=useState("10");
  const [preview,setPreview]=useState<Preview|null>(null);
  const [backtests,setBacktests]=useState<BacktestRun[]>([]);
+ const [symbols,setSymbols]=useState<SnapSymbol[]>([]);
+ const [searchQuery,setSearchQuery]=useState("");
+ const [selectedSymbol,setSelectedSymbol]=useState<SnapSymbol|null>(null);
+ const [accountId,setAccountId]=useState("");
+ const [units,setUnits]=useState("1");
+ const [limitPrice,setLimitPrice]=useState("");
+ const [orderPreview,setOrderPreview]=useState<OrderPreview|null>(null);
+ const [confirmChecked,setConfirmChecked]=useState(false);
+ const [orders,setOrders]=useState<OrderRecord[]>([]);
  const [userId,setUserId]=useState("");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState("");
  async function load(){
   try{
-   const [s,me,saved,latest,history]=await Promise.all([
+   const [s,me,saved,latest,history,orderHistory]=await Promise.all([
     orchestratorFetch<Status>("/api/integrations/status"),
     orchestratorFetch<{userId:string}>("/api/me"),
     orchestratorFetch<{snapshot:Snapshot|null}>("/api/integrations/snaptrade/snapshot").catch(()=>({snapshot:null})),
     orchestratorFetch<{result:Scan|null}>("/api/investing/scan/latest").catch(()=>({result:null})),
-    orchestratorFetch<{runs:BacktestRun[]}>("/api/investing/backtests").catch(()=>({runs:[]}))
+    orchestratorFetch<{runs:BacktestRun[]}>("/api/investing/backtests").catch(()=>({runs:[]})),
+    orchestratorFetch<{orders:OrderRecord[]}>("/api/integrations/snaptrade/orders").catch(()=>({orders:[]}))
    ]);
-   setStatus(s);setUserId(me.userId);setSnapshot(saved.snapshot);setScan(latest.result);setBacktests(history.runs??[]);setMessage("Cloud status loaded.");
+   setStatus(s);setUserId(me.userId);setSnapshot(saved.snapshot);setScan(latest.result);setBacktests(history.runs??[]);setOrders(orderHistory.orders??[]);if(!accountId){const first=saved.snapshot?.accounts?.find(a=>a.account.kind==="investment"&&a.account.cashOrMargin==="cash");if(first)setAccountId(first.account.id);}setMessage("Cloud status loaded.");
   }catch{setMessage("Could not load integration status. Sign in and check the backend URL.");}
  }
  useEffect(()=>{void load();const q=new URLSearchParams(window.location.search);if(q.get("brokerage")==="connected"){void syncAfterReturn();}},[]);
@@ -47,6 +60,35 @@ export default function Integrations(){
   finally{setBusy("");}
  }
 
+
+ async function searchSymbols(){
+  setBusy("symbols");setMessage("");setSymbols([]);setSelectedSymbol(null);setOrderPreview(null);setConfirmChecked(false);
+  try{const r=await orchestratorFetch<{symbols:SnapSymbol[]}>("/api/integrations/snaptrade/symbols",{method:"POST",body:JSON.stringify({query:searchQuery})});setSymbols(r.symbols??[]);setMessage("SnapTrade symbol search completed. Select the exact exchange and currency listing.");}
+  catch(e){setMessage(e instanceof Error?e.message:"Symbol search failed.");}
+  finally{setBusy("");}
+ }
+ async function previewOrder(){
+  if(!selectedSymbol||!accountId)return;
+  setBusy("order-preview");setMessage("");setOrderPreview(null);setConfirmChecked(false);
+  try{const r=await orchestratorFetch<OrderPreview>("/api/integrations/snaptrade/orders/preview",{method:"POST",body:JSON.stringify({accountId,symbolId:selectedSymbol.id,symbol:selectedSymbol.symbol,currency:selectedSymbol.currency,securityType:selectedSymbol.securityType,units:Number(units),limitPrice:Number(limitPrice)})});setOrderPreview(r);setMessage("Order impact checked. Review all fees and account impact; the order has not been placed.");}
+  catch(e){setMessage(e instanceof Error?e.message:"Order impact check failed.");}
+  finally{setBusy("");}
+ }
+ async function confirmOrder(){
+  if(!orderPreview||!confirmChecked)return;
+  setBusy("order-confirm");setMessage("");
+  try{
+   const r=await orchestratorFetch<{ok:boolean;status:string;order:unknown}>("/api/integrations/snaptrade/orders/confirm",{method:"POST",body:JSON.stringify({previewId:orderPreview.previewId,confirm:true})});
+   setMessage("Broker order submitted. Check its returned status and your brokerage order history; submission is not the same as a fill.");
+   setOrderPreview(null);setConfirmChecked(false);
+   const [history,broker]=await Promise.all([
+    orchestratorFetch<{orders:OrderRecord[]}>("/api/integrations/snaptrade/orders"),
+    orchestratorFetch<{snapshot:Snapshot}>("/api/integrations/snaptrade/sync",{method:"POST",body:"{}"}).catch(()=>null)
+   ]);
+   setOrders(history.orders??[]);if(broker?.snapshot)setSnapshot(broker.snapshot);
+  }catch(e){setMessage(e instanceof Error?e.message:"Order submission state could not be verified. Check your broker order history before retrying.");}
+  finally{setBusy("");}
+ }
  async function previewHistory(){
   setBusy("preview");setMessage("");setPreview(null);
   try{const r=await orchestratorFetch<Preview>("/api/investing/backtests/preview",{method:"POST",body:JSON.stringify({symbol:backtestSymbol,lookbackYears:Number(lookbackYears)})});setPreview(r);setMessage("ValuEdge preview ready. Review the dates, data coverage, costs and exact rules before running.");}
@@ -95,6 +137,32 @@ export default function Integrations(){
     <h4>Positions</h4>{a.positions.length?a.positions.map((p,i)=><p key={i}>{typeof p.symbol==="string"?p.symbol:p.symbol?.symbol??p.symbol?.description??"Position"} · Quantity {p.units??"—"} · Price {money(p.price,p.currency)}</p>):<p>No position rows reported for this account.</p>}
    </article>):<p>No provider-verified brokerage snapshot saved yet.</p>}
    {snapshot&&<p>{snapshot.dataFreshness}</p>}
+  </section>
+
+  <section className="panel">
+   <h2>Buy order ticket · explicit confirmation only</h2>
+   <p>Cash accounts only · buy-only · whole shares · limit orders · Day time-in-force · maximum 10% of account value per order. The broker checks the impact first; the preview expires after four minutes. No order is placed until you review and confirm below.</p>
+   <label>Find stock or ETF <input value={searchQuery} onChange={e=>setSearchQuery(e.target.value.toUpperCase())} placeholder="e.g. VFV or AAPL"/></label>
+   <button disabled={busy!==""||searchQuery.trim().length<2||!status?.snaptrade.ownerAuthorized} onClick={()=>void searchSymbols()}>{busy==="symbols"?"Searching…":"Search SnapTrade symbols"}</button>
+   {symbols.length>0&&<div>{symbols.map(s=><button key={s.id} style={{display:"block",marginTop:8}} onClick={()=>{setSelectedSymbol(s);setLimitPrice("");setOrderPreview(null);setConfirmChecked(false);}}>{s.symbol} · {s.description} · {s.exchange} · {s.currency}</button>)}</div>}
+   {selectedSymbol&&<article><h3>Selected listing: {selectedSymbol.symbol}</h3><p>{selectedSymbol.description} · {selectedSymbol.exchangeName} · {selectedSymbol.currency}</p>
+    <label>Cash investment account <select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Choose cash account</option>{(snapshot?.accounts??[]).filter(a=>a.account.kind==="investment"&&a.account.cashOrMargin==="cash").map(a=><option key={a.account.id} value={a.account.id}>{a.account.institutionName??"Broker"} · {a.account.name??"Investment account"} · {a.account.currency??"Currency unknown"}</option>)}</select></label>
+    <label>Whole shares <input value={units} onChange={e=>setUnits(e.target.value)} inputMode="numeric"/></label>
+    <label>Limit price ({selectedSymbol.currency}) <input value={limitPrice} onChange={e=>setLimitPrice(e.target.value)} inputMode="decimal"/></label>
+    <button disabled={busy!==""||!accountId||!limitPrice} onClick={()=>void previewOrder()}>{busy==="order-preview"?"Checking impact…":"Check order impact"}</button>
+   </article>}
+   {orderPreview&&<article style={{border:"1px solid #60718f",padding:12,marginTop:12}}>
+    <h3>Review before placing · expires {new Date(orderPreview.expiresAt).toLocaleTimeString()}</h3>
+    <p>{orderPreview.order.side} {orderPreview.order.units} {orderPreview.order.symbol} · limit {money(orderPreview.order.limitPrice,orderPreview.order.currency)} · {orderPreview.order.timeInForce}</p>
+    <p>Estimated total including fees: {money(orderPreview.order.estimatedCost,orderPreview.order.currency)}</p>
+    <p>Estimated commission: {money(orderPreview.order.estimatedCommission,orderPreview.order.currency)} · FX fees: {money(orderPreview.order.estimatedForexFees,orderPreview.order.currency)}</p>
+    <p>Settled buying power: {money(orderPreview.order.settledBuyingPower,orderPreview.order.currency)} · Per-order risk cap: {money(orderPreview.order.maxOrderValue,orderPreview.order.currency)}</p>
+    <p>Account: {orderPreview.order.account.institutionName??"Brokerage"} · {orderPreview.order.account.name??"Cash investment account"}</p>
+    <label><input type="checkbox" checked={confirmChecked} onChange={e=>setConfirmChecked(e.target.checked)}/> I reviewed the ticker, exchange, currency, quantity, limit price, estimated fees and account impact. I authorize this one order.</label>
+    <p><button disabled={busy!==""||!confirmChecked} onClick={()=>void confirmOrder()}>{busy==="order-confirm"?"Submitting to broker…":"Confirm and submit this order"}</button> <button disabled={busy!==""} onClick={()=>{setOrderPreview(null);setConfirmChecked(false);}}>Cancel preview</button></p>
+   </article>}
+   <h3>Recent app order requests</h3>
+   {orders.length?orders.map(o=><article key={o.id} style={{borderTop:"1px solid #34405a",paddingTop:8,marginTop:8}}><p>{new Date(o.created_at).toLocaleString()} · {o.status}</p><p>{o.order_request?.side} {o.order_request?.units} {o.order_request?.symbol} · {money(o.order_request?.limitPrice,o.order_request?.currency)}</p>{o.order_result&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(o.order_result,null,2)}</pre>}</article>):<p>No app order requests yet.</p>}
   </section>
   <section className="panel">
    <h2>ValuEdge market scanner</h2>
