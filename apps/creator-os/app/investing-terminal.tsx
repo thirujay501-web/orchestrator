@@ -8,6 +8,110 @@ type LiveCoin = { id:number; name:string; symbol:string; price:number|null; chan
 
 const money = (value: number, currency: string) => new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 
+
+function SnapTradeTradeTicket({ accounts }: { accounts: any[] }) {
+  const [connections, setConnections] = useState<any[]>([]);
+  const [accountId, setAccountId] = useState("");
+  const [symbol, setSymbol] = useState("");
+  const [action, setAction] = useState<"BUY" | "SELL">("BUY");
+  const [orderType, setOrderType] = useState("Limit");
+  const [timeInForce, setTimeInForce] = useState("Day");
+  const [units, setUnits] = useState("1");
+  const [price, setPrice] = useState("");
+  const [stop, setStop] = useState("");
+  const [review, setReview] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const investmentAccounts = accounts.filter(account => account.kind === "investment");
+  const selectedAccount = investmentAccounts.find(account => account.id === accountId);
+  const selectedConnection = connections.find(connection => connection.id === selectedAccount?.connectionId);
+  const canTrade = selectedConnection?.type === "trade" && !selectedConnection?.disabled;
+  const refreshConnections = async () => {
+    try {
+      const response = await fetch("/api/snaptrade/connections", { cache: "no-store" });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || "Could not check trading permissions.");
+      setConnections(json.connections ?? []);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not check trading permissions.");
+    }
+  };
+  useEffect(() => { void refreshConnections(); }, []);
+  const enableTrading = async () => {
+    if (!selectedConnection?.id) return;
+    setBusy(true); setError(""); setMessage("Opening secure brokerage re-authorization…");
+    try {
+      const response = await fetch("/api/snaptrade/connect", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionId: selectedConnection.id }),
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || "Unable to request trading access.");
+      window.location.assign(json.redirectURI);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to request trading access.");
+      setMessage("");
+      setBusy(false);
+    }
+  };
+  const submitOrder = async () => {
+    if (!authorized || !selectedAccount) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/snaptrade/trade", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          confirmed: true, accountId, symbol, action, orderType, timeInForce,
+          units: Number(units), price: price ? Number(price) : undefined, stop: stop ? Number(stop) : undefined,
+        }),
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || "Order submission failed.");
+      setMessage(`Submission sent · ${json.symbol} ${json.action} · Order ID: ${json.brokerageOrderId ?? "not returned"} · Status: ${json.status}. Check the broker for fill status.`);
+      setReview(false); setAuthorized(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Order submission failed.");
+    } finally { setBusy(false); }
+  };
+  const valid = Boolean(selectedAccount && symbol.trim() && Number(units) > 0 &&
+    ((orderType !== "Limit" && orderType !== "StopLimit") || Number(price) > 0) &&
+    ((orderType !== "Stop" && orderType !== "StopLimit") || Number(stop) > 0));
+  const grossEstimate = orderType === "Limit" && Number(units) > 0 && Number(price) > 0 ? Number(units) * Number(price) : null;
+  return <div className="invest-trade-ticket">
+    <div className="invest-card-head"><div><h3>Equity order ticket</h3><p>Buy and sell stocks or ETFs through an authorized trade-enabled brokerage account.</p></div><span className="invest-pill">Explicit confirmation</span></div>
+    {!investmentAccounts.length ? <p className="invest-muted">Connect an investment account to prepare an order.</p> : <>
+      <div className="invest-form-grid">
+        <label>Brokerage account<select value={accountId} onChange={event => { setAccountId(event.target.value); setReview(false); setAuthorized(false); }}><option value="">Select account…</option>{investmentAccounts.map(account => <option key={account.id} value={account.id}>{account.institution} · {account.name} · {account.currency || "—"}</option>)}</select></label>
+        <label>Symbol<input value={symbol} onChange={event => { setSymbol(event.target.value.toUpperCase()); setReview(false); }} placeholder="e.g. VFV.TO" /></label>
+        <label>Side<select value={action} onChange={event => setAction(event.target.value as "BUY"|"SELL")}><option value="BUY">Buy</option><option value="SELL">Sell</option></select></label>
+        <label>Order type<select value={orderType} onChange={event => { setOrderType(event.target.value); setReview(false); }}><option>Limit</option><option>Market</option><option>Stop</option><option>StopLimit</option></select></label>
+        <label>Shares / units<input type="number" min="0.000001" step="any" value={units} onChange={event => setUnits(event.target.value)} /></label>
+        {(orderType === "Limit" || orderType === "StopLimit") && <label>Limit price<input type="number" min="0.01" step="any" value={price} onChange={event => setPrice(event.target.value)} placeholder="0.00" /></label>}
+        {(orderType === "Stop" || orderType === "StopLimit") && <label>Stop price<input type="number" min="0.01" step="any" value={stop} onChange={event => setStop(event.target.value)} placeholder="0.00" /></label>}
+        <label>Time in force<select value={timeInForce} onChange={event => setTimeInForce(event.target.value)}><option value="Day">Day</option><option value="GTC">Good til canceled</option><option value="FOK">Fill or kill</option><option value="IOC">Immediate or cancel</option></select></label>
+      </div>
+      {selectedAccount && <div className="invest-trade-permission">
+        <span>Connection permission: <b>{selectedConnection?.type === "trade" && !selectedConnection?.disabled ? "Trading enabled" : selectedConnection?.disabled ? "Connection needs repair" : selectedConnection ? "Read-only" : "Checking…"}</b></span>
+        {selectedConnection && selectedConnection.type !== "trade" && <button type="button" className="invest-secondary" disabled={busy} onClick={enableTrading}>Re-authorize with trading access</button>}
+        {selectedConnection?.disabled && <button type="button" className="invest-secondary" disabled={busy} onClick={enableTrading}>Repair connection</button>}
+      </div>}
+      {canTrade && !review && <button className="invest-primary" type="button" disabled={!valid || busy} onClick={() => { setReview(true); setAuthorized(false); setError(""); }}>Review order</button>}
+      {canTrade && review && <div className="invest-order-confirm">
+        <h4>Review before sending to brokerage</h4>
+        <div className="invest-order-summary"><span>Account</span><b>{selectedAccount.institution} · {selectedAccount.name}</b><span>Instruction</span><b>{action} {units} {symbol.toUpperCase()}</b><span>Order</span><b>{orderType} · {timeInForce}</b>{price && <><span>Limit price</span><b>{price} {selectedAccount.currency || ""}</b></>}{stop && <><span>Stop price</span><b>{stop} {selectedAccount.currency || ""}</b></>}<span>Estimated gross</span><b>{grossEstimate == null ? "Not available for this order" : new Intl.NumberFormat("en-CA",{style:"currency",currency:selectedAccount.currency || "CAD"}).format(grossEstimate)}</b></div>
+        <p className="invest-trade-disclaimer">No guaranteed execution price. For market and stop orders, cash impact is not available here. The estimate for a limit order excludes commissions, fees, FX and slippage. The broker determines final execution; orders may be rejected or partially filled. Confirm all details with your broker.</p>
+        <label className="invest-trade-authorize"><input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)} /> I reviewed this order and explicitly authorize Orchestrator to submit it to the selected brokerage.</label>
+        <div className="invest-broker-actions"><button className="invest-primary" type="button" disabled={!authorized || busy} onClick={submitOrder}>{busy ? "Submitting…" : `Confirm and submit ${action.toLowerCase()} order`}</button><button className="invest-secondary" type="button" disabled={busy} onClick={() => { setReview(false); setAuthorized(false); }}>Cancel</button></div>
+      </div>}
+    </>}
+    {message && <p className="invest-trade-message" role="status">{message}</p>}
+    {error && <p className="invest-trade-error" role="alert">{error}</p>}
+    <p className="invest-trade-disclaimer">Equities only in this first release. No options, short selling, crypto orders, automated strategies or recurring trades. Broker and SnapTrade must approve trading for the specific account.</p>
+  </div>;
+}
+
 function SnapTradeCliPanel() {
   const [copied, setCopied] = useState("");
   const commands = [
@@ -185,6 +289,7 @@ export default function InvestingTerminal() {
         <div className="invest-broker-actions"><button className="invest-primary" type="button" onClick={connectBrokerage} disabled={brokerLoading}>{brokerLoading ? "Connecting…" : "Connect brokerage securely"}</button><button className="invest-secondary" type="button" onClick={refreshBrokerAccounts} disabled={brokerLoading}>{brokerLoading ? "Refreshing…" : "Refresh accounts"}</button><span>{brokerStatus}</span></div>
         {brokerAccounts.length > 0 && <div className="invest-connected-accounts"><h4>Connected accounts</h4>{brokerAccounts.map(account => <article key={account.id}><div><b>{account.name}</b><small>{account.institution} · {account.kind}</small></div><strong>{account.netValue == null ? "Value unavailable" : new Intl.NumberFormat("en-CA",{style:"currency",currency:account.currency || "CAD"}).format(Number(account.netValue))}</strong>{account.positions?.length > 0 && <div className="invest-account-positions">{account.positions.map((position:any,index:number)=><span key={index}>{position.symbol} · {position.units ?? "—"} units</span>)}</div>}</article>)}</div>}
         <SnapTradeCliPanel />
+        <SnapTradeTradeTicket accounts={brokerAccounts} />
         <p className="invest-broker-note">Broker linking uses SnapTrade's hosted authorization and MFA portal. Orchestrator requests read-only access; account values and position freshness depend on the broker and SnapTrade plan. Crypto.com private exchange balances are not connected by this brokerage portal.</p>
       </div>
       <div className="invest-metrics">
