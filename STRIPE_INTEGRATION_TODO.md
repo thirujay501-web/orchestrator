@@ -3,6 +3,7 @@
 ## Implemented in the application
 
 - Authenticated server-side Checkout Session creation for the five CAD subscription plans.
+- Authenticated Customer Portal session creation and user-scoped subscription status retrieval. A live default Stripe portal configuration exists with customer updates, payment-method updates, invoice history, cancellation-at-period-end and pausing enabled; plan switching is disabled in that configuration.
 - Stripe webhook endpoint: `POST /api/billing/webhook`.
 - Raw-body Stripe signature verification with a 300-second timestamp tolerance and constant-time HMAC comparison.
 - Persistent event-ID de-duplication and retry handling in Supabase.
