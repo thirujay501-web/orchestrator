@@ -298,7 +298,7 @@ func _start_server_world() -> void:
 		_spawn_enemy(101, "Grove Stalker", Vector3(8, 0, -8), 3)
 		_spawn_enemy(102, "Mossfang", Vector3(-14, 0, -20), 3)
 		_spawn_enemy(103, "Hollow Sentinel", Vector3(24, 0, -32), 5)
-		_spawn_enemy(104, "Hollow Regent", Vector3(70, 0, 70), 24)
+		_spawn_enemy(104, "Hollow Regent", Vector3(82, 0, 70), 24)
 		_spawn_enemy(201, "Cinderfang", Vector3(124, 0, -55), 6)
 		_spawn_enemy(202, "Basalt Brute", Vector3(139, 0, -74), 8)
 		_spawn_enemy(301, "Salt Wraith", Vector3(-124, 0, 118), 6)
@@ -342,7 +342,7 @@ func _simulate_enemies(delta: float) -> void:
 			continue
 		var node: Node3D = enemy.node
 		var closest_peer := -1
-		var closest_distance := 30.0 if enemy_id in [104, 105] else 18.0
+		var closest_distance := 22.0 if enemy_id == 104 else (30.0 if enemy_id == 105 else 18.0)
 		for player_key in avatars.keys():
 			var peer_id := int(player_key)
 			var avatar: GrovePlayer = avatars[peer_id]
@@ -456,7 +456,8 @@ func _server_attack(peer_id: int) -> void:
 			flags["spirit_bond"] = true
 			flags["death_oath"] = true
 			story_flags_by_peer[peer_id] = flags
-		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
+		if best_id in [101, 102, 103]:
+			player_kills[peer_id] = mini(QUEST_KILLS, int(player_kills.get(peer_id, 0)) + 1)
 		gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 0)) + (75 if best_id == 105 else (35 if best_id == 104 else 12))
 		var drops: Dictionary = inventory_by_peer.get(peer_id, {})
 		drops["moss_bark"] = int(drops.get("moss_bark", 0)) + (3 if best_id in [104, 105] else 1)
@@ -491,10 +492,10 @@ func _server_interact(peer_id: int) -> void:
 		_send_hint(peer_id, "Returned to the Sunken Grove")
 		return
 	if avatar.global_position.distance_to(Vector3(-58, 0, -66)) < 9.0:
-		avatar.global_position = Vector3(70, 0.1, 70)
-		_send_hint(peer_id, "Entered the Drowned Hollow · defeat the Hollow Regent")
+		avatar.global_position = Vector3(55, 0.1, 70)
+		_send_hint(peer_id, "Entered the Drowned Hollow · follow the rune-lit causeway to the Hollow Regent")
 		return
-	if avatar.global_position.distance_to(Vector3(70, 0, 70)) < 9.0:
+	if avatar.global_position.distance_to(Vector3(55, 0, 70)) < 9.0:
 		avatar.global_position = Vector3(-58, 0.1, -55)
 		_send_hint(peer_id, "Returned to the Sunken Grove")
 		return
@@ -1317,19 +1318,61 @@ func _build_sunken_cave() -> void:
 	floor_mat.albedo_color = Color(0.055, 0.065, 0.075)
 	dungeon_floor.material_override = floor_mat
 	add_child(dungeon_floor)
-	for index in range(8):
-		var pillar := MeshInstance3D.new()
+	for wall_data in [
+		{"p": Vector3(48, 4, 70), "s": Vector3(1.2, 8, 44)},
+		{"p": Vector3(92, 4, 70), "s": Vector3(1.2, 8, 44)},
+		{"p": Vector3(70, 4, 48), "s": Vector3(44, 8, 1.2)},
+		{"p": Vector3(70, 4, 92), "s": Vector3(44, 8, 1.2)}
+	]:
+		_add_dungeon_wall(wall_data.p, wall_data.s, stone)
+	for pillar_position in [Vector3(59, 0, 59), Vector3(81, 0, 59), Vector3(59, 0, 81), Vector3(81, 0, 81)]:
+		var pillar := StaticBody3D.new()
 		var pillar_mesh := CylinderMesh.new()
 		pillar_mesh.top_radius = 0.55
 		pillar_mesh.bottom_radius = 0.8
 		pillar_mesh.height = 8.0
-		pillar.mesh = pillar_mesh
-		var side := -1.0 if index % 2 == 0 else 1.0
-		pillar.position = Vector3(70 + side * 17.0, 4.0, 52.0 + float(index / 2) * 9.0)
-		pillar.material_override = stone
+		var pillar_visual := MeshInstance3D.new()
+		pillar_visual.mesh = pillar_mesh
+		pillar_visual.position.y = 4.0
+		pillar_visual.material_override = stone
+		pillar.add_child(pillar_visual)
+		var pillar_collision := CollisionShape3D.new()
+		var pillar_shape := CylinderShape3D.new()
+		pillar_shape.radius = 0.8
+		pillar_shape.height = 8.0
+		pillar_collision.shape = pillar_shape
+		pillar_collision.position.y = 4.0
+		pillar.add_child(pillar_collision)
+		pillar.position = pillar_position
 		add_child(pillar)
-	_add_label("THE HOLLOW REGENT", Vector3(70, 9, 60), 25, Color(0.8, 0.36, 0.42))
+	for torch_position in [Vector3(52, 3, 52), Vector3(88, 3, 52), Vector3(52, 3, 88), Vector3(88, 3, 88)]:
+		var torch := OmniLight3D.new()
+		torch.position = torch_position
+		torch.light_color = Color(0.28, 0.62, 0.72)
+		torch.light_energy = 1.6
+		torch.omni_range = 12.0
+		add_child(torch)
+	_add_label("DROWNED HOLLOW · THE SUNKEN COURT", Vector3(70, 9, 52), 22, Color(0.55, 0.78, 0.84))
+	_add_label("THE HOLLOW REGENT", Vector3(82, 8, 64), 25, Color(0.8, 0.36, 0.42))
+	_add_label("RETURN TO THE GROVE [E]", Vector3(55, 3.5, 70), 14, Color(0.55, 0.82, 0.78))
 
+
+
+func _add_dungeon_wall(at: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
+	var wall := StaticBody3D.new()
+	wall.position = at
+	var visual := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	visual.mesh = mesh
+	visual.material_override = material
+	wall.add_child(visual)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	wall.add_child(collision)
+	add_child(wall)
 
 func _toggle_inventory() -> void:
 	if is_instance_valid(inventory_panel):
