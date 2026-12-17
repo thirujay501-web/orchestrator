@@ -19,6 +19,9 @@ def require(condition: bool, message: str) -> None:
 project = (GAME / "project.godot").read_text(encoding="utf-8")
 catalog = (GAME / "scripts" / "class_catalog.gd").read_text(encoding="utf-8")
 main = (GAME / "scripts" / "main.gd").read_text(encoding="utf-8")
+player = (GAME / "scripts" / "player.gd").read_text(encoding="utf-8")
+backend = (GAME / "scripts" / "supabase_backend.gd").read_text(encoding="utf-8")
+matchmaker = (GAME / "matchmaker" / "server.mjs").read_text(encoding="utf-8")
 
 require('run/main_scene="res://scenes/main.tscn"' in project, "main scene is not configured")
 for autoload, resource in re.findall(r'^([A-Za-z0-9_]+)="\*res://([^"]+)"$', project, re.M):
@@ -51,6 +54,11 @@ require(main.count("if best_id in [101, 102, 103]:") >= 2, "both melee and skill
 require('Vector3(82, 0, 70), 24' in main, "Hollow Regent should be staged inside the boss court")
 require('Vector3(55, 0.1, 70)' in main, "dungeon entry spawn should be separated from the boss")
 require("func _add_dungeon_wall" in main, "dungeon collision-wall helper is missing")
+require("drowned_hollow_unlocked" in main and "hollow_regent_defeated" in main, "first chapter progression flags are missing")
+require("Drowned Hollow is sealed" in main, "boss dungeon is not gated behind the guardian quest")
+require("func _configure_weapon_silhouette" in player, "class-specific weapon silhouettes are missing")
+require("guild_id" in backend and "guild_id" in matchmaker, "guild membership is not included in cloud save round trips")
+require((GAME / "ART_BIBLE.md").is_file(), "original art and audio bible is missing")
 
 if errors:
     print("Sunken Grove contract checks FAILED:")
