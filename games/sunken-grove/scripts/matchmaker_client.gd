@@ -1,10 +1,12 @@
 extends Node
 
-signal session_found(host: String, port: int, message: String)
+signal session_found(session_id: String, host: String, port: int, message: String)
+signal join_ticket_ready(ticket: String)
 signal matchmaking_status(message: String)
 
 var endpoint := ""
 var session_id := ""
+var joining_session_id := ""
 var player_count := 0
 var heartbeat_timer: Timer
 
@@ -29,15 +31,39 @@ func find_session() -> void:
 		if not parsed is Dictionary:
 			matchmaking_status.emit("Matchmaker returned an invalid response.")
 			return
-		session_found.emit(str(parsed.get("host", "")), int(parsed.get("port", 2456)), "Found a public co-op world.")
+		joining_session_id = str(parsed.get("id", ""))
+		session_found.emit(joining_session_id, str(parsed.get("host", "")), int(parsed.get("port", 2456)), "Found a public co-op world.")
 	)
 	var error := req.request(endpoint + "/sessions/find", PackedStringArray(["Accept: application/json"]), HTTPClient.METHOD_GET)
 	if error != OK:
 		req.queue_free()
 		matchmaking_status.emit("Could not contact the matchmaking service.")
 
+func request_join_ticket(access_token: String) -> void:
+	if joining_session_id.is_empty() or access_token.is_empty():
+		return
+	var req := HTTPRequest.new()
+	req.timeout = 15.0
+	add_child(req)
+	req.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+		req.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 201:
+			matchmaking_status.emit("Could not obtain a secure account join ticket.")
+			return
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if not parsed is Dictionary or str(parsed.get("ticket", "")).is_empty():
+			matchmaking_status.emit("Matchmaker returned an invalid join ticket.")
+			return
+		join_ticket_ready.emit(str(parsed.get("ticket", "")))
+	)
+	var headers := PackedStringArray(["Authorization: Bearer " + access_token, "Accept: application/json"])
+	var error := req.request(endpoint + "/sessions/" + joining_session_id + "/tickets", headers, HTTPClient.METHOD_POST, "{}")
+	if error != OK:
+		req.queue_free()
+		matchmaking_status.emit("Could not start secure join-ticket request.")
+
 func set_player_count(value: int) -> void:
-	player_count = clampi(value, 0, 8)
+	player_count = clampi(value, 0, 7)
 
 func register_dedicated_server() -> void:
 	var secret := OS.get_environment("MATCHMAKER_SECRET")
