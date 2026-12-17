@@ -1,7 +1,7 @@
 import type { Env } from "./env";
 
 type JsonObject = Record<string, unknown>;
-const API = "https://api.snaptrade.com";
+const API = "https://api.snaptrade.com/api/v1";
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
@@ -26,7 +26,7 @@ async function snapRequest<T>(env: Env, path: string, method = "GET", body?: Jso
   if (!snapTradeConfigured(env)) throw new Error("SnapTrade credentials are not configured on the backend Worker.");
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const query = new URLSearchParams({ clientId: env.SNAPTRADE_CLIENT_ID!, timestamp }).toString();
-  const payload = canonical({ content: body && Object.keys(body).length ? body : null, path, query });
+  const payload = canonical({ content: body && Object.keys(body).length ? body : null, path: "/api/v1" + path, query });
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SNAPTRADE_CONSUMER_KEY!), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
   const signature = base64(new Uint8Array(digest));
