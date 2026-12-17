@@ -13,7 +13,7 @@ const PLAN_ENV = {
 
 export async function GET() {
   const secret = process.env.STRIPE_SECRET_KEY;
-  if (!secret) return NextResponse.json({ plans: [], configured: false, message: "Stripe server credentials are not configured." });
+  if (!secret) return NextResponse.json({ plans: [], configured: false, checkoutEnabled: false, message: "Stripe server credentials are not configured." });
   const plans = await Promise.all(Object.entries(PLAN_ENV).map(async ([key, envName]) => {
     const priceId = process.env[envName];
     if (!priceId) return { key, configured: false };
@@ -34,5 +34,6 @@ export async function GET() {
       intervalCount: price.recurring.interval_count,
     };
   }));
-  return NextResponse.json({ plans, configured: plans.some((plan) => plan.configured) }, { headers: { "Cache-Control": "no-store" } });
+  const checkoutEnabled = secret.startsWith("sk_test_") || (secret.startsWith("sk_live_") && process.env.STRIPE_LIVE_CHARGES_ENABLED === "true");
+  return NextResponse.json({ plans, configured: plans.some((plan) => plan.configured), checkoutEnabled, message: checkoutEnabled ? null : "Live checkout is disabled until test-mode checkout, webhook reconciliation, tax settings, cancellation and refund flows are verified." }, { headers: { "Cache-Control": "no-store" } });
 }
