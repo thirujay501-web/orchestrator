@@ -44,7 +44,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 
 - **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower.
 - **Mossfall settlement:** five greybox buildings, a campfire, Elder Mara, Scout Ilyra and Tovin the Smith. NPC interactions unlock class paths and provide vendor/crafting access.
-- **Drowned Hollow:** cave entrance, dungeon chamber and the Hollow Regent boss.
+- **Drowned Hollow:** cave entrance, enclosed Sunken Court boss arena, collision-backed perimeter walls and pillars, rune-lit corners, a separated player entry point and the Hollow Regent boss.
 - **Emberfall Highlands:** a connected volcanic region with Cinderfang and Basalt Brute.
 - **Ashen Coast:** a connected coastal region with Salt Wraith and Drowned Marauder.
 - **World event:** the Blight Warden appears in Emberfall on a timed cycle. Defeating it grants a larger reward; members of the Mossfall Wardens guild who are online receive a small participation reward.
@@ -53,7 +53,7 @@ Each class has four original abilities, a resource pool, role tuning, movement t
 ## Combat, inventory and progression
 
 - Host-authoritative movement and enemy simulation, remote interpolation and up to eight peers per test server.
-- Three grove guardians, region enemies, Hollow Regent and timed Blight Warden.
+- Three grove guardians, region enemies, Hollow Regent and timed Blight Warden. The opening quest counts only the three named Sunken Grove guardians; regional and boss kills grant their own rewards but cannot bypass that objective.
 - Fifteen class paths with four abilities each, resource costs, cooldowns, healing, guard, evasion, mark-and-strike and damage effects.
 - Class-specific basic attack scaling, weapon power, armor mitigation and procedural locomotion/attack animations.
 - Inventory with moss bark, iron shards and healing tonics; enemy drops and gold rewards.
@@ -85,8 +85,8 @@ The server registers itself and sends heartbeats. The registry is intentionally 
 
 ## Verification status and limitations
 
-- Godot 4.3 headless import and launch smoke-test workflow: .github/workflows/godot-validation.yml.
-- The latest workflow attempt did not start a runner (runner_id: 0, no job steps). Godot is not installed in the editing environment, so **no Godot import, parse, runtime or multiplayer test has passed yet**.
+- Godot 4.3 headless import and launch smoke-test workflow: .github/workflows/godot-validation.yml. CI also checks resource paths, class definitions, class unlocks and matchmaker JavaScript syntax.
+- The latest workflow attempt did not start a runner (runner_id: 0, no job steps). Static repository contract checks have been run against the current branch and passed; the Godot runtime class tests are now included in CI but have not yet executed. Godot is not installed in the editing environment, so **no Godot import, parse, runtime or multiplayer test has passed yet**.
 - The code and container/matchmaker configuration are committed to the feature branch, but no server has been deployed and no production endpoint is configured.
 - The world uses procedural greybox geometry and simple primitive characters. The new procedural locomotion/attack motion is an early animation pass, not production character animation.
 - Production character models, rigged animation sets, final environment art, VFX, music, SFX, voice, accessibility, localization, full quest chains, companion systems, guild persistence, parties, chat/moderation, robust matchmaking and scalable server orchestration remain future work.
