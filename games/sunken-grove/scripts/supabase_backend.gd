@@ -14,6 +14,7 @@ var refresh_token := ""
 var user_id := ""
 var _character_id := ""
 var _display_name := "Wanderer"
+var _pending_character: Dictionary = {}
 
 func _ready() -> void:
 	_restore_session()
@@ -58,6 +59,8 @@ func save_character(name: String, level: int, total_xp: int, health: int, positi
 		"stalker_defeated": kills >= 3
 	}
 	_send("rest/v1/rpg_characters?on_conflict=user_id", HTTPClient.METHOD_POST, payload, true, "save_character", ["Prefer: resolution=merge-duplicates,return=representation"])
+	var quest_payload := {"user_id": user_id, "quest_key": "clear_the_grove", "status": "complete" if kills >= 3 else "active", "progress": {"kills": clampi(kills, 0, 3)}}
+	_send("rest/v1/rpg_quest_progress?on_conflict=user_id,quest_key", HTTPClient.METHOD_POST, quest_payload, true, "save_quest", ["Prefer: resolution=merge-duplicates,return=minimal"])
 
 func _restore_session() -> void:
 	var config := ConfigFile.new()
@@ -110,18 +113,27 @@ func _on_request_completed(result: int, response_code: int, body: PackedByteArra
 			if rows.is_empty():
 				_create_default_character()
 			else:
-				var row: Dictionary = rows[0]
-				_character_id = str(row.get("id", ""))
-				character_loaded.emit(row)
-				auth_status_changed.emit(true, "Cloud character loaded.")
+				_pending_character = rows[0]
+				_character_id = str(_pending_character.get("id", ""))
+				_load_quest_progress()
 		"create_character":
 			var rows: Array = parsed if parsed is Array else []
 			if not rows.is_empty():
-				_character_id = str(rows[0].get("id", ""))
-				character_loaded.emit(rows[0])
+				_pending_character = rows[0]
+				_character_id = str(_pending_character.get("id", ""))
+			_load_quest_progress()
 			save_status_changed.emit(true, "Character created in cloud.")
-		"save_character":
-			save_status_changed.emit(true, "Character saved to cloud.")
+		"load_quest":
+			var quest_rows: Array = parsed if parsed is Array else []
+			if not quest_rows.is_empty():
+				var progress: Dictionary = quest_rows[0].get("progress", {})
+				_pending_character["kills"] = int(progress.get("kills", 0))
+			else:
+				_pending_character["kills"] = 0
+			character_loaded.emit(_pending_character)
+			auth_status_changed.emit(true, "Cloud character and quest progress loaded.")
+		"save_character", "save_quest":
+			save_status_changed.emit(true, "Character and quest progress saved to cloud.")
 		"logout":
 			auth_status_changed.emit(false, "Signed out.")
 
@@ -138,6 +150,9 @@ func _accept_session(data: Dictionary) -> void:
 	config.save(SESSION_PATH)
 	auth_status_changed.emit(true, "Signed in · cloud character sync enabled.")
 	load_character()
+
+func _load_quest_progress() -> void:
+	_send("rest/v1/rpg_quest_progress?select=progress,status&quest_key=eq.clear_the_grove&limit=1", HTTPClient.METHOD_GET, null, true, "load_quest")
 
 func _create_default_character() -> void:
 	var payload := {"user_id": user_id, "name": "Wanderer", "level": 1, "xp": 0, "health": 100, "position_x": 0.0, "position_z": 8.0, "quest_state": "available", "stalker_defeated": false}
