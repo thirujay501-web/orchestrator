@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS snaptrade_order_previews (
   order_request jsonb NOT NULL,
   impact jsonb NOT NULL,
   status text NOT NULL DEFAULT 'previewed'
-    CHECK (status IN ('previewed','submitting','submitted','submission_uncertain')),
+    CHECK (status IN ('previewed','submitting','submitted','rejected','submission_uncertain')),
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
   confirmed_at timestamptz,
