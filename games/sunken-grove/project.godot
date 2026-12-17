@@ -10,6 +10,7 @@ config/description="An original third-person fantasy action RPG prototype with h
 [autoload]
 CloudSave="*res://scripts/supabase_backend.gd"
 ClassData="*res://scripts/class_catalog.gd"
+DedicatedAccounts="*res://scripts/dedicated_account_service.gd"
 
 [display]
 window/size/viewport_width=1440
