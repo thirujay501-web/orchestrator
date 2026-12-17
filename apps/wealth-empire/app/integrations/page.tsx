@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {orchestratorFetch} from "@orchestrator/backend-client";
-type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:string|null;connectionCount:number;accountCount:number};valuedge:{server:string;oauthTokenConfigured:boolean;lastScanAttemptAt:string|null;scheduledScanStatus:string;scheduledScanError:string|null;note:string}};
+type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:string|null;connectionCount:number;accountCount:number};valuedge:{server:string;connected:boolean;tokenExpiresAt:string|null;refreshAvailable:boolean;encryptionKeyConfigured:boolean;lastScanAttemptAt:string|null;scheduledScanStatus:string;scheduledScanError:string|null;note:string}};
 type Position={symbol?:{symbol?:string;description?:string}|string;units?:number|string;price?:number|string;currency?:string;market_value?:{amount?:string;currency?:string};average_purchase_price?:number|string};
 type Account={account:{id:string;name:string|null;institutionName:string|null;currency:string|null;kind:string|null;cashOrMargin:string|null};balances:{net_value?:{amount?:string;currency?:string}|null;cash?:{amount?:string;currency?:string}[]|null;buying_power?:{amount?:string;currency?:string;basis?:string}[]|null;data_freshness?:{as_of?:string}};positions:Position[]};
 type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;disabled?:boolean|null}[];accounts:Account[];dataFreshness:string};
@@ -46,8 +46,13 @@ export default function Integrations(){
    setStatus(s);setUserId(me.userId);setSnapshot(saved.snapshot);setScan(latest.result);setBacktests(history.runs??[]);setOrders(orderHistory.orders??[]);if(!accountId){const first=saved.snapshot?.accounts?.find(a=>a.account.kind==="investment"&&a.account.cashOrMargin==="cash");if(first)setAccountId(first.account.id);}setMessage("Cloud status loaded.");
   }catch{setMessage("Could not load integration status. Sign in and check the backend URL.");}
  }
- useEffect(()=>{void load();const q=new URLSearchParams(window.location.search);if(q.get("brokerage")==="connected"){void syncAfterReturn();}},[]);
+ useEffect(()=>{void load();const q=new URLSearchParams(window.location.search);if(q.get("brokerage")==="connected"){void syncAfterReturn();}if(q.get("valuedge")==="connected"){setMessage("ValuEdge OAuth connected successfully.");}if(q.get("valuedge")==="error"){setMessage("ValuEdge authorization was cancelled or failed.");}},[]);
  async function syncAfterReturn(){setBusy("sync");try{const r=await orchestratorFetch<{snapshot:Snapshot}>("/api/integrations/snaptrade/sync",{method:"POST",body:"{}"});setSnapshot(r.snapshot);setMessage("Brokerage connection returned successfully; provider sync completed.");}catch(e){setMessage(e instanceof Error?e.message:"Broker sync failed.");}finally{setBusy("");}}
+ async function connectValuEdge(){
+  setBusy("valuedge-connect");setMessage("");
+  try{const r=await orchestratorFetch<{url:string}>("/api/integrations/valuedge/connect",{method:"POST",body:"{}"});window.location.assign(r.url);}
+  catch(e){setMessage(e instanceof Error?e.message:"Could not start ValuEdge OAuth.");setBusy("");}
+ }
  async function connect(broker:"WEALTHSIMPLE"|"MOOMOO"){
   setBusy(broker);setMessage("");
   try{const r=await orchestratorFetch<{url:string}>("/api/integrations/snaptrade/portal",{method:"POST",body:JSON.stringify({broker})});window.location.assign(r.url);}
@@ -167,7 +172,7 @@ export default function Integrations(){
   <section className="panel">
    <h2>ValuEdge market scanner</h2>
    <p>ValuEdge MCP endpoint: <code>https://valuedge.app/mcp/market-data</code></p><p>Scheduled scan status: {status?.valuedge.scheduledScanStatus??"checking"} · Last attempt: {status?.valuedge.lastScanAttemptAt?new Date(status.valuedge.lastScanAttemptAt).toLocaleString():"Not run"} {status?.valuedge.scheduledScanError? " · "+status.valuedge.scheduledScanError:""}</p><p>Automatic scans are throttled to at most once per hour on weekdays during the broad North American market-session window. Manual scans are also available below.</p>
-   <p>Orchestrator uses its own ValuEdge authorization. Your ChatGPT ValuEdge connection does not automatically authorize the deployed app. Public market tools may work without OAuth; account-protected tools need a separate ValuEdge OAuth grant.</p>
+   <p>Orchestrator uses its own ValuEdge OAuth grant. Your ChatGPT ValuEdge connection does not automatically authorize the deployed app.</p><p>ValuEdge app connection: {status?.valuedge.connected?"Connected": "Not connected"} · Refresh token: {status?.valuedge.refreshAvailable?"Available":"Not available"} · Token encryption key: {status?.valuedge.encryptionKeyConfigured?"Configured":"Missing"}</p><p>Access token expiry: {status?.valuedge.tokenExpiresAt?new Date(status.valuedge.tokenExpiresAt).toLocaleString():"Not connected"}</p><button disabled={busy!==""||!status?.valuedge.encryptionKeyConfigured} onClick={()=>void connectValuEdge()}>{busy==="valuedge-connect"?"Opening ValuEdge…":status?.valuedge.connected?"Reconnect ValuEdge":"Connect ValuEdge"}</button>
    <button disabled={busy!==""} onClick={()=>void runScan()}>{busy==="scan"?"Scanning…":"Run market scan"}</button>
    {scan&&<><p>Retrieved {new Date(scan.retrievedAt).toLocaleString()} · {scan.candidateCount} candidates</p><p>{scan.basis}</p><p>{scan.ranking}</p>
     {scan.candidates.map(c=><article key={c.symbol} style={{borderTop:"1px solid #34405a",paddingTop:10,marginTop:10}}>
@@ -179,7 +184,7 @@ export default function Integrations(){
   </section>
   <section className="panel">
    <h2>Historical strategy testing</h2>
-   <p>ValuEdge Research Lab tests a daily long-only moving-average strategy with next-session execution, trading costs, drawdown and buy-and-hold comparison. The default test uses 25% allocation and $1,000 USD simulated starting cash. Historical results do not predict future returns. A separate ValuEdge OAuth grant may be required for Orchestrator.</p>
+   <p>ValuEdge Research Lab tests a daily long-only moving-average strategy with next-session execution, trading costs, drawdown and buy-and-hold comparison. The default test uses 25% allocation and $1,000 USD simulated starting cash. Historical results do not predict future returns. Connect ValuEdge above to authorize the app.</p>
    <label>Listing ticker <input value={backtestSymbol} onChange={e=>setBacktestSymbol(e.target.value.toUpperCase())}/></label>
    <label>History window <select value={lookbackYears} onChange={e=>setLookbackYears(e.target.value)}><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
    <p><button disabled={busy!==""} onClick={()=>void previewHistory()}>{busy==="preview"?"Preparing preview…":"Preview historical test"}</button> <button disabled={busy!==""||!preview} onClick={()=>void runHistory()}>{busy==="backtest"?"Running test…":"Run reviewed backtest"}</button></p>
