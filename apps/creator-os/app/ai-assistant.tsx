@@ -54,7 +54,7 @@ export default function AiAssistant() {
       <div className="eyebrow">AI WORKSPACE · MODEL CHOICE</div>
       <h1>AI Assistant</h1>
       <p className="page-subtitle">
-        Gemini is the active Orchestrator assistant for business planning, writing, analysis and workflow design.
+        Gemini is the active Orchestrator assistant for business planning, writing, analysis and workflow design. With cloud sign-in, it can reference your saved Memory Vault notes.
       </p>
       <div className="surface" style={{ padding: 22, marginTop: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -132,7 +132,7 @@ export default function AiAssistant() {
       <div className="notice" style={{ marginTop: 16 }}>
         <strong>Usage and privacy</strong>
         <p>
-          Gemini 2.5 Flash Lite is the only active model for now. It is metered by token through Vercel AI Gateway; the Orchestrator project has a $5 non-renewing spend ceiling. Claude and DeepSeek will remain inactive until their provider credentials are securely installed. The app sends only the conversation messages shown here; it cannot read private workspace records or execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.
+          Gemini 2.5 Flash Lite is the only active model for now. It is metered by token through Vercel AI Gateway; the Orchestrator project has a $5 non-renewing spend ceiling. Claude and DeepSeek will remain inactive until their provider credentials are securely installed. When you are signed in, the assistant also receives up to 20 of your latest active Memory Vault entries (pinned entries first) as context. It cannot execute external actions. No automatic paid fallback is used. Never enter passwords, API keys, payment details or sensitive customer information.
         </p>
       </div>
     </div>

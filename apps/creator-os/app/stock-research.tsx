@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import CryptoMarket from "./crypto-market";
+import InvestingTerminal from "./investing-terminal";
 
 type Props = {
   records: { id: string; title: string; detail: string; status: string; createdAt: string }[];
@@ -22,6 +23,7 @@ export default function StockResearch({ records, addRecord, removeRecord }: Prop
   const saveCompare=()=>{ if(a.trim()&&b.trim()) { addRecord("wealth",`Compare ${a.trim().toUpperCase()} vs ${b.trim().toUpperCase()}`,`Framework: ${kind}. Horizon: ${horizon}. Research notes: ${notes.trim()||"Not entered"}. Compare using the checklist: business quality, revenue growth, margins, free cash flow, balance sheet, valuation, competitive advantage, dilution, risks and catalysts. No live quote or verified financial figures included.`); setNotes(""); }};
   const saveThesis=()=>{if(ticker.trim()&&thesis.trim()){addRecord("wealth",ticker.trim().toUpperCase(),`Investment thesis: ${thesis.trim()} | Key risks: ${risk.trim()||"Not entered"} | Horizon: ${horizon}. Verify source data and valuation before making a decision.`);setTicker("");setThesis("");setRisk("");}};
   return <div style={{display:"grid",gap:16,marginTop:18}}>
+    <InvestingTerminal />
     <div className="page-heading" style={{marginBottom:0}}><div><div className="eyebrow">WEALTH EMPIRE · STOCK RESEARCH</div><h2>Stock Research Desk</h2><p>Compare companies, structure your thesis, track risks and review portfolio data responsibly.</p></div></div>
     <div className="notice"><strong>ValuEdge connection status: not connected</strong><p>The current ValuEdge account snapshot reports zero active brokerage connections and zero synced accounts. Its free signup trial supports broker eligibility checks; brokerage syncing currently requires a paid plan. No upgrade was made. This dashboard cannot read private ValuEdge data directly from the ChatGPT connector.</p><p><a href="https://valuedge.app/pricing" target="_blank" rel="noreferrer">Review ValuEdge plans ↗</a></p></div>
     <div className="settings-grid">

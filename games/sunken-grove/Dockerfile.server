@@ -1,0 +1,22 @@
+FROM ubuntu:24.04
+
+ARG GODOT_VERSION=4.3
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl unzip libfontconfig1 libgl1 libx11-6 libxext6 \
+    libxrender1 libxi6 libxrandr2 libxcursor1 libxinerama1 libasound2t64 \
+    libpulse0 && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /opt/godot && \
+    curl -fsSL --retry 3 \
+      "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" \
+      -o /tmp/godot.zip && \
+    unzip /tmp/godot.zip -d /opt/godot && \
+    chmod +x /opt/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 && \
+    rm /tmp/godot.zip
+
+WORKDIR /opt/sunken-grove
+COPY . .
+EXPOSE 2456/udp
+ENV GODOT_SILENCE_ROOT_WARNING=1
+ENTRYPOINT ["/opt/godot/Godot_v4.3-stable_linux.x86_64", "--headless", "--path", "/opt/sunken-grove", "--"]
+CMD ["--dedicated"]
