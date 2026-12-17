@@ -23,7 +23,7 @@ export default function PaperTradingDesk({addRecord}:{addRecord:(module:string,t
  const money=(v:number)=>new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(v);
  function save(){
   if(!result.valid)return;
-  const detail="Paper-only long setup. Budget cap: CAD $100. Entry: "+money(Number(entry))+". Stop: "+money(Number(stop))+". Target: "+money(Number(target))+". Shares: "+result.shares+". Estimated exposure: "+money(result.exposure)+". Estimated maximum loss including entered fees: "+money(result.netRisk)+". Estimated net target after entered fees: "+money(result.netTarget)+". Round-trip fee estimate: "+money(Math.max(0,Number(fees)||0))+". No live order placed.";
+  const detail="Paper-only long setup. Budget cap: CAD $100. Entry: "+money(Number(entry))+". Stop: "+money(Number(stop))+". Target: "+money(Number(target))+". Shares: "+result.shares+". Estimated exposure: "+money(result.exposure)+". Estimated maximum loss including entered fees: "+money(result.netRisk)+". Estimated net target after entered fees: "+money(result.netTarget)+". Round-trip fees and slippage estimate: "+money(Math.max(0,Number(fees)||0))+". No live order placed.";
   addRecord("wealth","Paper trade plan · "+ticker.trim().toUpperCase(),detail);
   setSaved(true);
  }
@@ -34,11 +34,11 @@ export default function PaperTradingDesk({addRecord}:{addRecord:(module:string,t
    <label>Entry price (CAD)<input type="number" min="0" step="0.01" value={entry} onChange={e=>{setEntry(e.target.value);setSaved(false);}} placeholder="0.00"/></label>
    <label>Stop price (CAD)<input type="number" min="0" step="0.01" value={stop} onChange={e=>{setStop(e.target.value);setSaved(false);}} placeholder="Below entry"/></label>
    <label>Target price (CAD)<input type="number" min="0" step="0.01" value={target} onChange={e=>{setTarget(e.target.value);setSaved(false);}} placeholder="Above entry"/></label>
-   <label>Estimated round-trip fees (CAD)<input type="number" min="0" step="0.01" value={fees} onChange={e=>{setFees(e.target.value);setSaved(false);}}/></label>
+   <label>Estimated round-trip fees + slippage (CAD)<input type="number" min="0" step="0.01" value={fees} onChange={e=>{setFees(e.target.value);setSaved(false);}}/></label>
   </div>
   <div className="paper-trade-results">
    <div><span>Share quantity</span><strong>{result.shares}</strong></div>
-   <div><span>Capital at risk (exposure)</span><strong>{money(result.exposure)}</strong></div>
+   <div><span>Capital deployed</span><strong>{money(result.exposure)}</strong></div>
    <div><span>Estimated loss at stop</span><strong>{money(result.netRisk)}</strong></div>
    <div><span>Estimated net target</span><strong>{money(result.netTarget)}</strong></div>
    <div><span>Reward / risk</span><strong>{result.rewardRisk===null?"—":result.rewardRisk.toFixed(2)+"x"}</strong></div>
