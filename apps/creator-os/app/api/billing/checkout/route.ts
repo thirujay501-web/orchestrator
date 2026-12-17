@@ -46,7 +46,17 @@ export async function POST(request: NextRequest) {
 
   const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
   const form = new URLSearchParams();
+  form.set("ui_mode", "hosted_page");
   form.set("mode", "subscription");
+  form.set("billing_address_collection", "auto");
+  form.set("phone_number_collection[enabled]", "true");
+  form.set("automatic_tax[enabled]", "false");
+  form.set("allow_promotion_codes", "true");
+  form.set("payment_method_collection", "always");
+  form.set("submit_type", "auto");
+  form.set("saved_payment_method_options[payment_method_save]", "enabled");
+  form.set("integration_identifier", "hosted_web_0001");
+  form.set("origin_context", "web");
   form.set("line_items[0][price]", price);
   form.set("line_items[0][quantity]", "1");
   form.set("success_url", origin + "/?billing=success&session_id={CHECKOUT_SESSION_ID}");
