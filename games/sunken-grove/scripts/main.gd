@@ -58,6 +58,7 @@ func _ready() -> void:
 	_update_quest_ui()
 	CloudSave.auth_status_changed.connect(_on_auth_status_changed)
 	CloudSave.character_loaded.connect(_on_character_loaded)
+	CloudSave.inventory_loaded.connect(_on_inventory_loaded)
 	CloudSave.save_status_changed.connect(_on_save_status_changed)
 
 func _physics_process(delta: float) -> void:
@@ -906,6 +907,7 @@ func _save_local_character() -> void:
 	var avatar: GrovePlayer = avatars[local_id]
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
+	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")))
 
 func _apply_selected_class() -> void:
 	if class_select == null:
@@ -1179,7 +1181,7 @@ func _server_craft(peer_id: int) -> void:
 	gear["armor"] = "moss_guard"
 	equipment_by_peer[peer_id] = gear
 	_send_hint(peer_id, "Crafted and equipped Mossguard Cuirass · +5 defense")
-	_update_inventory_ui()
+	_broadcast_inventory(peer_id)
 
 func _server_shop_purchase(peer_id: int) -> void:
 	var avatar: GrovePlayer = avatars[peer_id]
@@ -1206,3 +1208,27 @@ func _server_shop_purchase(peer_id: int) -> void:
 	equipment_by_peer[peer_id] = gear
 	_send_hint(peer_id, "Purchased %s · equipped" % weapon.name)
 	_update_inventory_ui()
+
+
+func _broadcast_inventory(peer_id: int) -> void:
+	var data := {"items": inventory_by_peer.get(peer_id, {}), "equipment": equipment_by_peer.get(peer_id, {}), "gold": int(gold_by_peer.get(peer_id, 100)), "class_id": str(class_by_peer.get(peer_id, "warrior"))}
+	if peer_id == multiplayer.get_unique_id():
+		_apply_inventory_data(data)
+	else:
+		rpc_id(peer_id, "receive_inventory", data)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_inventory(data: Dictionary) -> void:
+	_apply_inventory_data(data)
+
+func _apply_inventory_data(data: Dictionary) -> void:
+	var peer_id := multiplayer.get_unique_id()
+	inventory_by_peer[peer_id] = data.get("items", {})
+	equipment_by_peer[peer_id] = data.get("equipment", {"weapon": "training_blade", "armor": "trail_leathers"})
+	gold_by_peer[peer_id] = int(data.get("gold", 100))
+	class_by_peer[peer_id] = str(data.get("class_id", class_by_peer.get(peer_id, "warrior")))
+	_update_inventory_ui()
+	_update_class_ui()
+
+func _on_inventory_loaded(data: Dictionary) -> void:
+	_apply_inventory_data(data)
