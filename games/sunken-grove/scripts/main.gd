@@ -179,9 +179,12 @@ func _spawn_avatar(peer_id: int) -> void:
 	avatar.configure_local(peer_id == multiplayer.get_unique_id())
 	avatars[peer_id] = avatar
 	pending_inputs[peer_id] = {"axis": Vector2.ZERO, "jump": false, "sprint": false}
-	player_xp[peer_id] = 0
-	player_kills[peer_id] = 0
-	player_health[peer_id] = 100
+	if not player_xp.has(peer_id):
+		player_xp[peer_id] = 0
+	if not player_kills.has(peer_id):
+		player_kills[peer_id] = 0
+	if not player_health.has(peer_id):
+		player_health[peer_id] = 100
 
 func _remove_avatar(peer_id: int) -> void:
 	if avatars.has(peer_id):
@@ -264,7 +267,8 @@ func _simulate_enemies(delta: float) -> void:
 				else:
 					rpc_id(closest_peer, "receive_hint", message)
 					rpc_id(closest_peer, "receive_health", hp)
-				_save_local_character() if closest_peer == multiplayer.get_unique_id() else null
+				if closest_peer == multiplayer.get_unique_id():
+					_save_local_character()
 				if hp <= 0:
 					player_health[closest_peer] = 100
 					target.global_position = Vector3(0, 0.1, 8)
