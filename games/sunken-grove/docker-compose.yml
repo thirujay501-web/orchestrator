@@ -1,0 +1,24 @@
+services:
+  matchmaker:
+    build:
+      context: ./matchmaker
+    environment:
+      MATCHMAKER_SECRET: \${MATCHMAKER_SECRET:?Set MATCHMAKER_SECRET in .env}
+      SESSION_TTL_SECONDS: "75"
+    ports:
+      - "8080:8080/tcp"
+    restart: unless-stopped
+
+  sunken-grove-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      MATCHMAKER_URL: http://matchmaker:8080
+      MATCHMAKER_SECRET: \${MATCHMAKER_SECRET:?Set MATCHMAKER_SECRET in .env}
+      PUBLIC_HOST: \${PUBLIC_HOST:?Set PUBLIC_HOST to this server's reachable address}
+    ports:
+      - "2456:2456/udp"
+    depends_on:
+      - matchmaker
+    restart: unless-stopped
