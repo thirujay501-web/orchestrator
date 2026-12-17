@@ -50,6 +50,8 @@ var quest_complete := false
 func _ready() -> void:
 	_build_world()
 	_build_lobby()
+	Matchmaker.session_found.connect(_on_match_found)
+	Matchmaker.matchmaking_status.connect(_on_matchmaking_status)
 	DedicatedAccounts.peer_data_loaded.connect(_on_remote_character_loaded)
 	DedicatedAccounts.peer_auth_failed.connect(_on_remote_auth_failed)
 	if OS.get_cmdline_user_args().has("--dedicated"):
@@ -163,15 +165,18 @@ func host_session() -> void:
 func join_session() -> void:
 	var host_address := address_input.text.strip_edges()
 	if host_address.is_empty():
-		_set_status("Enter the host's IP address first")
+		_set_status("Enter the host IP address first")
 		return
+	_join_address(host_address, PORT)
+
+func _join_address(host_address: String, port: int) -> void:
 	var enet := ENetMultiplayerPeer.new()
-	var error := enet.create_client(host_address, PORT)
+	var error := enet.create_client(host_address, port)
 	if error != OK:
 		_set_status("Could not connect. ENet error: %s" % error)
 		return
 	multiplayer.multiplayer_peer = enet
-	_set_status("Connecting to %s:%d…" % [host_address, PORT])
+	_set_status("Connecting to %s:%d…" % [host_address, port])
 
 func _on_connected_to_server() -> void:
 	lobby_panel.hide()
@@ -202,6 +207,7 @@ func _on_peer_connected(peer_id: int) -> void:
 	_spawn_avatar(peer_id)
 	rpc("spawn_avatar", peer_id)
 	_send_enemy_roster(peer_id)
+	Matchmaker.set_player_count(avatars.size())
 	_set_status("Player %d joined · %d / %d connected" % [peer_id, avatars.size(), MAX_PLAYERS])
 
 func _on_peer_disconnected(peer_id: int) -> void:
@@ -222,6 +228,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		inventory_by_peer.erase(peer_id)
 		equipment_by_peer.erase(peer_id)
 		gold_by_peer.erase(peer_id)
+		Matchmaker.set_player_count(avatars.size())
 		_set_status("Player left · %d connected" % avatars.size())
 
 func _spawn_avatar(peer_id: int) -> void:
@@ -808,6 +815,10 @@ func _build_lobby() -> void:
 	join_button.text = "Join friend's world"
 	join_button.pressed.connect(join_session)
 	stack.add_child(join_button)
+	var find_button := Button.new()
+	find_button.text = "Find public co-op world"
+	find_button.pressed.connect(Matchmaker.find_session)
+	stack.add_child(find_button)
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(status_label)
@@ -1327,3 +1338,11 @@ func _save_peer_character(peer_id: int) -> void:
 			CloudSave.save_inventory(inventory.items,inventory.equipment,int(inventory.gold),str(inventory.class_id))
 	else:
 		DedicatedAccounts.save_peer(peer_id,character,quest,inventory)
+
+
+func _on_match_found(host: String, port: int, message: String) -> void:
+	_set_status(message + " Connecting…")
+	_join_address(host, port)
+
+func _on_matchmaking_status(message: String) -> void:
+	_set_status(message)
