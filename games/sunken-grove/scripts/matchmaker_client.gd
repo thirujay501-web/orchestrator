@@ -42,6 +42,9 @@ func find_session() -> void:
 func request_join_ticket(access_token: String) -> void:
 	if joining_session_id.is_empty() or access_token.is_empty():
 		return
+	if not endpoint.begins_with("https://") and not endpoint.begins_with("http://127.0.0.1") and not endpoint.begins_with("http://localhost"):
+		matchmaking_status.emit("Secure account tickets require HTTPS on the public matchmaker endpoint.")
+		return
 	var req := HTTPRequest.new()
 	req.timeout = 15.0
 	add_child(req)
