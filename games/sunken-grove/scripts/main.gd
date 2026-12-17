@@ -550,7 +550,9 @@ func _broadcast_enemy_state() -> void:
 			if enemy.respawn <= 0.0:
 				enemy.hp = int(enemy.max_hp)
 				enemy.node.visible = true
-				enemy.marker.text = "Hollow Regent · PHASE II · %d HP" % enemy.hp if best_id == 104 and boss_phase_two else "%s · %d HP" % [enemy.name, enemy.hp]
+				if enemy_id == 104:
+					boss_phase_two = false
+				enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 				enemies[enemy_id] = enemy
 				rpc("enemy_respawned", enemy_id, int(enemy.hp))
 		state.append({"id": enemy_id, "hp": int(enemy.hp), "max": int(enemy.max_hp), "p": enemy.node.position, "visible": enemy.node.visible})
