@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "../../../../lib/supabase/server";
-import { inngest } from "../../../../lib/inngest/client";
+import { createSupabaseServerClient } from "../../../lib/supabase/server";
+import { inngest } from "../../../lib/inngest/client";
 
 export const runtime = "nodejs";
 
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
         name: "orchestrator/record.created" as const,
         data: { workspaceId: workspace.id, recordId: record.id, automationId: automation.id },
       })));
-      const result = await inngest.send(events);
+      await inngest.send(events);
       dispatched = events.length;
     }
   }
