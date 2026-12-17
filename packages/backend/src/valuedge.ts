@@ -80,33 +80,27 @@ function extractRows(value: unknown): Json[] {
 }
 
 export async function runValuEdgeMarketScan(env: Env) {
-  const [market, gainers, unusual] = await Promise.all([
-    callValuEdgeTool(env, "market-data", "get_stock_market_data", {}),
-    callValuEdgeTool(env, "market-data", "get_market_movers", { kind: "gainers", limit: 20 }),
-    callValuEdgeTool(env, "market-data", "get_market_movers", { kind: "unusual_volume", limit: 20 })
-  ]);
+  // One canonical market-data request per scan; it already includes benchmarks, breadth and dated movers.
+  const market = await callValuEdgeTool(env, "market-data", "get_stock_market_data", {});
   const bySymbol = new Map<string, Json>();
-  for (const row of [...extractRows(gainers), ...extractRows(unusual), ...extractRows(market)]) {
+  for (const row of extractRows(market)) {
     const security = (row.security && typeof row.security === "object" ? row.security : row) as Json;
     const symbol = typeof security.symbol === "string" ? security.symbol.toUpperCase() : "";
-    if (!/^[A-Z0-9.\-]{1,18}$/.test(symbol)) continue;
+    if (!/^[A-Z0-9.\\-]{1,18}$/.test(symbol)) continue;
     const change = Number(row.changePercent ?? row.change_percent ?? 0);
     const relativeVolume = Number(row.relativeVolume ?? row.relative_volume ?? 0);
-    const score = Math.max(0, Math.min(35, change * 1.4)) + Math.max(0, Math.min(35, relativeVolume * 7)) + (change > 0 ? 20 : 0) + (relativeVolume >= 1.5 ? 10 : 0);
+    if (!Number.isFinite(change) || change <= 0) continue;
+    const score = Math.max(0, Math.min(35, change * 1.4)) + Math.max(0, Math.min(35, relativeVolume * 7)) + 20 + (relativeVolume >= 1.5 ? 10 : 0);
     const current = bySymbol.get(symbol);
     if (!current || score > Number(current.researchScore)) bySymbol.set(symbol, {
-      symbol,
-      name: security.name ?? null,
-      exchange: security.exchange ?? null,
-      currency: security.currency ?? null,
-      sector: security.sector ?? null,
-      changePercent: Number.isFinite(change) ? change : null,
-      relativeVolume: Number.isFinite(relativeVolume) ? relativeVolume : null,
+      symbol, name: security.name ?? null, exchange: security.exchange ?? null,
+      currency: security.currency ?? null, sector: security.sector ?? null,
+      changePercent: change, relativeVolume: Number.isFinite(relativeVolume) ? relativeVolume : null,
       researchScore: Math.round(score * 100) / 100,
-      source: row.source ?? "ValuEdge market movers",
+      source: row.source ?? "ValuEdge market data",
       tradingDate: row.tradingDate ?? row.trading_date ?? null,
       riskFlags: [
-        Math.abs(change) >= 10 ? "Extreme one-day move; reversal and gap risk" : null,
+        change >= 10 ? "Extreme one-day move; reversal and gap risk" : null,
         relativeVolume >= 3 ? "Unusually high volume; verify catalyst and liquidity" : null,
         "Momentum ranking only; valuation and fundamentals still need review"
       ].filter(Boolean)
