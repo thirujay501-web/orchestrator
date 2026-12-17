@@ -379,6 +379,25 @@ func _server_interact(peer_id: int) -> void:
 	if not multiplayer.is_server() or not avatars.has(peer_id):
 		return
 	var avatar: GrovePlayer = avatars[peer_id]
+	if avatar.global_position.distance_to(Vector3(-58, 0, -66)) < 9.0:
+		avatar.global_position = Vector3(70, 0.1, 70)
+		_send_hint(peer_id, "Entered the Drowned Hollow · defeat the Hollow Regent")
+		return
+	if avatar.global_position.distance_to(Vector3(70, 0, 70)) < 9.0:
+		avatar.global_position = Vector3(-58, 0.1, -55)
+		_send_hint(peer_id, "Returned to the Sunken Grove")
+		return
+	if avatar.global_position.distance_to(Vector3(30, 0, 24)) < 7.0:
+		story_flags["dawn_vow"] = true
+		_send_hint(peer_id, "Elder Mara: The old watch still stands. Prove your courage. Paladin path unlocked.")
+		return
+	if avatar.global_position.distance_to(Vector3(26, 0, 30)) < 7.0:
+		story_flags["wyrm_oath"] = true
+		_send_hint(peer_id, "Scout Ilyra: Follow the ember marks beyond the watchtower. Dragon Lord path unlocked.")
+		return
+	if avatar.global_position.distance_to(Vector3(36, 0, 27)) < 7.0:
+		_send_hint(peer_id, "Tovin the Smith: The grove pays in salvage. Defeat guardians to earn coin. Crafting and trade are planned.")
+		return
 	if avatar.global_position.distance_to(Vector3(0, 0, -18)) > 7.0:
 		_send_hint(peer_id, "Find the Wayfarer's Shrine to turn in your quest")
 		return
