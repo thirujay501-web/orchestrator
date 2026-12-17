@@ -30,6 +30,12 @@ jobs:
           chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
           echo "/tmp/godot" >> "$GITHUB_PATH"
           /tmp/godot/Godot_v4.3-stable_linux.x86_64 --version
+      - name: Validate project resources and class contracts
+        run: python3 scripts/validate_sunken_grove.py
+      - name: Validate matchmaking service syntax
+        run: node --check games/sunken-grove/matchmaker/server.mjs
+      - name: Run class catalogue tests
+        run: Godot_v4.3-stable_linux.x86_64 --headless --path games/sunken-grove --script res://tests/class_catalog_test.gd
       - name: Import project and parse scripts
         run: Godot_v4.3-stable_linux.x86_64 --headless --editor --path games/sunken-grove --quit
       - name: Launch scene smoke test
