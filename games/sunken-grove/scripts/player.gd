@@ -20,6 +20,10 @@ var right_arm: MeshInstance3D
 var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
 var weapon_visual: MeshInstance3D
+var head_visual: MeshInstance3D
+var chest_visual: MeshInstance3D
+var shoulder_left: MeshInstance3D
+var shoulder_right: MeshInstance3D
 
 func _ready() -> void:
 	_build_visual_rig()
@@ -36,16 +40,31 @@ func configure_local(active: bool) -> void:
 func set_class_visual(next_class_id: String) -> void:
 	class_id = next_class_id
 	var colors := {"warrior": Color(0.55, 0.62, 0.72), "mage": Color(0.35, 0.58, 0.9), "rogue": Color(0.28, 0.72, 0.56), "dragon_lord": Color(0.82, 0.34, 0.18), "paladin": Color(0.92, 0.78, 0.34), "necromancer": Color(0.48, 0.32, 0.62), "ranger": Color(0.45, 0.62, 0.3), "soulweaver": Color(0.32, 0.72, 0.78), "deathknight": Color(0.22, 0.13, 0.24), "ninja": Color(0.14, 0.2, 0.25), "pirate": Color(0.62, 0.32, 0.2), "technomancer": Color(0.2, 0.68, 0.78), "dragonslayer": Color(0.72, 0.24, 0.16), "guardian": Color(0.68, 0.68, 0.48), "dragonrider": Color(0.84, 0.46, 0.2)}
+	var class_color: Color = colors.get(class_id, colors["warrior"])
 	var material := StandardMaterial3D.new()
-	material.albedo_color = colors.get(class_id, colors["warrior"])
+	material.albedo_color = class_color
 	material.metallic = 0.18
 	material.roughness = 0.62
 	body.material_override = material
+	for visual in [head_visual, left_arm, right_arm, left_leg, right_leg]:
+		if is_instance_valid(visual):
+			visual.material_override = material
+	if is_instance_valid(chest_visual):
+		var armor_material := StandardMaterial3D.new()
+		armor_material.albedo_color = class_color.darkened(0.28)
+		armor_material.metallic = 0.42
+		armor_material.roughness = 0.58
+		chest_visual.material_override = armor_material
+	for shoulder in [shoulder_left, shoulder_right]:
+		if is_instance_valid(shoulder):
+			shoulder.material_override = material
 	if is_instance_valid(weapon_visual):
 		var weapon_material := StandardMaterial3D.new()
-		weapon_material.albedo_color = Color(0.72, 0.78, 0.84) if class_id in ["warrior", "paladin"] else colors.get(class_id, colors["warrior"]).lightened(0.22)
+		weapon_material.albedo_color = Color(0.72, 0.78, 0.84) if class_id in ["warrior", "paladin", "guardian"] else class_color.lightened(0.28)
 		weapon_material.metallic = 0.62
+		weapon_material.roughness = 0.3
 		weapon_visual.material_override = weapon_material
+		_configure_weapon_silhouette(class_id)
 	var class_data: Dictionary = ClassData.get_class(class_id)
 	class_speed = float(class_data.get("speed", 1.0))
 
@@ -78,24 +97,64 @@ func interpolate_remote(delta: float) -> void:
 
 
 func _build_visual_rig() -> void:
-	var head := MeshInstance3D.new()
+	head_visual = MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.29
 	head_mesh.height = 0.58
-	head.mesh = head_mesh
-	head.position = Vector3(0, 1.9, 0)
-	add_child(head)
+	head_visual.mesh = head_mesh
+	head_visual.position = Vector3(0, 1.9, 0)
+	add_child(head_visual)
 	left_arm = _make_limb(Vector3(-0.53, 1.22, 0), 0.16, 0.78)
 	right_arm = _make_limb(Vector3(0.53, 1.22, 0), 0.16, 0.78)
 	left_leg = _make_limb(Vector3(-0.23, 0.43, 0), 0.18, 0.78)
 	right_leg = _make_limb(Vector3(0.23, 0.43, 0), 0.18, 0.78)
+	chest_visual = MeshInstance3D.new()
+	var chest_mesh := BoxMesh.new()
+	chest_mesh.size = Vector3(0.72, 0.58, 0.42)
+	chest_visual.mesh = chest_mesh
+	chest_visual.position = Vector3(0, 1.22, -0.2)
+	add_child(chest_visual)
+	shoulder_left = _make_limb(Vector3(-0.52, 1.53, 0), 0.22, 0.34)
+	shoulder_right = _make_limb(Vector3(0.52, 1.53, 0), 0.22, 0.34)
 	weapon_visual = MeshInstance3D.new()
-	var weapon_mesh := BoxMesh.new()
-	weapon_mesh.size = Vector3(0.12, 1.15, 0.08)
-	weapon_visual.mesh = weapon_mesh
 	weapon_visual.position = Vector3(0.68, 0.98, -0.05)
 	add_child(weapon_visual)
 	set_class_visual(class_id)
+
+func _configure_weapon_silhouette(next_class_id: String) -> void:
+	match next_class_id:
+		"mage", "necromancer", "soulweaver", "technomancer":
+			var staff := CylinderMesh.new()
+			staff.top_radius = 0.055
+			staff.bottom_radius = 0.085
+			staff.height = 1.42
+			weapon_visual.mesh = staff
+			weapon_visual.position = Vector3(0.68, 1.05, -0.05)
+		"ranger":
+			var bow := PrismMesh.new()
+			bow.size = Vector3(0.16, 1.3, 0.2)
+			weapon_visual.mesh = bow
+			weapon_visual.position = Vector3(0.68, 1.0, -0.05)
+		"dragon_lord", "dragonslayer", "dragonrider":
+			var polearm := BoxMesh.new()
+			polearm.size = Vector3(0.11, 1.55, 0.13)
+			weapon_visual.mesh = polearm
+			weapon_visual.position = Vector3(0.68, 1.15, -0.05)
+		"paladin", "guardian":
+			var mace := BoxMesh.new()
+			mace.size = Vector3(0.2, 1.05, 0.2)
+			weapon_visual.mesh = mace
+			weapon_visual.position = Vector3(0.68, 1.0, -0.05)
+		"rogue", "ninja":
+			var dagger := BoxMesh.new()
+			dagger.size = Vector3(0.09, 0.72, 0.07)
+			weapon_visual.mesh = dagger
+			weapon_visual.position = Vector3(0.68, 0.92, -0.05)
+		_:
+			var blade := BoxMesh.new()
+			blade.size = Vector3(0.12, 1.15, 0.08)
+			weapon_visual.mesh = blade
+			weapon_visual.position = Vector3(0.68, 0.98, -0.05)
 
 func _make_limb(at: Vector3, radius: float, height: float) -> MeshInstance3D:
 	var limb := MeshInstance3D.new()
