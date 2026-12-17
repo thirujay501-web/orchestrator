@@ -1,81 +1,123 @@
-# Sunken Grove — open-world and multiplayer expansion plan
+# Legends of the Sunken Grove — build and expansion roadmap
 
-## Product direction
+## Direction and reference
 
-Evolve the current browser combat prototype into an original, third-person 3D fantasy action RPG with a persistent shared world. The ambition is broad open-world scope and systemic depth, not a copy of GTA VI or any other protected game. All world fiction, characters, quests, maps, models, animation, audio and code must be original or properly licensed.
+Build an original third-person fantasy action RPG with DragonFable-inspired class breadth and progression, plus deliberate stamina/combat readability and exploration systems. DragonFable is a class-role reference only. Do not copy its source code, exact skill scripts, character designs, maps, story text, music or art. Do not copy Elden Ring or other proprietary game code/assets. All implementation and assets must be original or properly licensed.
 
-The current Next.js canvas game remains a combat proof of concept. A separate Godot 4 project now exists at `games/sunken-grove/` and has an early third-person forest hub, ENet host/join, host-simulated movement, three server-simulated enemy guardians, range/facing/cooldown-validated melee requests, player vitality, a three-guardian quest and shrine reward. Keep Orchestrator as the account, launcher, community and management hub; build the game itself as a separate Godot 4 project.
+The ambition is a large, persistent, co-operative world. The six requested workstreams are tracked below. A task is not complete until it has been implemented and verified in the target runtime.
 
-## Recommended technical architecture
+## Current architecture
 
-- **Game client:** Godot 4, 3D third-person controller, animation state machine, physics, streaming world scenes, UI and accessibility settings.
-- **Online authority:** Dedicated headless game servers. The server owns player movement validation, combat outcomes, enemy AI, loot, quest state and world events. Clients send inputs and receive validated state; never trust client-reported damage, currency or inventory.
-- **Session layer:** Matchmaking, party formation, server discovery, reconnect and region selection. Evaluate Nakama or a small dedicated session service; select after a vertical-slice load test.
-- **Persistence:** PostgreSQL-backed character, inventory, quest, guild and economy records. Supabase can remain the account/data foundation, but high-frequency movement and combat must not be sent through ordinary database writes or Supabase Realtime broadcasts.
-- **Realtime:** Use low-latency game-server networking for movement and combat. Use Realtime channels for low-frequency lobby presence, party status and social notifications only.
-- **Orchestrator integration:** Launch game sessions from Orchestrator, use a server-validated account-linking flow, and show character/account status. Never expose service-role keys in the game client.
+- Godot 4 client and headless dedicated-server mode.
+- ENet game transport; server owns movement simulation, enemy state, combat, rewards, inventory and crafting.
+- Supabase Auth plus existing RLS-protected RPG character, inventory and quest tables.
+- Dedicated server verifies guest access tokens with Supabase Auth before using the guest JWT for RLS-scoped persistence.
+- Lightweight HTTP matchmaker registry for dedicated-server registration, heartbeat and session discovery.
+- The matchmaker is a single-process in-memory prototype, not a durable or horizontally scalable service.
+- Orchestrator remains the account, launcher, community and operations hub; the game runs as a separate Godot project.
 
-## World pillars
+## 1. Run Godot and fix import/runtime errors
 
-1. **A continuous-feeling world:** several handcrafted regions connected by roads, caves, ruins, settlements and traversal routes. Stream regions around the player rather than loading one enormous scene.
-2. **Living settlements:** named NPCs, schedules, vendors, crafting stations, faction reputation, rumours, dialogue and quest hubs.
-3. **Exploration:** landmarks, secrets, environmental storytelling, weather, day/night, interiors, hidden routes, world events and discoverable lore.
-4. **Combat with consequence:** readable enemy telegraphs, stamina, dodge, guard, parry, class builds, weapon families, status effects, elite enemies and multi-phase bosses.
-5. **Progression:** character levels, skills, equipment, crafting, gathering, cosmetics, mounts/companions and chapter-based story progression.
-6. **Cooperative play:** shared parties, revive/support mechanics, instanced dungeons, world bosses, guilds and opt-in PvP zones only if designed and balanced deliberately.
-7. **A persistent economy:** server-validated item ownership, trading rules, currency sinks, anti-duplication controls, audit logs and moderation tools.
+**Implemented:** Godot project, main scene, player scene, autoloads, headless dedicated server, and a GitHub Actions import/launch workflow.
 
-## Multiplayer rules
+**Not verified:** The latest GitHub Actions attempts ended before a runner was allocated (runner_id 0 and no job steps). Godot is not installed in the editing environment. No successful import, script parse, launch, gameplay or multiplayer test has been recorded.
 
-- Start with a 2–4 player co-op test instance; do not begin with a massively shared world.
-- The server is authoritative for movement validation, hit detection, boss state, rewards, inventory and quest completion.
-- Use server-assigned player IDs and short-lived session tickets. Room codes are discovery aids, not authorization.
-- Add reconnect handling, rate limits, input validation, anti-cheat telemetry and server-side transaction logs before public tests.
-- Separate private party instances from public hubs. Add larger shared events only after concurrency and load testing.
-- Provide mute, block, report and moderation controls before open chat or public matchmaking.
+Next acceptance steps:
+- Obtain a functioning Godot 4.3+ runtime and run headless editor import.
+- Fix every parser, resource, scene and runtime error reported by Godot.
+- Run two local clients plus one dedicated server; test join/leave, movement, combat, boss state, matchmaking, auth, save/reload and disconnect/reconnect.
+- Add automated smoke tests for class abilities, enemy rewards, inventory crafting and account save round trips.
 
-## Delivery sequence and acceptance gates
+**Gate:** clean Godot import and launch, with logs free of script errors, then successful 2–4 player test.
 
-### Phase 0 — production foundation
-- [x] Create a standalone Godot 4 game project in the repository.
-- Define target platforms, minimum hardware, camera, art direction and content pipeline.
-- [x] Add a GitHub Actions Godot 4.3 headless import and launch smoke-test workflow; execution is pending an available GitHub runner.\n- [x] Add a reproducible local run guide.
-- Preserve the current browser prototype as a reference until the new vertical slice is playable.
+## 2. Build the first complete region
 
-**Gate:** a clean checkout imports and runs the Godot project with no missing assets or secrets.
+**Greybox content now present:**
+- Sunken Grove hub, Wayfarer's Shrine and Old Watchtower.
+- Mossfall settlement with five simple buildings, campfire and Elder Mara, Scout Ilyra and Tovin the Smith.
+- Drowned Hollow cave entrance, boss chamber and Hollow Regent encounter.
+- Connected Emberfall Highlands and Ashen Coast greybox regions.
+- Cinderfang, Basalt Brute, Salt Wraith and Drowned Marauder.
+- Timed Blight Warden world event in Emberfall.
 
-### Phase 1 — immersive single-player vertical slice
-- [x] Establish the first forest hub, player controller, three guardian enemies and a basic quest/reward loop as a greybox prototype.
-- [ ] Build one polished region with a settlement, wilderness loop, cave/dungeon and boss arena.
-- Add third-person movement, camera collision, climbing/jumping where appropriate, responsive combat, enemy behaviours, dialogue, quests, loot and checkpoints.
-- Add sound, music, animation, lighting, weather and day/night.
-- [x] Add Supabase email/password account flow and host-side character/quest save integration (runtime verification pending).
-- [ ] Verify account creation, email confirmation, token refresh and save/reload round-trip in Godot; then add dedicated-server-verified guest saves.
+Next acceptance steps:
+- Replace placeholder geometry with a navigable handcrafted settlement, roads, interiors, cave traversal and boss arena.
+- Add NPC schedules, dialogue trees, quest chains, shops, reputation, environmental storytelling and region-specific side quests.
+- Add boss phases, telegraphs, adds, status effects, loot tables, checkpoints and a complete dungeon loop.
+- Add collision/navigation tests and ensure portals, world bounds and spawn points work for all players.
 
-**Gate:** a new player can complete a 30–60 minute loop, leave, return and retain valid progress.
+**Gate:** one polished region with a full main quest, side quests, settlement, cave, boss and repeatable co-op activities.
 
-### Phase 2 — online co-op
-- [x] Establish a direct-IP ENet test session for up to eight peers with host-authoritative movement and combat requests.
-- [ ] Add account linking, lobby, party invites, matchmaking and dedicated authoritative servers.
-- Synchronize movement, combat, enemy state, revives, loot ownership and party quest progress.
-- Add reconnect, latency compensation where justified, server logs and moderation controls.
+## 3. Classes, weapons, equipment, magic, crafting and inventory
 
-**Gate:** 2–4 players can complete the same dungeon together under simulated latency without duplicated rewards or client-authoritative damage.
+**Implemented as an original class foundation:**
+- Warrior, Mage and Rogue starting classes.
+- Dragon Lord, Paladin, Necromancer, Ranger and Soulweaver advanced paths.
+- Four abilities per class, resource costs, cooldowns and class-specific roles.
+- Class movement tuning and visual tint; basic procedural locomotion and attack motion.
+- Class weapons, armor mitigation, gold, moss bark, iron shards, healing tonics and a forge crafting recipe.
+- Enemy drops and class/story unlock flags.
 
-### Phase 3 — open-world expansion
-- Add more regions, settlements, factions, quest chains, mounts, crafting, gathering, world events, dungeons and world bosses.
-- Add streaming/LOD, server region routing, content tools and automated regression tests.
+Next acceptance steps:
+- Balance skills with cooldown, resource, hitbox, stagger, status, range and animation testing.
+- Add weapon families, weapon movesets, armor sets, stat affixes, inventory UI interactions, equipment slots, item rarity, consumable use and storage.
+- Add full spell effects, projectile hit detection and class-specific animations.
+- Add gathering nodes, more recipes, vendors, salvage and economy sinks.
+- Persist item ownership, equipped gear, class mastery and unlocks under server authority.
 
-**Gate:** performance, save integrity and server capacity are measured on target devices before each content expansion.
+**Gate:** each class has a complete viable combat loop; items and rewards are persistent, server-authoritative and testable.
 
-### Phase 4 — live operations
-- Add guilds, seasonal story arcs, events, economy monitoring, customer support/moderation tools, backups, observability and disaster recovery.
-- Expand concurrent player capacity only after load tests and operating-cost review.
+## 4. Dedicated multiplayer, matchmaking and guest persistence
 
-**Gate:** operational runbooks, rollback, restore tests, abuse response and capacity budgets are in place before public launch.
+**Implemented foundation:**
+- Dedicated headless server startup using the --dedicated argument.
+- Dockerfile and Compose stack for a Godot server plus matchmaker.
+- Matchmaker server registration, heartbeat, expiry and public session discovery.
+- Lobby button for public session discovery; direct-IP join remains available.
+- Guest clients submit their Supabase access token; dedicated server verifies the token against Supabase Auth and uses the verified JWT for RLS-protected character, inventory and quest saves.
+- Character, XP, health, position, quest progress, inventory, gear, gold, selected class and class story flags are included in the save path.
 
-## Scope and honest status
+**Still required before production:**
+- Deploy the dedicated server and matchmaker to a real host, configure public DNS/TLS and verify UDP reachability.
+- Replace the in-memory matchmaker registry with durable Redis/Postgres storage, server reservations, capacity-aware allocation and health checks.
+- Add short-lived signed join tickets, reconnect handoff, rate limits, DDoS protection, server fleet orchestration, observability and abuse controls.
+- Run multi-client account isolation and RLS tests, including invalid/expired/revoked tokens and cross-account access attempts.
+- Add a proper per-account character selection screen and durable party/session model.
 
-The browser-based Sunken Grove module remains a local combat prototype. The new Godot project is an early greybox co-op slice, not a production game. It now contains a Supabase account flow and host-side durable character/quest save code, but this has not been runtime-tested in Godot; guest saves still require dedicated-server JWT verification. It has no dedicated server, matchmaking, persistent economy, social systems, audio pipeline or production art. Its listen-server host is for controlled tests only. This plan is architecture and delivery scope, not a claim that those systems have already been built or deployed.
+**Gate:** two or more remote accounts can join, save and reload independent characters on a deployed dedicated server with no account crossover.
 
-A GTA-scale production cannot be delivered in one commit. Build a complete, testable vertical slice first, then expand content and concurrency based on measured performance, budget and player feedback.
+## 5. Multiple regions, world events, guilds and multiplayer activities
+
+**Prototype now present:** three connected greybox regions, a timed world boss, Mossfall Wardens session guild membership and a small online guild participation reward for the world event.
+
+**Still required:**
+- More handcrafted regions, dungeons, story chapters, dynamic encounters and world-state changes.
+- Persistent guild creation, ownership, ranks, invitations, membership, guild bank, guild progression and moderation.
+- Parties, ready checks, role-aware matchmaking, shared quests, revives, instanced dungeons and reconnect recovery.
+- Seasonal events, world bosses, region control and other activities with server-side reward validation.
+- Chat, mute, block, report and moderation controls before open public communication.
+
+**Gate:** multiple groups can form, coordinate and complete persistent activities across regions without losing progress or duplicating rewards.
+
+## 6. Production art, animation, music and sound
+
+**Current status:** the project uses original procedural greybox geometry, primitive characters and a first procedural locomotion/attack animation pass. This is not production art.
+
+Next acceptance steps:
+- Lock an original visual art bible and character/region style guide.
+- Create or commission rigged player/enemy/NPC models, environment kits, materials, VFX, UI and readable combat telegraphs.
+- Add class-specific animation state machines, locomotion, attacks, hit reactions, guard, dodge, casting, death and boss phases.
+- Produce original or properly licensed adaptive music, ambience, UI audio, combat SFX and voice; include volume, subtitles and accessibility controls.
+- Profile draw calls, texture memory, shader cost, animation CPU and target-device frame rates.
+
+**Gate:** a cohesive, optimized and legally cleared asset set, with audio and animation integrated and tested in real gameplay.
+
+## Current verification boundary
+
+- Feature branch: feat/phase1-3-supabase-inngest.
+- Draft pull request: #20.
+- No merge or production deployment has been made.
+- The GitHub Godot workflow has not executed any steps because GitHub did not allocate a runner. Do not describe the current code as Godot-tested.
+- The matchmaker is not deployed; its in-memory sessions are lost on restart.
+- Guild membership is session-only; durable guild services are not implemented.
+- Production art, animation, music and sound are outstanding.
