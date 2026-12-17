@@ -18,6 +18,10 @@ var enemy_attack_timers: Dictionary = {}
 var health_label: Label
 var snapshot_clock := 0.0
 var world_clock := 0.0
+var autosave_clock := 0.0
+var account_email_input: LineEdit
+var account_password_input: LineEdit
+var account_status_label: Label
 var enemy_clock := 0.0
 var status_label: Label
 var address_input: LineEdit
@@ -37,12 +41,19 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	_set_status("Offline · host a session or join a friend's address")
 	_update_quest_ui()
+	CloudSave.auth_status_changed.connect(_on_auth_status_changed)
+	CloudSave.character_loaded.connect(_on_character_loaded)
+	CloudSave.save_status_changed.connect(_on_save_status_changed)
 
 func _physics_process(delta: float) -> void:
 	world_clock += delta
 	_update_world_lighting()
 	if multiplayer.multiplayer_peer == null:
 		return
+	autosave_clock += delta
+	if autosave_clock >= 30.0:
+		autosave_clock = 0.0
+		_save_local_character()
 	if multiplayer.is_server():
 		for raw_id in avatars.keys():
 			var peer_id := int(raw_id)
@@ -253,6 +264,7 @@ func _simulate_enemies(delta: float) -> void:
 				else:
 					rpc_id(closest_peer, "receive_hint", message)
 					rpc_id(closest_peer, "receive_health", hp)
+				_save_local_character() if closest_peer == multiplayer.get_unique_id() else null
 				if hp <= 0:
 					player_health[closest_peer] = 100
 					target.global_position = Vector3(0, 0.1, 8)
@@ -313,6 +325,7 @@ func _server_attack(peer_id: int) -> void:
 		rpc("enemy_defeated", best_id)
 	rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
 	_update_quest_ui()
+	_save_local_character()
 
 func _server_interact(peer_id: int) -> void:
 	if not multiplayer.is_server() or not avatars.has(peer_id):
@@ -330,6 +343,7 @@ func _server_interact(peer_id: int) -> void:
 	else:
 		_send_hint(peer_id, "Quest: defeat the three corrupted guardians, then return here")
 	_update_quest_ui()
+	_save_local_character()
 
 func _broadcast_enemy_state() -> void:
 	var state: Array = []
@@ -382,6 +396,7 @@ func _receive_progress(data: Dictionary) -> void:
 	player_kills[local_id] = int(data.get("kills", 0))
 	quest_complete = bool(data.get("complete", false))
 	_update_quest_ui()
+	_save_local_character()
 
 func _update_quest_ui() -> void:
 	if not is_instance_valid(quest_label):
@@ -640,6 +655,31 @@ func _build_lobby() -> void:
 	subtitle.text = "A shared world begins at the edge of the forest."
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(subtitle)
+	var account_title := Label.new()
+	account_title.text = "ORCHESTRATOR ACCOUNT · CLOUD SAVES"
+	stack.add_child(account_title)
+	account_email_input = LineEdit.new()
+	account_email_input.placeholder_text = "Email address"
+	account_email_input.text = ""
+	stack.add_child(account_email_input)
+	account_password_input = LineEdit.new()
+	account_password_input.placeholder_text = "Password (8+ characters)"
+	account_password_input.secret = true
+	stack.add_child(account_password_input)
+	var auth_row := HBoxContainer.new()
+	stack.add_child(auth_row)
+	var sign_in_button := Button.new()
+	sign_in_button.text = "Sign in"
+	sign_in_button.pressed.connect(_sign_in_account)
+	auth_row.add_child(sign_in_button)
+	var sign_up_button := Button.new()
+	sign_up_button.text = "Create account"
+	sign_up_button.pressed.connect(_create_account)
+	auth_row.add_child(sign_up_button)
+	account_status_label = Label.new()
+	account_status_label.text = "Sign in to enable cloud character saves. Offline/LAN play remains available."
+	account_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(account_status_label)
 	var host_button := Button.new()
 	host_button.text = "Host co-op world"
 	host_button.pressed.connect(host_session)
@@ -685,3 +725,39 @@ func _set_status(message: String) -> void:
 	if is_instance_valid(status_label):
 		status_label.text = message
 
+
+func _sign_in_account() -> void:
+	CloudSave.sign_in(account_email_input.text, account_password_input.text)
+
+func _create_account() -> void:
+	CloudSave.sign_up(account_email_input.text, account_password_input.text)
+
+func _on_auth_status_changed(ready: bool, message: String) -> void:
+	if is_instance_valid(account_status_label):
+		account_status_label.text = message
+
+func _on_save_status_changed(ok: bool, message: String) -> void:
+	if is_instance_valid(account_status_label):
+		account_status_label.text = message
+
+func _on_character_loaded(data: Dictionary) -> void:
+	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	if avatars.has(local_id):
+		var avatar: GrovePlayer = avatars[local_id]
+		avatar.global_position = Vector3(float(data.get("position_x", 0.0)), 0.1, float(data.get("position_z", 8.0)))
+	player_xp[local_id] = (int(data.get("level", 1)) - 1) * 100 + int(data.get("xp", 0))
+	player_health[local_id] = int(data.get("health", 100))
+	player_kills[local_id] = 3 if bool(data.get("stalker_defeated", false)) else 0
+	quest_complete = str(data.get("quest_state", "available")) == "complete"
+	_update_health_ui(int(player_health[local_id]))
+	_update_quest_ui()
+
+func _save_local_character() -> void:
+	if CloudSave.user_id.is_empty():
+		return
+	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	if not avatars.has(local_id):
+		return
+	var avatar: GrovePlayer = avatars[local_id]
+	var xp := int(player_xp.get(local_id, 0))
+	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
