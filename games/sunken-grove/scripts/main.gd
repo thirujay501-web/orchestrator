@@ -431,7 +431,7 @@ func _server_attack(peer_id: int) -> void:
 	var enemy: Dictionary = enemies[best_id]
 	enemy.hp = max(0, int(enemy.hp) - attack_damage)
 	_check_boss_phase(best_id, int(enemy.hp))
-	enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+	enemy.marker.text = "Hollow Regent · PHASE II · %d HP" % enemy.hp if best_id == 104 and boss_phase_two else "%s · %d HP" % [enemy.name, enemy.hp]
 	enemies[best_id] = enemy
 	if int(enemy.hp) == 0:
 		enemy.node.visible = false
@@ -1166,8 +1166,9 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			return
 		_trigger_attack_animation(peer_id)
 		var enemy: Dictionary = enemies[best_id]
-		_spawn_combat_vfx(node.global_position, kind)
-		rpc("play_skill_vfx", node.global_position, kind)
+		var target_node: Node3D = enemy.node
+		_spawn_combat_vfx(target_node.global_position, kind)
+		rpc("play_skill_vfx", target_node.global_position, kind)
 		var multiplier := float(skill.get("power", 1.0))
 		if kind == "mark":
 			multiplier = 0.0
