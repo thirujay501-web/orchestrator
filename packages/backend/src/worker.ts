@@ -97,7 +97,7 @@ app.post("/api/integrations/snaptrade/orders/preview",async c=>{
  const currency=typeof body.currency==="string"?body.currency:"";
  const securityType=typeof body.securityType==="string"?body.securityType:"";
  const units=Number(body.units),limitPrice=Number(body.limitPrice);
- if(!/^[0-9a-f-]{36}$/i.test(accountId)||!/^[0-9a-f-]{36}$/i.test(symbolId)||!/^[A-Z0-9.\\-]{1,18}$/.test(symbol)||!/^[A-Z]{3}$/.test(currency))return c.json({error:"Invalid account or security selection."},400);
+ if(!/^[0-9a-f-]{36}$/i.test(accountId)||!/^[0-9a-f-]{36}$/i.test(symbolId)||!/^[A-Z0-9.-]{1,18}$/.test(symbol)||!/^[A-Z]{3}$/.test(currency))return c.json({error:"Invalid account or security selection."},400);
  try{
   const prepared=await previewSnapTradeBuy(c.env,{accountId,symbolId,symbol,currency,securityType,units,limitPrice});
   const id=crypto.randomUUID(),sql=neon(c.env.DATABASE_URL);
@@ -197,7 +197,7 @@ app.post("/api/investing/quote",async c=>{
  const userId=c.get("userId"),sql=neon(c.env.DATABASE_URL);
  let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
  const symbol=typeof body.symbol==="string"?body.symbol.trim().toUpperCase():"";
- if(!/^[A-Z0-9][A-Z0-9.\\-/:^=_]{0,31}$/.test(symbol))return c.json({error:"Provide a valid exchange-qualified ticker."},400);
+ if(!/^[A-Z0-9][A-Z0-9./:^=_-]{0,31}$/.test(symbol))return c.json({error:"Provide a valid exchange-qualified ticker."},400);
  try{const accessToken=await getValuEdgeAccessToken(c.env,sql,userId,"market-data");const quote=await getValuEdgeQuotes(c.env,[symbol],accessToken);return c.json({quote})}
  catch(error){return c.json({error:error instanceof Error?error.message:"ValuEdge quote lookup failed."},502)}
 });
@@ -217,7 +217,7 @@ app.post("/api/investing/backtests/preview",async c=>{
  let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
  const symbol=typeof body.symbol==="string"?body.symbol.trim().toUpperCase():"";
  const years=Number(body.lookbackYears);
- if(!/^[A-Z0-9][A-Z0-9.\\-]{0,17}$/.test(symbol)||![3,5,10].includes(years))return c.json({error:"Provide a supported ticker and a 3, 5 or 10 year lookback."},400);
+ if(!/^[A-Z0-9][A-Z0-9.-]{0,17}$/.test(symbol)||![3,5,10].includes(years))return c.json({error:"Provide a supported ticker and a 3, 5 or 10 year lookback."},400);
  try{
   const accessToken=await getValuEdgeAccessToken(c.env,sql,userId,"trading");
   const prepared=await previewValuEdgeBacktest(c.env,symbol,years as 3|5|10,accessToken);
