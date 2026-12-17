@@ -31,7 +31,7 @@ var class_resource: Dictionary = {}
 var skill_cooldowns: Dictionary = {}
 var marked_enemies: Dictionary = {}
 var guard_until: Dictionary = {}
-var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
+var story_flags: Dictionary = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragons_slayer": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false}
 var story_flags_by_peer: Dictionary = {}
 var ability_clock := 0.0
 var dedicated_mode := false
@@ -274,7 +274,7 @@ func _spawn_avatar(peer_id: int) -> void:
 	if not class_by_peer.has(peer_id):
 		class_by_peer[peer_id] = "warrior"
 	if not story_flags_by_peer.has(peer_id):
-		story_flags_by_peer[peer_id] = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false}
+		story_flags_by_peer[peer_id] = {"wyrm_oath": false, "dawn_vow": false, "grave_secret": false, "spirit_bond": false, "death_oath": false, "ninja_path": false, "pirate_crew": false, "tech_path": false, "dragon_slayer": false, "dragon_rider": false, "guardian_oath": false}
 	class_resource[peer_id] = 100.0
 	inventory_by_peer[peer_id] = {"moss_bark": 0, "iron_shard": 0, "healing_tonic": 2}
 	equipment_by_peer[peer_id] = {"weapon": "training_blade", "armor": "trail_leathers"}
@@ -436,6 +436,10 @@ func _server_attack(peer_id: int) -> void:
 		enemy.respawn = -1.0 if best_id == 105 else 18.0
 		enemies[best_id] = enemy
 		if best_id == 105:
+			var event_flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+			event_flags["dragon_slayer"] = true
+			event_flags["dragon_rider"] = true
+			story_flags_by_peer[peer_id] = event_flags
 			world_event_active = false
 			world_event_clock = 0.0
 			for participant in avatars.keys():
@@ -446,6 +450,7 @@ func _server_attack(peer_id: int) -> void:
 			var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 			flags["grave_secret"] = true
 			flags["spirit_bond"] = true
+			flags["death_oath"] = true
 			story_flags_by_peer[peer_id] = flags
 		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
 		gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 0)) + (75 if best_id == 105 else (35 if best_id == 104 else 12))
@@ -489,9 +494,17 @@ func _server_interact(peer_id: int) -> void:
 		avatar.global_position = Vector3(-58, 0.1, -55)
 		_send_hint(peer_id, "Returned to the Sunken Grove")
 		return
+	if avatar.global_position.distance_to(Vector3(-135, 0, 95)) < 8.0:
+		var pirate_flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+		pirate_flags["pirate_crew"] = true
+		story_flags_by_peer[peer_id] = pirate_flags
+		_broadcast_inventory(peer_id)
+		_send_hint(peer_id, "Tidewatcher Neris: The coast has room for one more free captain. Pirate path unlocked.")
+		return
 	if avatar.global_position.distance_to(Vector3(30, 0, 24)) < 7.0:
 		var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 		flags["dawn_vow"] = true
+		flags["guardian_oath"] = true
 		story_flags_by_peer[peer_id] = flags
 		_join_guild(peer_id)
 		_broadcast_inventory(peer_id)
@@ -500,11 +513,15 @@ func _server_interact(peer_id: int) -> void:
 	if avatar.global_position.distance_to(Vector3(26, 0, 30)) < 7.0:
 		var flags: Dictionary = story_flags_by_peer.get(peer_id, {})
 		flags["wyrm_oath"] = true
+		flags["ninja_path"] = true
 		story_flags_by_peer[peer_id] = flags
 		_broadcast_inventory(peer_id)
 		_send_hint(peer_id, "Scout Ilyra: Follow the ember marks beyond the watchtower. Dragon Lord path unlocked.")
 		return
 	if avatar.global_position.distance_to(Vector3(36, 0, 27)) < 7.0:
+		var smith_flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+		smith_flags["tech_path"] = true
+		story_flags_by_peer[peer_id] = smith_flags
 		_server_shop_purchase(peer_id)
 		return
 	if avatar.global_position.distance_to(Vector3(0, 0, -18)) > 7.0:
@@ -909,7 +926,7 @@ func _build_lobby() -> void:
 	skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_stack.add_child(skill_label)
 	class_hud_select = OptionButton.new()
-	for class_id in ["warrior", "mage", "rogue", "dragon_lord", "paladin", "necromancer", "ranger", "soulweaver"]:
+	for class_id in ["warrior", "mage", "rogue", "dragon_lord", "paladin", "necromancer", "ranger", "soulweaver", "deathknight", "ninja", "pirate", "technomancer", "dragonslayer", "guardian", "dragonrider"]:
 		var class_data: Dictionary = ClassData.get_class(class_id)
 		class_hud_select.add_item("%s · Lv %d" % [class_data.name, int(class_data.unlock)])
 		class_hud_select.set_item_metadata(class_hud_select.item_count - 1, class_id)
@@ -1165,6 +1182,10 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			enemy.respawn = -1.0 if best_id == 105 else 18.0
 			enemies[best_id] = enemy
 			if best_id == 105:
+				var event_flags: Dictionary = story_flags_by_peer.get(peer_id, {})
+				event_flags["dragon_slayer"] = true
+				event_flags["dragon_rider"] = true
+				story_flags_by_peer[peer_id] = event_flags
 				world_event_active = false
 				world_event_clock = 0.0
 				for participant in avatars.keys():
@@ -1174,6 +1195,7 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 				var unlocks: Dictionary = story_flags_by_peer.get(peer_id, {})
 				unlocks["grave_secret"] = true
 				unlocks["spirit_bond"] = true
+				unlocks["death_oath"] = true
 				story_flags_by_peer[peer_id] = unlocks
 			player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
 			gold_by_peer[peer_id] = int(gold_by_peer.get(peer_id, 100)) + (75 if best_id == 105 else (35 if best_id == 104 else 12))
@@ -1501,7 +1523,7 @@ func _build_expansion_regions() -> void:
 		crystal.material_override = crystal_mat
 		add_child(crystal)
 	_add_npc("Wyrmkeeper Sera", Vector3(124, 0, -30), Color(0.78, 0.36, 0.19))
-	_add_npc("Tidewatcher Neris", Vector3(-124, 0, 80), Color(0.36, 0.65, 0.72))
+	_add_npc("Tidewatcher Neris", Vector3(-135, 0, 95), Color(0.36, 0.65, 0.72))
 
 func _add_region_patch(at: Vector3, size: Vector2, tint: Color, title: String, light_tint: Color) -> void:
 	var patch := MeshInstance3D.new()
