@@ -198,3 +198,19 @@
 .invest-connected-accounts article>strong{font-size:11px;white-space:nowrap}
 .invest-account-positions{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
 .invest-account-positions span{font-size:8px;color:var(--muted);padding:4px 7px;background:rgba(255,255,255,.04);border-radius:6px}
+
+
+/* SnapTrade CLI setup panel */
+.invest-cli-panel{margin-top:14px;padding:13px;border:1px solid #354056;border-radius:10px;background:rgba(8,13,23,.58)}
+.invest-cli-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.invest-cli-heading h4{font-size:11px;margin:5px 0}
+.invest-cli-heading p{font-size:8px;line-height:1.6;color:var(--muted);max-width:620px;margin:0}
+.invest-cli-heading>a{font-size:8px;color:#c5adff;white-space:nowrap;text-decoration:none}
+.invest-cli-commands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}
+.invest-cli-command{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:#0c1420}
+.invest-cli-command>div{display:grid;gap:4px;min-width:0}
+.invest-cli-command small{font-size:8px;color:var(--muted)}
+.invest-cli-command code{font-size:8px;color:#d8e2f2;overflow-wrap:anywhere}
+.invest-cli-command button{flex:0 0 auto;border:1px solid #46536a;border-radius:6px;background:#202a3b;color:#e5eaf2;padding:5px 8px;font-size:8px;cursor:pointer}
+.invest-cli-safety{font-size:8px;line-height:1.6;color:#d7bd8a;margin:10px 0 0}
+@media(max-width:560px){.invest-cli-heading{display:grid}.invest-cli-commands{grid-template-columns:1fr}}
