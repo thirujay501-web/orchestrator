@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Holding = { id: string; symbol: string; name: string; shares: number; averageCost: number; currency: "CAD" | "USD" };
 type Candidate = { id: string; symbol: string; thesis: string; catalyst: string; risks: string; price: number; target: number; horizon: string; source: string };
@@ -9,6 +9,7 @@ const money = (value: number, currency: string) => new Intl.NumberFormat("en-CA"
 
 export default function InvestingTerminal() {
   const [tab, setTab] = useState<"overview" | "watchlist" | "research" | "positions">("overview");
+  const [hydrated, setHydrated] = useState(false);
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [symbol, setSymbol] = useState("");
@@ -26,6 +27,30 @@ export default function InvestingTerminal() {
   const [source, setSource] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [notice, setNotice] = useState("Demo workspace · no brokerage account connected");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("orchestrator-investing-v1");
+      if (saved) {
+        const parsed = JSON.parse(saved) as { holdings?: Holding[]; watchlist?: string[]; candidates?: Candidate[] };
+        if (Array.isArray(parsed.holdings)) setHoldings(parsed.holdings);
+        if (Array.isArray(parsed.watchlist)) setWatchlist(parsed.watchlist);
+        if (Array.isArray(parsed.candidates)) setCandidates(parsed.candidates);
+      }
+    } catch {
+      // Keep the investing workspace usable if the local snapshot is unavailable or malformed.
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem("orchestrator-investing-v1", JSON.stringify({ holdings, watchlist, candidates }));
+    } catch {
+      setNotice("Local browser storage is unavailable; changes may not persist after this session");
+    }
+  }, [hydrated, holdings, watchlist, candidates]);
 
   const totalCost = useMemo(() => holdings.reduce((sum, h) => sum + h.shares * h.averageCost, 0), [holdings]);
   const scenario = Number(price) > 0 && Number(target) > 0 ? (Number(target) / Number(price) - 1) * 100 : null;
