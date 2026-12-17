@@ -1,0 +1,107 @@
+# Orchestrator Revenue Engine
+
+## Objective
+
+The business target is CAD $10,000,000 in annual net profit. This is a long-term operating objective, not a forecast or a guarantee. The game module is excluded from this plan.
+
+## What the one-click launch does today
+
+The dashboard's **Launch revenue workflow** action:
+1. Requires an authenticated workspace owner.
+2. Creates or reuses the workspace's Revenue Engine automation definition.
+3. Sends an idempotent Inngest event.
+4. Verifies workspace ownership again in the background worker.
+5. Creates a tracked run and 11 actionable tasks in the Business module.
+6. Records task details and run status in `automation_runs`.
+
+The launch pack covers ideal-customer definition, demand validation, offer and pricing, landing page/demo, Stripe setup, CRM, verified prospect sourcing, compliant outreach, onboarding, profit measurement and scale review.
+
+It is deliberately a planning-and-task-creation workflow. It does not scrape leads, send email, publish content, create Stripe prices, charge customers, buy ads, issue refunds or make binding commitments. Those integrations need their own verified connections and approval gates.
+
+## $10M annual net-profit math
+
+Required annual revenue depends on the achieved net margin:
+
+| Net margin | Annual revenue required |
+|---:|---:|
+| 10% | $100,000,000 |
+| 15% | $66,666,667 |
+| 20% | $50,000,000 |
+| 25% | $40,000,000 |
+| 30% | $33,333,333 |
+| 40% | $25,000,000 |
+
+These are arithmetic scenarios, not a forecast. The company must define whether its target is profit before or after corporate income tax, and reconcile revenue, refunds, chargebacks, cost of delivery, payroll, software, marketing, overhead, financing and tax with professional accounting support.
+
+## Stripe billing setup
+
+Server-side environment variables:
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_ID_STARTER`
+- `STRIPE_PRICE_ID_GROWTH`
+- `STRIPE_PRICE_ID_SCALE`
+- `NEXT_PUBLIC_SITE_URL`
+- Existing Supabase `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+
+Create the recurring CAD Prices in Stripe first. Do not invent or assume customer-facing prices. Set each Price ID in Vercel's server-side environment variables; never expose the secret key in a `NEXT_PUBLIC_` variable.
+
+Routes:
+- `POST /api/billing/checkout`: authenticated subscription checkout; only accepts the three configured plan keys.
+- `POST /api/billing/portal`: creates a Stripe customer portal session for the signed-in account.
+- `POST /api/billing/webhook`: verifies the Stripe signature, retrieves subscription state where needed, and updates `billing_subscriptions`.
+
+Configure the Stripe webhook destination to:
+`https://orchestrator2.vercel.app/api/billing/webhook`
+
+Subscribe it to at least:
+- `checkout.session.completed`
+- `customer.subscription.created`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+
+Test with Stripe test-mode credentials and test Price IDs first. Verify signature handling, duplicate event delivery, subscription changes, cancellation and portal access before switching to live mode. A browser success redirect is not proof of payment; the verified webhook and Stripe records are the source of truth.
+
+## Automation prerequisites
+
+Required for the Revenue Engine launch:
+- Supabase Auth and a cloud workspace.
+- `INNGEST_EVENT_KEY` configured in the server environment.
+- Inngest app registered with `/api/inngest`.
+- `INNGEST_SIGNING_KEY` configured for the deployed Inngest endpoint.
+- `SUPABASE_SERVICE_ROLE_KEY` stored server-side for the background worker.
+
+The worker uses existing `automation_definitions`, `automation_runs`, and `app_records` tables. It does not require a new schema migration.
+
+## Canadian customer outreach controls
+
+Before enabling email or text campaigns, store evidence of the applicable consent or exemption, source and date, sender identification, unsubscribe state and suppression history. CASL generally requires prior express or implied consent, sender identification/contact information and a working unsubscribe mechanism for commercial electronic messages. Determine the legal basis for each contact; a public business email is not blanket permission. See the CRTC's [CASL FAQ](https://crtc.gc.ca/eng/com500/faq500.htm) and [guidance on implied consent](https://crtc.gc.ca/eng/com500/guide.htm).
+
+## Approval policy
+
+Safe to automate after validation:
+- Internal research, summaries and draft creation.
+- CRM deduplication and lead scoring using approved data.
+- Task creation, reminders and reporting.
+- Customer workspace provisioning after a verified paid event, once tested.
+
+Require explicit approval and audit logs:
+- Sending external marketing messages or publishing.
+- Advertising spend and supplier purchases.
+- Price changes, discounts, refunds and credits.
+- Contracts, customer commitments and account changes.
+- Any brokerage order.
+
+## Operational rollout
+
+1. Configure and test Inngest in a non-production or test environment.
+2. Run the Revenue Engine launch and confirm 11 Business tasks and a succeeded run.
+3. Configure Stripe test-mode products/prices and webhook; complete a test checkout.
+4. Verify billing row updates, customer portal and duplicate webhook idempotency.
+5. Build and test CRM consent tracking and unsubscribe suppression before any outreach.
+6. Add a human-reviewed sales campaign, then measure qualified leads, conversion, CAC, gross margin, net margin and retention.
+7. Only automate the next external action after it has a verified integration, rate limits, audit trail, owner and kill switch.
+
+## Current limitations
+
+This implementation is not a fully autonomous money-making system. The launch pack is a tracked work plan. It does not automatically source prospects or send campaigns. Stripe endpoints are code-only until credentials, CAD Price IDs, webhook registration and deployment are configured and tested. No production build, deployment, payment or customer sale is claimed by this document.
