@@ -41,6 +41,7 @@ var guild_rosters: Dictionary = {"mossfall_wardens": []}
 var guild_label: Label
 var world_event_clock := 0.0
 var world_event_active := false
+var boss_phase_two := false
 var inventory_by_peer: Dictionary = {}
 var equipment_by_peer: Dictionary = {}
 var gold_by_peer: Dictionary = {}
@@ -353,14 +354,14 @@ func _simulate_enemies(delta: float) -> void:
 		var offset := target.global_position - node.global_position
 		if closest_distance > 1.65:
 			var direction := Vector3(offset.x, 0.0, offset.z).normalized()
-			node.position += direction * (3.0 if enemy_id in [104, 105] else 2.1) * delta
+			node.position += direction * (3.8 if enemy_id == 104 and boss_phase_two else (3.0 if enemy_id in [104, 105] else 2.1)) * delta
 			node.look_at(Vector3(target.global_position.x, node.global_position.y, target.global_position.z))
 		else:
 			var now := Time.get_ticks_msec() / 1000.0
 			var timer_key := str(enemy_id) + ":" + str(closest_peer)
 			if now - float(enemy_attack_timers.get(timer_key, 0.0)) >= 1.5:
 				enemy_attack_timers[timer_key] = now
-				var incoming := 22 if enemy_id in [104, 105] else 15
+				var incoming := 30 if enemy_id == 104 and boss_phase_two else (22 if enemy_id in [104, 105] else 15)
 				var gear: Dictionary = equipment_by_peer.get(closest_peer, {})
 				var armor: Dictionary = ClassData.ARMOR.get(str(gear.get("armor", "trail_leathers")), {})
 				incoming = max(1, incoming - int(armor.get("defense", 0)))
@@ -429,6 +430,7 @@ func _server_attack(peer_id: int) -> void:
 	_trigger_attack_animation(peer_id)
 	var enemy: Dictionary = enemies[best_id]
 	enemy.hp = max(0, int(enemy.hp) - attack_damage)
+	_check_boss_phase(best_id, int(enemy.hp))
 	enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 	enemies[best_id] = enemy
 	if int(enemy.hp) == 0:
@@ -1164,6 +1166,8 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			return
 		_trigger_attack_animation(peer_id)
 		var enemy: Dictionary = enemies[best_id]
+		_spawn_combat_vfx(node.global_position, kind)
+		rpc("play_skill_vfx", node.global_position, kind)
 		var multiplier := float(skill.get("power", 1.0))
 		if kind == "mark":
 			multiplier = 0.0
@@ -1173,6 +1177,7 @@ func _server_use_skill(peer_id: int, slot: int) -> void:
 			multiplier *= 1.2
 		var damage := max(1, int(round(multiplier * float(ClassData.get_class(class_id).get("power", 1.0)) * 2.0)))
 		enemy.hp = max(0, int(enemy.hp) - damage)
+		_check_boss_phase(best_id, int(enemy.hp))
 		enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
 		enemies[best_id] = enemy
 		if kind in ["drain", "dot"]:
@@ -1661,3 +1666,45 @@ func _server_use_tonic(peer_id: int) -> void:
 		rpc_id(peer_id, "receive_health", int(player_health[peer_id]))
 	_broadcast_inventory(peer_id)
 	_save_peer_character(peer_id)
+
+
+func _check_boss_phase(enemy_id: int, hp: int) -> void:
+	if enemy_id != 104 or boss_phase_two or hp > 12:
+		return
+	boss_phase_two = true
+	if enemies.has(104):
+		var boss: Dictionary = enemies[104]
+		boss.marker.text = "Hollow Regent · PHASE II · %d HP" % hp
+		enemies[104] = boss
+	for peer_id in avatars.keys():
+		_send_hint(int(peer_id), "HOLLOW REGENT · PHASE II · its attacks grow faster and more brutal!")
+
+func _spawn_combat_vfx(at: Vector3, kind: String) -> void:
+	var effect := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.55
+	mesh.height = 1.1
+	effect.mesh = mesh
+	effect.global_position = at + Vector3(0, 1.1, 0)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_enabled = true
+	var tint := Color(0.95, 0.3, 0.12)
+	match kind:
+		"root": tint = Color(0.35, 0.78, 0.55)
+		"drain", "dot", "summon": tint = Color(0.55, 0.25, 0.78)
+		"ranged": tint = Color(0.92, 0.75, 0.28)
+		"mark": tint = Color(0.95, 0.9, 0.55)
+		"magic": tint = Color(0.28, 0.68, 0.98)
+	material.albedo_color = tint
+	material.emission = tint
+	effect.material_override = material
+	add_child(effect)
+	effect.scale = Vector3(0.25, 0.25, 0.25)
+	var tween := create_tween()
+	tween.tween_property(effect, "scale", Vector3(2.2, 2.2, 2.2), 0.32)
+	tween.tween_callback(effect.queue_free)
+
+@rpc("authority", "call_remote", "unreliable")
+func play_skill_vfx(at: Vector3, kind: String) -> void:
+	_spawn_combat_vfx(at, kind)
