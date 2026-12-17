@@ -102,6 +102,24 @@ export default function InvestingTerminal() {
     </div>
     <div className="invest-tabs" role="tablist" aria-label="Investing views">{tabs.map(t => <button key={t.id} className={tab===t.id?"selected":""} onClick={()=>setTab(t.id)} role="tab" aria-selected={tab===t.id}>{t.label}</button>)}</div>
     {tab === "overview" && <>
+      <div className="invest-live-panel">
+        <div className="invest-card-head"><div><h3>Live crypto market</h3><p>CoinMarketCap public market feed · refreshes every 60 seconds</p></div><span className="invest-live-status"><i /> {marketLoading ? "Loading" : marketError ? "Feed unavailable" : "Live feed"}</span></div>
+        {marketError ? <p className="invest-muted">{marketError}</p> : liveCoins.length ? <div className="invest-live-grid">{liveCoins.map(coin => <article key={coin.id}><div><b>{coin.symbol}</b><small>{coin.name}</small></div><strong>{coin.price == null ? "—" : new Intl.NumberFormat("en-CA",{style:"currency",currency:"USD",maximumFractionDigits:coin.price<1?6:2}).format(coin.price)}</strong><em className={(coin.change24h ?? 0) >= 0 ? "positive" : "negative"}>{coin.change24h == null ? "—" : `${coin.change24h > 0 ? "+" : ""}${coin.change24h.toFixed(2)}%`}</em></article>)}</div> : <p className="invest-muted">Waiting for the market feed…</p>}
+        <small className="invest-timestamp">{marketUpdatedAt ? `Last market response: ${new Date(marketUpdatedAt).toLocaleString()}` : "No market response received yet."} · USD quotes · indicative, not an executable broker quote.</small>
+      </div>
+      <div className="invest-card">
+        <div className="invest-card-head"><div><h3>Brokerage connections</h3><p>Secure broker linking is planned through one normalized integration. No credentials are stored in this browser.</p></div><span className="invest-pill">Setup required</span></div>
+        <div className="invest-broker-grid">
+          {[
+            {name:"Wealthsimple",detail:"Canadian investing · supported through SnapTrade",state:"Not connected",url:"https://snaptrade.com/brokerage-integrations/wealthsimple-api"},
+            {name:"Questrade",detail:"Canadian brokerage · native API and SnapTrade",state:"Not connected",url:"https://www.questrade.com/api"},
+            {name:"moomoo",detail:"Brokerage integration through SnapTrade",state:"Not connected",url:"https://snaptrade.com/brokerage-integrations"},
+            {name:"Robinhood",detail:"US brokerage · regional eligibility applies",state:"Not connected",url:"https://snaptrade.com/brokerage-integrations/robinhood-api"},
+            {name:"Crypto.com",detail:"Exchange API documented · not wired into this dashboard",state:"Not connected",url:"https://exchange-developer.crypto.com/exchange/v1/docs/api/rest-single-page/"}
+          ].map(broker => <article key={broker.name}><div><b>{broker.name}</b><small>{broker.detail}</small></div><span>{broker.state}</span><a href={broker.url} target="_blank" rel="noreferrer">Integration details ↗</a></article>)}
+        </div>
+        <p className="invest-broker-note">Broker account linking is not active yet. Production connection requires a server-side SnapTrade application, approved credentials, encrypted user mapping and a verified callback flow. Crypto.com public market data does not grant access to private exchange balances or orders.</p>
+      </div>
       <div className="invest-metrics">
         <article><span>Tracked positions</span><strong>{holdings.length}</strong><small>Manually entered · not synced</small></article>
         <article><span>Cost basis entered</span><strong>{money(totalCost,"CAD")}</strong><small>Mixed currencies are not converted</small></article>
