@@ -5,7 +5,7 @@ import { createAuth } from "./auth";
 import type { Env } from "./env";
 import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
 import { runHistoricalBacktest } from "./paper-backtest.js";
-import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured, searchSnapTradeSymbols, previewSnapTradeBuy, submitSnapTradeCheckedOrder } from "./snaptrade";
+import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured, searchSnapTradeSymbols, previewSnapTradeBuy, submitSnapTradeCheckedOrder, fetchSnapTradeAccountOrders } from "./snaptrade";
 import { runValuEdgeMarketScan, previewValuEdgeBacktest, runValuEdgeBacktest } from "./valuedge";
 import { startValuEdgeOAuth, completeValuEdgeOAuth, getValuEdgeAccessToken } from "./valuedge-oauth";
 type Vars={userId:string};
@@ -120,14 +120,47 @@ app.post("/api/integrations/snaptrade/orders/confirm",async c=>{
   if(!claim.length)return c.json({error:"Order preview expired or was already used. Create a fresh preview."},409);
   try{
    const order=await submitSnapTradeCheckedOrder(c.env,claim[0].trade_id);
-   await sql`UPDATE snaptrade_order_previews SET status='submitted',order_result=${JSON.stringify(order)}::jsonb WHERE id=${previewId} AND user_id=${userId}`;
-   return c.json({ok:true,reused:false,status:"submitted",order,request:existing[0].order_request});
+   const request=existing[0].order_request as any;
+   let brokerageOrder:any=null;
+   try{
+    const accountId=request?.account?.id;
+    if(typeof accountId==="string"){
+     const providerOrders=await fetchSnapTradeAccountOrders(c.env,accountId,30);
+     brokerageOrder=providerOrders.find(o=>o.brokerage_order_id===order.brokerage_order_id)??null;
+    }
+   }catch{}
+   const orderResult={submission:order,brokerageOrder,reconciledAt:brokerageOrder?new Date().toISOString():null};
+   await sql`UPDATE snaptrade_order_previews SET status='submitted',order_result=${JSON.stringify(orderResult)}::jsonb WHERE id=${previewId} AND user_id=${userId}`;
+   return c.json({ok:true,reused:false,status:"submitted",order:orderResult,request:existing[0].order_request});
   }catch{
    await sql`UPDATE snaptrade_order_previews SET status='submission_uncertain' WHERE id=${previewId} AND user_id=${userId}`;
    return c.json({error:"The broker submission could not be verified. Check your brokerage order history before retrying; Orchestrator will not submit this preview again."},502);
   }
  }catch{return c.json({error:"Order confirmation persistence failed. No safe retry is available; check your brokerage before proceeding."},503)}
 });
+
+app.post("/api/integrations/snaptrade/orders/reconcile",async c=>{
+ const userId=c.get("userId");
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials are not configured."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const accountId=typeof body.accountId==="string"?body.accountId:"";
+ if(!/^[0-9a-f-]{36}$/i.test(accountId))return c.json({error:"Invalid account ID."},400);
+ const sql=neon(c.env.DATABASE_URL);
+ try{
+  const providerOrders=await fetchSnapTradeAccountOrders(c.env,accountId,30);
+  const local=await sql`SELECT id,order_result FROM snaptrade_order_previews WHERE user_id=${userId} AND account_id=${accountId} AND order_result IS NOT NULL`;
+  let matched=0;
+  for(const item of local){
+   const current=item.order_result as any;
+   const submission=current?.submission??current;
+   const brokerageOrder=providerOrders.find(o=>o.brokerage_order_id===submission?.brokerage_order_id)??null;
+   if(brokerageOrder){matched++;await sql`UPDATE snaptrade_order_previews SET order_result=${JSON.stringify({submission,brokerageOrder,reconciledAt:new Date().toISOString()})}::jsonb WHERE id=${item.id} AND user_id=${userId}`;}
+  }
+  return c.json({ok:true,matched,providerOrderCount:providerOrders.length,orders:providerOrders});
+ }catch(error){return c.json({error:error instanceof Error?error.message:"Brokerage order reconciliation failed."},502)}
+});
+
 app.get("/api/integrations/snaptrade/orders",async c=>{
  const userId=c.get("userId");
  if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
