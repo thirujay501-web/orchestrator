@@ -15,11 +15,9 @@ export async function POST(request: NextRequest) {
 
   let broker: string | undefined;
   let reconnect: string | undefined;
-  let reconnect: string | undefined;
   try {
     const body = await request.json();
     broker = typeof body?.broker === "string" ? body.broker.trim().toUpperCase() : undefined;
-    reconnect = typeof body?.connectionId === "string" ? body.connectionId : undefined;
     reconnect = typeof body?.connectionId === "string" ? body.connectionId : undefined;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
