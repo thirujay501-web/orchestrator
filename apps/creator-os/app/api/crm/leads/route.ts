@@ -45,9 +45,11 @@ export async function POST(request: Request) {
   const consentEvidence = clean(body.consentEvidence, 2000);
   const stage = STAGES.includes(body.stage) ? body.stage : "new";
   const estimatedValue = body.estimatedValueCad === "" || body.estimatedValueCad == null ? null : Number(body.estimatedValueCad);
+  const nextActionDate = body.nextActionAt ? new Date(body.nextActionAt) : null;
   if (!companyName) return NextResponse.json({ error: "Company name is required." }, { status: 400 });
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   if (estimatedValue !== null && (!Number.isFinite(estimatedValue) || estimatedValue < 0)) return NextResponse.json({ error: "Estimated value must be a non-negative CAD amount." }, { status: 400 });
+  if (nextActionDate && !Number.isFinite(nextActionDate.getTime())) return NextResponse.json({ error: "Next action date is invalid." }, { status: 400 });
   if (!["unknown", "not_applicable"].includes(consentBasis) && !consentEvidence) {
     return NextResponse.json({ error: "Record the evidence or reason for the selected consent basis." }, { status: 400 });
   }
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
     consent_evidence: consentEvidence || null,
     consent_recorded_at: ["unknown", "not_applicable"].includes(consentBasis) ? null : new Date().toISOString(),
     next_action: clean(body.nextAction, 500) || null,
-    next_action_at: body.nextActionAt ? new Date(body.nextActionAt).toISOString() : null,
+    next_action_at: nextActionDate ? nextActionDate.toISOString() : null,
     estimated_value_cad: estimatedValue,
     notes: clean(body.notes, 5000) || null,
   }).select("*").single();
@@ -84,7 +86,11 @@ export async function PATCH(request: Request) {
     updates.stage = body.stage;
   }
   if (body.nextAction !== undefined) updates.next_action = clean(body.nextAction, 500) || null;
-  if (body.nextActionAt !== undefined) updates.next_action_at = body.nextActionAt ? new Date(body.nextActionAt).toISOString() : null;
+  if (body.nextActionAt !== undefined) {
+    const nextActionDate = body.nextActionAt ? new Date(body.nextActionAt) : null;
+    if (nextActionDate && !Number.isFinite(nextActionDate.getTime())) return NextResponse.json({ error: "Next action date is invalid." }, { status: 400 });
+    updates.next_action_at = nextActionDate ? nextActionDate.toISOString() : null;
+  }
   if (body.unsubscribed === true) updates.unsubscribed_at = new Date().toISOString();
   if (body.unsubscribed === false) updates.unsubscribed_at = null;
   const { data, error } = await auth.supabase.from("crm_leads").update(updates)
