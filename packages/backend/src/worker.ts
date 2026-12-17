@@ -5,7 +5,7 @@ import { createAuth } from "./auth";
 import type { Env } from "./env";
 import { savePaperSettings, readPaper, runPaper } from "./paper-bot";
 import { runHistoricalBacktest } from "./paper-backtest.js";
-import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured } from "./snaptrade";
+import { createSnapTradePortal, fetchSnapTradeSnapshot, snapTradeConfigured, searchSnapTradeSymbols, previewSnapTradeBuy, submitSnapTradeCheckedOrder } from "./snaptrade";
 import { runValuEdgeMarketScan, previewValuEdgeBacktest, runValuEdgeBacktest } from "./valuedge";
 type Vars={userId:string};
 const app=new Hono<{Bindings:Env;Variables:Vars}>();
@@ -55,6 +55,70 @@ app.post("/api/integrations/snaptrade/portal",async c=>{
  if(broker!=="WEALTHSIMPLE"&&broker!=="MOOMOO")return c.json({error:"Choose WEALTHSIMPLE or MOOMOO."},400);
  try{return c.json(await createSnapTradePortal(c.env,broker))}catch{return c.json({error:"Could not create a SnapTrade connection portal. Verify the Personal API key and broker access."},502)}
 });
+
+app.post("/api/integrations/snaptrade/symbols",async c=>{
+ const userId=c.get("userId");
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials are not configured."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const query=typeof body.query==="string"?body.query.trim():"";
+ if(query.length<2||query.length>60)return c.json({error:"Enter at least 2 characters for symbol search."},400);
+ try{return c.json({symbols:await searchSnapTradeSymbols(c.env,query)})}
+ catch{return c.json({error:"SnapTrade symbol search failed."},502)}
+});
+app.post("/api/integrations/snaptrade/orders/preview",async c=>{
+ const userId=c.get("userId");
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials are not configured."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const accountId=typeof body.accountId==="string"?body.accountId:"";
+ const symbolId=typeof body.symbolId==="string"?body.symbolId:"";
+ const symbol=typeof body.symbol==="string"?body.symbol:"";
+ const currency=typeof body.currency==="string"?body.currency:"";
+ const securityType=typeof body.securityType==="string"?body.securityType:"";
+ const units=Number(body.units),limitPrice=Number(body.limitPrice);
+ if(!/^[0-9a-f-]{36}$/i.test(accountId)||!/^[0-9a-f-]{36}$/i.test(symbolId)||!/^[A-Z0-9.\\-]{1,18}$/.test(symbol)||!/^[A-Z]{3}$/.test(currency))return c.json({error:"Invalid account or security selection."},400);
+ try{
+  const prepared=await previewSnapTradeBuy(c.env,{accountId,symbolId,symbol,currency,securityType,units,limitPrice});
+  const id=crypto.randomUUID(),sql=neon(c.env.DATABASE_URL);
+  const orderRequest={...prepared.order,estimatedCost:prepared.estimatedCost,estimatedCommission:prepared.estimatedCommission,estimatedForexFees:prepared.estimatedForexFees,settledBuyingPower:prepared.settledBuyingPower,maxOrderValue:prepared.maxOrderValue,account:prepared.account};
+  await sql`INSERT INTO snaptrade_order_previews(id,user_id,trade_id,account_id,order_request,impact,expires_at) VALUES(${id},${userId},${prepared.tradeId},${accountId},${JSON.stringify(orderRequest)}::jsonb,${JSON.stringify(prepared.impact)}::jsonb,${prepared.expiresAt})`;
+  return c.json({previewId:id,order:orderRequest,impact:prepared.impact,expiresAt:prepared.expiresAt,confirmationRequired:true});
+ }catch(error){return c.json({error:error instanceof Error?error.message:"Order preview failed"},422)}
+});
+app.post("/api/integrations/snaptrade/orders/confirm",async c=>{
+ const userId=c.get("userId");
+ if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials are not configured."},503);
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
+ let body:any={};try{body=await c.req.json()}catch{return c.json({error:"Invalid JSON"},400)}
+ const previewId=typeof body.previewId==="string"?body.previewId:"";
+ if(body.confirm!==true||!/^[0-9a-f-]{36}$/i.test(previewId))return c.json({error:"Explicit confirmation and a valid preview ID are required."},400);
+ const sql=neon(c.env.DATABASE_URL);
+ try{
+  const existing=await sql`SELECT id,status,order_result,order_request FROM snaptrade_order_previews WHERE id=${previewId} AND user_id=${userId} LIMIT 1`;
+  if(!existing.length)return c.json({error:"Order preview not found."},404);
+  if(existing[0].status==="submitted")return c.json({ok:true,reused:true,status:"submitted",order:existing[0].order_result,request:existing[0].order_request});
+  if(existing[0].status==="submission_uncertain"||existing[0].status==="submitting")return c.json({error:"This order's submission state is uncertain. Check the brokerage's order history before attempting another order."},409);
+  const claim=await sql`UPDATE snaptrade_order_previews SET status='submitting',confirmed_at=now() WHERE id=${previewId} AND user_id=${userId} AND status='previewed' AND expires_at>now() RETURNING trade_id`;
+  if(!claim.length)return c.json({error:"Order preview expired or was already used. Create a fresh preview."},409);
+  try{
+   const order=await submitSnapTradeCheckedOrder(c.env,claim[0].trade_id);
+   await sql`UPDATE snaptrade_order_previews SET status='submitted',order_result=${JSON.stringify(order)}::jsonb WHERE id=${previewId} AND user_id=${userId}`;
+   return c.json({ok:true,reused:false,status:"submitted",order,request:existing[0].order_request});
+  }catch{
+   await sql`UPDATE snaptrade_order_previews SET status='submission_uncertain' WHERE id=${previewId} AND user_id=${userId}`;
+   return c.json({error:"The broker submission could not be verified. Check your brokerage order history before retrying; Orchestrator will not submit this preview again."},502);
+  }
+ }catch{return c.json({error:"Order confirmation persistence failed. No safe retry is available; check your brokerage before proceeding."},503)}
+});
+app.get("/api/integrations/snaptrade/orders",async c=>{
+ const userId=c.get("userId");
+ if(!isSnapTradeOwner(c.env,userId))return c.json({error:"SnapTrade owner allowlist is not configured."},403);
+ const sql=neon(c.env.DATABASE_URL);
+ try{const rows=await sql`SELECT id,status,order_request,order_result,created_at,expires_at,confirmed_at FROM snaptrade_order_previews WHERE user_id=${userId} ORDER BY created_at DESC LIMIT 20`;return c.json({orders:rows})}
+ catch{return c.json({error:"Order history table is not ready. Apply migration 0002_investing_integrations.sql."},503)}
+});
+
 app.post("/api/integrations/snaptrade/sync",async c=>{
  const userId=c.get("userId");
  if(!snapTradeConfigured(c.env))return c.json({error:"SnapTrade API credentials must be configured as Cloudflare Worker secrets."},503);
