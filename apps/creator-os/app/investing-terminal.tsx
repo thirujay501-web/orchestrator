@@ -31,7 +31,7 @@ export default function InvestingTerminal() {
   const [liveCoins, setLiveCoins] = useState<LiveCoin[]>([]);
   const [marketUpdatedAt, setMarketUpdatedAt] = useState<string | null>(null);
   const [marketError, setMarketError] = useState("");
-  const [marketLoading, setMarketLoading] = useState(true);
+  const [marketLoading, setMarketLoading] = useState(true);\n  const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);\n  const [brokerStatus, setBrokerStatus] = useState("Sign in to connect a brokerage account.");\n  const [brokerLoading, setBrokerLoading] = useState(false);
 
   useEffect(() => {
     try {
@@ -94,6 +94,39 @@ export default function InvestingTerminal() {
   };
   const tabs = [{ id: "overview", label: "Overview" }, { id: "positions", label: "Positions" }, { id: "watchlist", label: "Watchlist" }, { id: "research", label: "Opportunity lab" }] as const;
 
+  const refreshBrokerAccounts = async () => {
+    setBrokerLoading(true);
+    try {
+      const response = await fetch("/api/snaptrade/accounts", { cache: "no-store" });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || "Brokerage data unavailable.");
+      setBrokerAccounts(json.accounts ?? []);
+      setBrokerStatus(json.connected ? `Connected · last retrieved ${new Date(json.fetchedAt).toLocaleString()}` : json.message || "No brokerage accounts linked yet.");
+    } catch (error) {
+      setBrokerStatus(error instanceof Error ? error.message : "Brokerage connection unavailable.");
+    } finally { setBrokerLoading(false); }
+  };
+
+  const connectBrokerage = async () => {
+    setBrokerLoading(true);
+    setBrokerStatus("Opening secure SnapTrade connection portal…");
+    try {
+      const response = await fetch("/api/snaptrade/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || "Unable to start brokerage connection.");
+      window.location.assign(json.redirectURI);
+    } catch (error) {
+      setBrokerStatus(error instanceof Error ? error.message : "Unable to start brokerage connection.");
+      setBrokerLoading(false);
+    }
+  };
+
+  useEffect(() => { void refreshBrokerAccounts(); }, []);
+
   return <section className="invest-terminal">
     <div className="invest-head">
       <div><div className="eyebrow">WEALTH EMPIRE · INVESTING</div><h2>Portfolio & Market Intelligence</h2><p>Wealthsimple-inspired investing workspace with ValuEdge-style portfolio analysis.</p></div>
@@ -117,7 +150,9 @@ export default function InvestingTerminal() {
             {name:"Crypto.com",detail:"Exchange API documented · not wired into this dashboard",state:"Not connected",url:"https://exchange-developer.crypto.com/exchange/v1/docs/api/rest-single-page/"}
           ].map(broker => <article key={broker.name}><div><b>{broker.name}</b><small>{broker.detail}</small></div><span>{broker.state}</span><a href={broker.url} target="_blank" rel="noreferrer">Integration details ↗</a></article>)}
         </div>
-        <p className="invest-broker-note">Broker account linking is not active yet. Production connection requires a server-side SnapTrade application, approved credentials, encrypted user mapping and a verified callback flow. Crypto.com public market data does not grant access to private exchange balances or orders.</p>
+        <div className="invest-broker-actions"><button className="invest-primary" type="button" onClick={connectBrokerage} disabled={brokerLoading}>{brokerLoading ? "Connecting…" : "Connect brokerage securely"}</button><button className="invest-secondary" type="button" onClick={refreshBrokerAccounts} disabled={brokerLoading}>{brokerLoading ? "Refreshing…" : "Refresh accounts"}</button><span>{brokerStatus}</span></div>
+        {brokerAccounts.length > 0 && <div className="invest-connected-accounts"><h4>Connected accounts</h4>{brokerAccounts.map(account => <article key={account.id}><div><b>{account.name}</b><small>{account.institution} · {account.kind}</small></div><strong>{account.netValue == null ? "Value unavailable" : new Intl.NumberFormat("en-CA",{style:"currency",currency:account.currency || "CAD"}).format(Number(account.netValue))}</strong>{account.positions?.length > 0 && <div className="invest-account-positions">{account.positions.map((position:any,index:number)=><span key={index}>{position.symbol} · {position.units ?? "—"} units</span>)}</div>}</article>)}</div>}
+        <p className="invest-broker-note">Broker linking uses SnapTrade's hosted authorization and MFA portal. Orchestrator requests read-only access; account values and position freshness depend on the broker and SnapTrade plan. Crypto.com private exchange balances are not connected by this brokerage portal.</p>
       </div>
       <div className="invest-metrics">
         <article><span>Tracked positions</span><strong>{holdings.length}</strong><small>Manually entered · not synced</small></article>
