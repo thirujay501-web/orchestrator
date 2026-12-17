@@ -75,12 +75,13 @@ export async function POST(request: Request) {
 
   const { data: inserted, error } = await supabase
     .from("app_records")
-    .upsert(rows, { onConflict: "id", ignoreDuplicates: true })
+    .upsert(rows, { onConflict: "id" })
     .select("id");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // Dispatch only newly inserted rows; existing IDs are idempotently ignored.
+  // Dispatch with deterministic event IDs so a retried sync can safely re-send the same event.
   let dispatched = 0;
+  let dispatchFailed = false;
   if (inserted?.length && process.env.INNGEST_EVENT_KEY) {
     const { data: automations } = await supabase
       .from("automation_definitions")
@@ -92,11 +93,16 @@ export async function POST(request: Request) {
 
     if (automations?.length) {
       const events = inserted.flatMap((record) => automations.map((automation) => ({
+        id: `${record.id}:${automation.id}`,
         name: "orchestrator/record.created" as const,
         data: { workspaceId: workspace.id, recordId: record.id, automationId: automation.id },
       })));
-      await inngest.send(events);
-      dispatched = events.length;
+      try {
+        await inngest.send(events);
+        dispatched = events.length;
+      } catch {
+        dispatchFailed = true;
+      }
     }
   }
 
@@ -104,6 +110,6 @@ export async function POST(request: Request) {
     synced: rows.length,
     inserted: inserted?.length ?? 0,
     dispatched,
-    automationDispatch: process.env.INNGEST_EVENT_KEY ? "enabled" : "not_configured",
+    automationDispatch: !process.env.INNGEST_EVENT_KEY ? "not_configured" : dispatchFailed ? "delivery_failed_retry_sync" : "enabled",
   });
 }
