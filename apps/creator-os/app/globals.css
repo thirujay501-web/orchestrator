@@ -182,3 +182,8 @@ body{background:radial-gradient(ellipse at 72% -10%,#1b2940 0%,transparent 42%),
 .valuedge-scan-errors{padding:10px 12px;border:1px solid #5b4b32;border-radius:9px;background:#2b251d}
 .valuedge-scan-errors p{font-size:9px;line-height:1.5;color:#e3c28c;margin:0 0 5px}
 .valuedge-scan-errors p:last-child{margin-bottom:0}
+
+.library-card-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.library-card-actions a{font-size:9px;color:#b7a7f2;text-decoration:none;padding:7px 8px;border:1px solid #514775;border-radius:8px}
+.library-card-actions a:hover{background:#27233d;color:#e0d7ff}
+.library-card-actions button{white-space:nowrap}
