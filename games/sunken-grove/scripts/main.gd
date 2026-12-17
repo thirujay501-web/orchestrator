@@ -1541,6 +1541,14 @@ func _on_remote_character_loaded(peer_id: int, data: Dictionary) -> void:
 	inventory_by_peer[peer_id] = inventory_data.get("items", {"moss_bark":0,"iron_shard":0,"healing_tonic":2})
 	equipment_by_peer[peer_id] = inventory_data.get("equipment", {"weapon":"training_blade","armor":"trail_leathers"})
 	gold_by_peer[peer_id] = int(inventory_data.get("gold", 100))
+	var saved_guild_id := str(inventory_data.get("guild_id", ""))
+	if not saved_guild_id.is_empty():
+		guild_by_peer[peer_id] = saved_guild_id
+		if not guild_rosters.has(saved_guild_id):
+			guild_rosters[saved_guild_id] = []
+		var saved_roster: Array = guild_rosters[saved_guild_id]
+		if not saved_roster.has(peer_id):
+			saved_roster.append(peer_id)
 	var class_id := str(inventory_data.get("class_id", "warrior"))
 	var guest_flags: Dictionary = inventory_data.get("story_flags", {})
 	var guest_level := int(player_xp.get(peer_id, 0) / 100) + 1
