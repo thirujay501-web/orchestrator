@@ -7,23 +7,30 @@ type Account={account:{id:string;name:string|null;institutionName:string|null;cu
 type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;disabled?:boolean|null}[];accounts:Account[];dataFreshness:string};
 type Candidate={symbol:string;name?:string;exchange?:string;currency?:string;changePercent:number|null;relativeVolume:number|null;researchScore:number;riskFlags:string[];tradingDate?:string|null};
 type Scan={provider:string;retrievedAt:string;basis:string;ranking:string;candidateCount:number;candidates:Candidate[]};
+type Preview={previewId:string;symbol:string;lookbackYears:number;preview:unknown};
+type BacktestRun={id:string;preview_id:string;result:unknown;created_at:string};
 const money=(amount:string|number|undefined,currency:string|undefined)=>amount==null?"Not reported":new Intl.NumberFormat("en-CA",{style:"currency",currency:currency||"CAD",maximumFractionDigits:2}).format(Number(amount));
 export default function Integrations(){
  const [status,setStatus]=useState<Status|null>(null);
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
  const [scan,setScan]=useState<Scan|null>(null);
+ const [backtestSymbol,setBacktestSymbol]=useState("SPY");
+ const [lookbackYears,setLookbackYears]=useState("10");
+ const [preview,setPreview]=useState<Preview|null>(null);
+ const [backtests,setBacktests]=useState<BacktestRun[]>([]);
  const [userId,setUserId]=useState("");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState("");
  async function load(){
   try{
-   const [s,me,saved,latest]=await Promise.all([
+   const [s,me,saved,latest,history]=await Promise.all([
     orchestratorFetch<Status>("/api/integrations/status"),
     orchestratorFetch<{userId:string}>("/api/me"),
     orchestratorFetch<{snapshot:Snapshot|null}>("/api/integrations/snaptrade/snapshot").catch(()=>({snapshot:null})),
-    orchestratorFetch<{result:Scan|null}>("/api/investing/scan/latest").catch(()=>({result:null}))
+    orchestratorFetch<{result:Scan|null}>("/api/investing/scan/latest").catch(()=>({result:null})),
+    orchestratorFetch<{runs:BacktestRun[]}>("/api/investing/backtests").catch(()=>({runs:[]}))
    ]);
-   setStatus(s);setUserId(me.userId);setSnapshot(saved.snapshot);setScan(latest.result);setMessage("Cloud status loaded.");
+   setStatus(s);setUserId(me.userId);setSnapshot(saved.snapshot);setScan(latest.result);setBacktests(history.runs??[]);setMessage("Cloud status loaded.");
   }catch{setMessage("Could not load integration status. Sign in and check the backend URL.");}
  }
  useEffect(()=>{void load();const q=new URLSearchParams(window.location.search);if(q.get("brokerage")==="connected"){void syncAfterReturn();}},[]);
@@ -37,6 +44,20 @@ export default function Integrations(){
   setBusy("sync");setMessage("");
   try{const r=await orchestratorFetch<{snapshot:Snapshot}>("/api/integrations/snaptrade/sync",{method:"POST",body:"{}"});setSnapshot(r.snapshot);setMessage("SnapTrade provider sync succeeded and was saved to Orchestrator cloud storage.");}
   catch(e){setMessage(e instanceof Error?e.message:"SnapTrade sync failed.");}
+  finally{setBusy("");}
+ }
+
+ async function previewHistory(){
+  setBusy("preview");setMessage("");setPreview(null);
+  try{const r=await orchestratorFetch<Preview>("/api/investing/backtests/preview",{method:"POST",body:JSON.stringify({symbol:backtestSymbol,lookbackYears:Number(lookbackYears)})});setPreview(r);setMessage("ValuEdge preview ready. Review the dates, data coverage, costs and exact rules before running.");}
+  catch(e){setMessage(e instanceof Error?e.message:"Backtest preview failed.");}
+  finally{setBusy("");}
+ }
+ async function runHistory(){
+  if(!preview)return;
+  setBusy("backtest");setMessage("");
+  try{await orchestratorFetch("/api/investing/backtests/run",{method:"POST",body:JSON.stringify({previewId:preview.previewId})});const h=await orchestratorFetch<{runs:BacktestRun[]}>("/api/investing/backtests");setBacktests(h.runs??[]);setMessage("ValuEdge historical backtest completed and saved to Orchestrator cloud.");}
+  catch(e){setMessage(e instanceof Error?e.message:"Backtest run failed.");}
   finally{setBusy("");}
  }
  async function runScan(){
@@ -90,7 +111,13 @@ export default function Integrations(){
   </section>
   <section className="panel">
    <h2>Historical strategy testing</h2>
-   <p>ValuEdge provides a separate Research Lab for daily long-only strategy backtests, including comparison with buy-and-hold, drawdowns, trading-cost stress and source coverage. Its research connector does not place brokerage orders. The app's Research Lab OAuth and preview/run workflow still need to be connected before those saved tests can be run here.</p>
+   <p>ValuEdge Research Lab tests a daily long-only moving-average strategy with next-session execution, trading costs, drawdown and buy-and-hold comparison. The default test uses 25% allocation and $1,000 USD simulated starting cash. Historical results do not predict future returns. A separate ValuEdge OAuth grant may be required for Orchestrator.</p>
+   <label>Listing ticker <input value={backtestSymbol} onChange={e=>setBacktestSymbol(e.target.value.toUpperCase())}/></label>
+   <label>History window <select value={lookbackYears} onChange={e=>setLookbackYears(e.target.value)}><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
+   <p><button disabled={busy!==""} onClick={()=>void previewHistory()}>{busy==="preview"?"Preparing preview…":"Preview historical test"}</button> <button disabled={busy!==""||!preview} onClick={()=>void runHistory()}>{busy==="backtest"?"Running test…":"Run reviewed backtest"}</button></p>
+   {preview&&<><h3>Review preview · {preview.symbol} · {preview.lookbackYears} years</h3><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(preview.preview,null,2)}</pre></>}
+   <h3>Saved Orchestrator backtests</h3>
+   {backtests.length?backtests.map(run=><article key={run.id} style={{borderTop:"1px solid #34405a",paddingTop:10,marginTop:10}}><p>{new Date(run.created_at).toLocaleString()}</p><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(run.result,null,2)}</pre></article>):<p>No saved ValuEdge backtests yet.</p>}
   </section>
   <p><button onClick={()=>void load()} disabled={busy!==""}>Reload integration status</button></p>
  </main>;
