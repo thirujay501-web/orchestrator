@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Hero = { x:number; y:number; hp:number; stamina:number; xp:number; level:number; potions:number; facing:number; attack:number; dodge:number; parry:number; block:boolean; invuln:number; };
-type Foe = { x:number; hp:number; maxHp:number; phase:number; telegraph:number; cooldown:number; stunned:number; };
+type Foe = { x:number; y:number; hp:number; maxHp:number; phase:number; telegraph:number; cooldown:number; stunned:number; };
 type Hud = { hp:number; stamina:number; xp:number; level:number; potions:number; foeHp:number; foeMax:number; foeName:string; message:string; kills:number; won:boolean; lost:boolean; };
 const W=960,H=480, FLOOR=390;
 const initialHud:Hud={hp:100,stamina:100,xp:0,level:1,potions:3,foeHp:180,foeMax:180,foeName:"Ashen Warden",message:"A sealed gate stirs in the old forest…",kills:0,won:false,lost:false};
@@ -11,7 +11,7 @@ const initialHud:Hud={hp:100,stamina:100,xp:0,level:1,potions:3,foeHp:180,foeMax
 export default function GameStudio(){
   const canvas=useRef<HTMLCanvasElement>(null);
   const hero=useRef<Hero>({x:210,y:FLOOR,hp:100,stamina:100,xp:0,level:1,potions:3,facing:1,attack:0,dodge:0,parry:0,block:false,invuln:0});
-  const foe=useRef<Foe>({x:700,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0});
+  const foe=useRef<Foe>({x:700,y:FLOOR,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0});
   const keys=useRef(new Set<string>());
   const pressed=useRef(new Set<string>());
   const [hud,setHud]=useState<Hud>(initialHud);
@@ -21,7 +21,7 @@ export default function GameStudio(){
   
   const trigger=useCallback((key:string)=>{keys.current.add(key);pressed.current.add(key);},[]);
   const release=useCallback((key:string)=>{keys.current.delete(key);},[]);
-  const restart=useCallback(()=>{hero.current={x:210,y:FLOOR,hp:100,stamina:100,xp:0,level:1,potions:3,facing:1,attack:0,dodge:0,parry:0,block:false,invuln:0};foe.current={x:700,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0};keys.current.clear();pressed.current.clear();setHud(initialHud);setPaused(false);},[]);
+  const restart=useCallback(()=>{hero.current={x:210,y:FLOOR,hp:100,stamina:100,xp:0,level:1,potions:3,facing:1,attack:0,dodge:0,parry:0,block:false,invuln:0};foe.current={x:700,y:FLOOR,hp:180,maxHp:180,phase:0,telegraph:1.4,cooldown:1.1,stunned:0};keys.current.clear();pressed.current.clear();setHud(initialHud);setPaused(false);},[]);
   useEffect(()=>{
     const down=(e:KeyboardEvent)=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();if(!e.repeat){keys.current.add(k);pressed.current.add(k);}if(k==="escape")setPaused(v=>!v);};
     const up=(e:KeyboardEvent)=>{keys.current.delete(e.key.toLowerCase());};
