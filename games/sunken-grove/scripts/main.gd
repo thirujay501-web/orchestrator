@@ -909,20 +909,19 @@ func _apply_character_save(data: Dictionary) -> void:
 func _save_local_character() -> void:
 	if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
 		return
+	if multiplayer.multiplayer_peer != null and multiplayer.is_server():
+		for raw_peer in avatars.keys():
+			_save_peer_character(int(raw_peer))
+		return
 	if CloudSave.user_id.is_empty():
 		return
-	var local_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var local_id := 1
 	if not avatars.has(local_id):
 		return
 	var avatar: GrovePlayer = avatars[local_id]
 	var xp := int(player_xp.get(local_id, 0))
 	CloudSave.save_character("Wanderer", clampi(int(xp / 100) + 1, 1, 1000), xp, int(player_health.get(local_id, 100)), avatar.global_position, int(player_kills.get(local_id, 0)))
 	CloudSave.save_inventory(inventory_by_peer.get(local_id, {}), equipment_by_peer.get(local_id, {}), int(gold_by_peer.get(local_id, 100)), str(class_by_peer.get(local_id, "warrior")))
-	if multiplayer.multiplayer_peer != null and multiplayer.is_server():
-		for raw_peer in avatars.keys():
-			var peer_id := int(raw_peer)
-			if peer_id != 1:
-				_save_peer_character(peer_id)
 
 func _apply_selected_class() -> void:
 	if class_select == null:
