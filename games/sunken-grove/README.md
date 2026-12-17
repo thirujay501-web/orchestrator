@@ -42,7 +42,7 @@ Fifteen original playable class paths are implemented, based on the breadth of b
 Each class has four original abilities, a resource pool, role tuning, movement traits and a distinct visual tint. This is an original adaptation of class-role variety, not a reproduction of DragonFable's exact skill data or balance.
 ## Current playable world
 
-- **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower.
+- **Sunken Grove:** forest hub, Wayfarer's Shrine, Mossfall Outpost and Old Watchtower, now with the Old Rootbridge creek crossing, the Mossen Circle standing stones, the Hollowheart ancient tree and the Overgrown Waystation ruins.
 - **Mossfall settlement:** five greybox buildings, a campfire, Elder Mara, Scout Ilyra and Tovin the Smith. NPC interactions unlock class paths and provide vendor/crafting access.
 - **Drowned Hollow:** sealed cave entrance that unlocks after the three-guardian shrine turn-in, enclosed Sunken Court boss arena, collision-backed perimeter walls and pillars, rune-lit corners, a separated player entry point and the Hollow Regent boss. Defeating the Regent completes Chapter I.
 - **Emberfall Highlands:** a connected volcanic shelf with solid basalt ridges, scorched crystal shards, emissive lava seams, glowing vents and the Cinderwatch ruins. Cinderfang and Basalt Brute patrol the region; the Blight Warden event uses its outer shelf.
