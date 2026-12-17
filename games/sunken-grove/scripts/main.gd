@@ -339,7 +339,7 @@ func _simulate_enemies(delta: float) -> void:
 				else:
 					rpc_id(closest_peer, "receive_hint", message)
 					rpc_id(closest_peer, "receive_health", hp)
-						_save_peer_character(closest_peer)
+				_save_peer_character(closest_peer)
 				if hp <= 0:
 					player_health[closest_peer] = 100
 					target.global_position = Vector3(0, 0.1, 8)
