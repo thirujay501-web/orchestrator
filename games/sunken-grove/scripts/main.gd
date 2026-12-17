@@ -3,17 +3,26 @@ extends Node3D
 const PORT := 2456
 const MAX_PLAYERS := 8
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
-const WORLD_HALF_SIZE := 120.0
+const WORLD_HALF_SIZE := 180.0
+const ENEMY_MAX_HEALTH := 3
+const QUEST_KILLS := 3
 
 var avatars: Dictionary = {}
 var pending_inputs: Dictionary = {}
+var enemies: Dictionary = {}
+var attack_cooldowns: Dictionary = {}
+var player_xp: Dictionary = {}
+var player_kills: Dictionary = {}
 var snapshot_clock := 0.0
 var world_clock := 0.0
+var enemy_clock := 0.0
 var status_label: Label
 var address_input: LineEdit
 var lobby_panel: PanelContainer
-var world_label: Label
-var interact_message: Label
+var quest_label: Label
+var hint_label: Label
+var quest_active := false
+var quest_complete := false
 
 func _ready() -> void:
 	_build_world()
@@ -23,12 +32,12 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
-	_spawn_avatar(1)
 	_set_status("Offline · host a session or join a friend's address")
+	_update_quest_ui()
 
 func _physics_process(delta: float) -> void:
 	world_clock += delta
-	_update_world_lighting(delta)
+	_update_world_lighting()
 	if multiplayer.multiplayer_peer == null:
 		return
 	if multiplayer.is_server():
@@ -39,6 +48,10 @@ func _physics_process(delta: float) -> void:
 			if peer_id == 1:
 				command = _read_local_input()
 			avatar.simulate(command.get("axis", Vector2.ZERO), command.get("jump", false), command.get("sprint", false), delta)
+		enemy_clock += delta
+		if enemy_clock >= 0.1:
+			enemy_clock = 0.0
+			_broadcast_enemy_state()
 		snapshot_clock += delta
 		if snapshot_clock >= 0.05:
 			snapshot_clock = 0.0
@@ -61,6 +74,17 @@ func _physics_process(delta: float) -> void:
 			if peer_id != local_id:
 				(avatars[peer_id] as GrovePlayer).interpolate_remote(delta)
 
+	if Input.is_action_just_pressed("attack"):
+		if multiplayer.is_server():
+			_server_attack(1)
+		else:
+			rpc_id(1, "request_attack")
+	if Input.is_action_just_pressed("interact"):
+		if multiplayer.is_server():
+			_server_interact(1)
+		else:
+			rpc_id(1, "request_interact")
+
 func _read_local_input() -> Dictionary:
 	return {
 		"axis": Input.get_vector("move_left", "move_right", "move_forward", "move_back"),
@@ -75,8 +99,10 @@ func host_session() -> void:
 		_set_status("Could not host. ENet error: %s" % error)
 		return
 	multiplayer.multiplayer_peer = enet
+	_spawn_avatar(1)
+	_start_server_world()
 	lobby_panel.hide()
-	_set_status("Hosting · port %d · share your public IP with friends" % PORT)
+	_set_status("Hosting · UDP %d · share your reachable IP" % PORT)
 
 func join_session() -> void:
 	var host_address := address_input.text.strip_edges()
@@ -98,7 +124,7 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
 	multiplayer.multiplayer_peer = null
-	_set_status("Connection failed · check the host address, port and firewall")
+	_set_status("Connection failed · check host address, port and firewall")
 
 func _on_server_disconnected() -> void:
 	_set_status("Host disconnected · session ended")
@@ -114,12 +140,16 @@ func _on_peer_connected(peer_id: int) -> void:
 		rpc_id(peer_id, "spawn_avatar", int(existing_id))
 	_spawn_avatar(peer_id)
 	rpc("spawn_avatar", peer_id)
+	_send_enemy_roster(peer_id)
 	_set_status("Player %d joined · %d / %d connected" % [peer_id, avatars.size(), MAX_PLAYERS])
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	_remove_avatar(peer_id)
 	if multiplayer.is_server():
 		rpc("despawn_avatar", peer_id)
+		attack_cooldowns.erase(peer_id)
+		player_xp.erase(peer_id)
+		player_kills.erase(peer_id)
 		_set_status("Player left · %d connected" % avatars.size())
 
 func _spawn_avatar(peer_id: int) -> void:
@@ -133,6 +163,8 @@ func _spawn_avatar(peer_id: int) -> void:
 	avatar.configure_local(peer_id == multiplayer.get_unique_id())
 	avatars[peer_id] = avatar
 	pending_inputs[peer_id] = {"axis": Vector2.ZERO, "jump": false, "sprint": false}
+	player_xp[peer_id] = 0
+	player_kills[peer_id] = 0
 
 func _remove_avatar(peer_id: int) -> void:
 	if avatars.has(peer_id):
@@ -141,6 +173,145 @@ func _remove_avatar(peer_id: int) -> void:
 		avatars.erase(peer_id)
 	pending_inputs.erase(peer_id)
 
+func _start_server_world() -> void:
+	if enemies.is_empty():
+		_spawn_enemy(101, "Grove Stalker", Vector3(8, 0, -8), 3)
+		_spawn_enemy(102, "Mossfang", Vector3(-14, 0, -20), 3)
+		_spawn_enemy(103, "Hollow Sentinel", Vector3(24, 0, -32), 5)
+	quest_active = true
+	quest_complete = false
+	_update_quest_ui()
+
+func _spawn_enemy(enemy_id: int, enemy_name: String, at: Vector3, health: int) -> void:
+	var root := Node3D.new()
+	root.name = "Enemy_%d" % enemy_id
+	root.position = at
+	var body := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.65
+	mesh.height = 2.1
+	body.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.45, 0.19, 0.16) if enemy_id != 103 else Color(0.34, 0.28, 0.48)
+	material.roughness = 0.78
+	body.material_override = material
+	body.position.y = 1.05
+	root.add_child(body)
+	var marker := Label3D.new()
+	marker.text = "%s · %d HP" % [enemy_name, health]
+	marker.position.y = 2.5
+	marker.font_size = 20
+	marker.modulate = Color(0.96, 0.76, 0.62)
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.no_depth_test = true
+	root.add_child(marker)
+	add_child(root)
+	enemies[enemy_id] = {"node": root, "name": enemy_name, "hp": health, "max_hp": health, "marker": marker, "respawn": 0.0}
+
+func _server_attack(peer_id: int) -> void:
+	if not multiplayer.is_server() or not avatars.has(peer_id):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(attack_cooldowns.get(peer_id, 0.0)) < 0.65:
+		return
+	attack_cooldowns[peer_id] = now
+	var attacker: GrovePlayer = avatars[peer_id]
+	var best_id := -1
+	var best_distance := 3.8
+	for raw_id in enemies.keys():
+		var enemy_id := int(raw_id)
+		var enemy: Dictionary = enemies[enemy_id]
+		if int(enemy.hp) <= 0:
+			continue
+		var target: Node3D = enemy.node
+		var offset: Vector3 = target.global_position - attacker.global_position
+		var distance := offset.length()
+		if distance > best_distance:
+			continue
+		var facing := Vector3(sin(attacker.rotation.y), 0.0, cos(attacker.rotation.y))
+		if distance > 0.01 and facing.dot(offset.normalized()) < 0.15:
+			continue
+		best_distance = distance
+		best_id = enemy_id
+	if best_id == -1:
+		_send_hint(peer_id, "No enemy in range · move closer and face your target")
+		return
+	var enemy: Dictionary = enemies[best_id]
+	enemy.hp = max(0, int(enemy.hp) - 1)
+	enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+	enemies[best_id] = enemy
+	if int(enemy.hp) == 0:
+		enemy.node.queue_free()
+		enemy.respawn = 18.0
+		enemies[best_id] = enemy
+		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + (50 if best_id == 103 else 25)
+		player_kills[peer_id] = int(player_kills.get(peer_id, 0)) + 1
+		_send_hint(peer_id, "%s defeated · +%d XP" % [enemy.name, 50 if best_id == 103 else 25])
+		if int(player_kills[peer_id]) >= QUEST_KILLS:
+			quest_complete = true
+			_send_hint(peer_id, "Quest complete: clear the grove · return to the shrine")
+		rpc("enemy_defeated", best_id)
+	rpc("enemy_health_changed", best_id, int(enemy.hp), int(enemy.max_hp))
+	_update_quest_ui()
+
+func _server_interact(peer_id: int) -> void:
+	if not multiplayer.is_server() or not avatars.has(peer_id):
+		return
+	var avatar: GrovePlayer = avatars[peer_id]
+	if avatar.global_position.distance_to(Vector3(0, 0, -18)) > 7.0:
+		_send_hint(peer_id, "Find the Wayfarer's Shrine to turn in your quest")
+		return
+	if quest_complete:
+		player_xp[peer_id] = int(player_xp.get(peer_id, 0)) + 100
+		player_kills[peer_id] = 0
+		quest_complete = false
+		_send_hint(peer_id, "Shrine blessing received · +100 bonus XP · the grove stirs again")
+	else:
+		_send_hint(peer_id, "Quest: defeat the three corrupted guardians, then return here")
+	_update_quest_ui()
+
+func _broadcast_enemy_state() -> void:
+	var state: Array = []
+	for raw_id in enemies.keys():
+		var enemy_id := int(raw_id)
+		var enemy: Dictionary = enemies[enemy_id]
+		if int(enemy.hp) <= 0:
+			enemy.respawn = max(0.0, float(enemy.respawn) - 0.1)
+			if enemy.respawn <= 0.0:
+				enemy.hp = int(enemy.max_hp)
+				enemy.node.visible = true
+				enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+				enemies[enemy_id] = enemy
+				rpc("enemy_respawned", enemy_id, int(enemy.hp))
+		state.append({"id": enemy_id, "hp": int(enemy.hp), "max": int(enemy.max_hp)})
+	rpc("enemy_state", state)
+
+func _send_enemy_roster(peer_id: int) -> void:
+	var state: Array = []
+	for raw_id in enemies.keys():
+		var enemy_id := int(raw_id)
+		var enemy: Dictionary = enemies[enemy_id]
+		state.append({"id": enemy_id, "name": enemy.name, "hp": int(enemy.hp), "max": int(enemy.max_hp), "p": enemy.node.position})
+	rpc_id(peer_id, "receive_enemy_roster", state)
+
+func _send_hint(peer_id: int, message: String) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		_set_hint(message)
+	else:
+		rpc_id(peer_id, "receive_hint", message)
+
+func _set_hint(message: String) -> void:
+	if is_instance_valid(hint_label):
+		hint_label.text = message
+
+func _update_quest_ui() -> void:
+	if not is_instance_valid(quest_label):
+		return
+	if quest_complete:
+		quest_label.text = "QUEST COMPLETE · Return to the Wayfarer's Shrine [E]"
+	else:
+		quest_label.text = "QUEST · Clear the corrupted grove · %d / %d" % [min(QUEST_KILLS, int(player_kills.get(multiplayer.get_unique_id(), 0))), QUEST_KILLS]
+
 @rpc("any_peer", "call_remote", "reliable")
 func request_roster() -> void:
 	if not multiplayer.is_server():
@@ -148,6 +319,7 @@ func request_roster() -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	for raw_id in avatars.keys():
 		rpc_id(sender, "spawn_avatar", int(raw_id))
+	_send_enemy_roster(sender)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func submit_input(axis: Vector2, wants_jump: bool, wants_sprint: bool) -> void:
@@ -156,8 +328,17 @@ func submit_input(axis: Vector2, wants_jump: bool, wants_sprint: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if not avatars.has(sender):
 		return
-	var safe_axis := axis.limit_length(1.0)
-	pending_inputs[sender] = {"axis": safe_axis, "jump": wants_jump, "sprint": wants_sprint}
+	pending_inputs[sender] = {"axis": axis.limit_length(1.0), "jump": wants_jump, "sprint": wants_sprint}
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_attack() -> void:
+	if multiplayer.is_server():
+		_server_attack(multiplayer.get_remote_sender_id())
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_interact() -> void:
+	if multiplayer.is_server():
+		_server_interact(multiplayer.get_remote_sender_id())
 
 @rpc("authority", "call_remote", "reliable")
 func spawn_avatar(peer_id: int) -> void:
@@ -173,8 +354,59 @@ func receive_snapshot(snapshot: Array) -> void:
 		var peer_id: int = entry.get("id", -1)
 		if peer_id == multiplayer.get_unique_id() or not avatars.has(peer_id):
 			continue
-		var avatar: GrovePlayer = avatars[peer_id]
-		avatar.set_remote_target(entry.get("p", Vector3.ZERO), entry.get("r", 0.0))
+		(avatars[peer_id] as GrovePlayer).set_remote_target(entry.get("p", Vector3.ZERO), entry.get("r", 0.0))
+
+@rpc("authority", "call_remote", "reliable")
+func receive_enemy_roster(state: Array) -> void:
+	for entry in state:
+		var enemy_id: int = entry.id
+		if not enemies.has(enemy_id):
+			_spawn_enemy(enemy_id, entry.name, entry.p, int(entry.max))
+		var enemy: Dictionary = enemies[enemy_id]
+		enemy.hp = int(entry.hp)
+		enemy.node.visible = enemy.hp > 0
+		enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+		enemies[enemy_id] = enemy
+
+@rpc("authority", "call_remote", "unreliable")
+func enemy_state(state: Array) -> void:
+	for entry in state:
+		var enemy_id: int = entry.id
+		if enemies.has(enemy_id):
+			var enemy: Dictionary = enemies[enemy_id]
+			enemy.hp = int(entry.hp)
+			enemy.marker.text = "%s · %d HP" % [enemy.name, enemy.hp]
+			enemy.node.visible = enemy.hp > 0
+			enemies[enemy_id] = enemy
+
+@rpc("authority", "call_remote", "reliable")
+func enemy_health_changed(enemy_id: int, hp: int, max_hp: int) -> void:
+	if enemies.has(enemy_id):
+		var enemy: Dictionary = enemies[enemy_id]
+		enemy.hp = hp
+		enemy.marker.text = "%s · %d HP" % [enemy.name, hp]
+		enemies[enemy_id] = enemy
+
+@rpc("authority", "call_remote", "reliable")
+func enemy_defeated(enemy_id: int) -> void:
+	if enemies.has(enemy_id):
+		var enemy: Dictionary = enemies[enemy_id]
+		enemy.hp = 0
+		enemy.node.visible = false
+		enemies[enemy_id] = enemy
+
+@rpc("authority", "call_remote", "reliable")
+func enemy_respawned(enemy_id: int, hp: int) -> void:
+	if enemies.has(enemy_id):
+		var enemy: Dictionary = enemies[enemy_id]
+		enemy.hp = hp
+		enemy.node.visible = true
+		enemy.marker.text = "%s · %d HP" % [enemy.name, hp]
+		enemies[enemy_id] = enemy
+
+@rpc("authority", "call_remote", "reliable")
+func receive_hint(message: String) -> void:
+	_set_hint(message)
 
 func _build_world() -> void:
 	var environment := WorldEnvironment.new()
@@ -197,13 +429,12 @@ func _build_world() -> void:
 	env.fog_density = 0.006
 	environment.environment = env
 	add_child(environment)
-
 	var sun := DirectionalLight3D.new()
+	sun.name = "DirectionalLight3D"
 	sun.rotation_degrees = Vector3(-48, -28, 0)
 	sun.light_energy = 1.15
 	sun.shadow_enabled = true
 	add_child(sun)
-
 	var floor_body := StaticBody3D.new()
 	floor_body.name = "ForestFloor"
 	var floor_mesh := MeshInstance3D.new()
@@ -223,7 +454,6 @@ func _build_world() -> void:
 	floor_body.add_child(ground_shape)
 	floor_body.position.y = -0.5
 	add_child(floor_body)
-
 	_add_landmark(Vector3(0, 0, -18), "Wayfarer's Shrine", Color(0.55, 0.65, 0.62), Vector3(2.0, 3.2, 2.0))
 	_add_landmark(Vector3(30, 0, 24), "Mossfall Outpost", Color(0.55, 0.39, 0.25), Vector3(5.0, 2.6, 4.0))
 	_add_landmark(Vector3(-36, 0, -42), "The Old Watchtower", Color(0.38, 0.46, 0.53), Vector3(3.0, 7.0, 3.0))
@@ -236,7 +466,7 @@ func _build_world() -> void:
 func _add_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 271828
-	for index in range(110):
+	for index in range(190):
 		var x := rng.randf_range(-WORLD_HALF_SIZE + 8, WORLD_HALF_SIZE - 8)
 		var z := rng.randf_range(-WORLD_HALF_SIZE + 8, WORLD_HALF_SIZE - 8)
 		if Vector2(x, z).length() < 15.0:
@@ -294,7 +524,7 @@ func _add_label(text_value: String, at: Vector3, font_size: int, tint: Color) ->
 	label.no_depth_test = true
 	add_child(label)
 
-func _update_world_lighting(delta: float) -> void:
+func _update_world_lighting() -> void:
 	var sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if sun:
 		sun.rotation_degrees.x = -42.0 + sin(world_clock * 0.025) * 8.0
@@ -309,7 +539,7 @@ func _build_lobby() -> void:
 	layer.add_child(root)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(24, 24)
-	panel.custom_minimum_size = Vector2(350, 0)
+	panel.custom_minimum_size = Vector2(360, 0)
 	root.add_child(panel)
 	lobby_panel = panel
 	var stack := VBoxContainer.new()
@@ -338,14 +568,21 @@ func _build_lobby() -> void:
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(status_label)
+	quest_label = Label.new()
+	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(quest_label)
+	hint_label = Label.new()
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(hint_label)
 	var controls := Label.new()
-	controls.text = "WASD move · Space jump · Shift sprint · E interact"
+	controls.text = "WASD move · Space jump · Shift sprint · F attack · E interact"
 	stack.add_child(controls)
 	var hint := Label.new()
-	hint.text = "Host must allow UDP port 2456. This prototype supports up to 8 peers."
+	hint.text = "Host allows UDP 2456 · up to 8 peers · test build only"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(hint)
 
 func _set_status(message: String) -> void:
 	if is_instance_valid(status_label):
 		status_label.text = message
+
