@@ -1,0 +1,68 @@
+import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "../../../../lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PRICE_ENV: Record<string, string> = {
+  starter: "STRIPE_PRICE_ID_STARTER",
+  growth: "STRIPE_PRICE_ID_GROWTH",
+  scale: "STRIPE_PRICE_ID_SCALE",
+};
+
+export async function POST(request: Request) {
+  const secret = process.env.STRIPE_SECRET_KEY;
+  if (!secret) return NextResponse.json({ error: "Stripe billing is not configured on the server." }, { status: 503 });
+  const supabase = await createSupabaseServerClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Sign in before starting checkout." }, { status: 401 });
+
+  const body = await request.json().catch(() => ({}));
+  const plan = typeof body.plan === "string" ? body.plan.toLowerCase() : "";
+  const envName = PRICE_ENV[plan];
+  if (!envName) return NextResponse.json({ error: "Choose a supported plan." }, { status: 400 });
+  const priceId = process.env[envName];
+  if (!priceId) return NextResponse.json({ error: `The ${plan} plan is not configured in Stripe yet.` }, { status: 503 });
+
+  const { data: workspace, error: workspaceError } = await supabase.from("workspaces")
+    .select("id").eq("owner_id", user.id).order("created_at", { ascending: true }).limit(1).maybeSingle();
+  if (workspaceError) return NextResponse.json({ error: workspaceError.message }, { status: 500 });
+  if (!workspace) return NextResponse.json({ error: "Your cloud workspace is not ready. Sign in and retry after workspace sync." }, { status: 409 });
+
+  const { data: current, error: billingError } = await supabase.from("billing_subscriptions")
+    .select("stripe_customer_id,status").eq("user_id", user.id).maybeSingle();
+  if (billingError) return NextResponse.json({ error: billingError.message }, { status: 500 });
+  if (current && ["active", "trialing", "past_due"].includes(current.status)) {
+    return NextResponse.json({ error: "An existing subscription was found. Use the billing portal to manage it instead of creating a duplicate." }, { status: 409 });
+  }
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+  const form = new URLSearchParams();
+  form.set("mode", "subscription");
+  form.set("line_items[0][price]", priceId);
+  form.set("line_items[0][quantity]", "1");
+  form.set("client_reference_id", user.id);
+  form.set("metadata[user_id]", user.id);
+  form.set("metadata[workspace_id]", workspace.id);
+  form.set("metadata[plan]", plan);
+  form.set("subscription_data[metadata][user_id]", user.id);
+  form.set("subscription_data[metadata][workspace_id]", workspace.id);
+  form.set("allow_promotion_codes", "true");
+  form.set("billing_address_collection", "auto");
+  form.set("success_url", `${siteUrl}/?billing=success&session_id={CHECKOUT_SESSION_ID}`);
+  form.set("cancel_url", `${siteUrl}/?billing=cancelled`);
+  if (current?.stripe_customer_id) form.set("customer", current.stripe_customer_id);
+  else if (user.email) form.set("customer_email", user.email);
+
+  const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: form,
+    cache: "no-store",
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || typeof result.url !== "string") {
+    return NextResponse.json({ error: result.error?.message || "Stripe could not create the checkout session." }, { status: response.status === 429 ? 429 : 502 });
+  }
+  return NextResponse.json({ url: result.url }, { headers: { "Cache-Control": "no-store" } });
+}
