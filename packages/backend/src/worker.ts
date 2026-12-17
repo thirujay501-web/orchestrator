@@ -237,6 +237,8 @@ app.post("/api/investing/backtests/run",async c=>{
   const rows=await sql`SELECT id,symbol,config,strategy,preview_fingerprint,request_id,expires_at FROM valuedge_backtest_previews WHERE id=${previewId} AND user_id=${userId} LIMIT 1`;
   const p=rows[0];if(!p)return c.json({error:"Backtest preview not found"},404);
   if(new Date(p.expires_at).getTime()<Date.now())return c.json({error:"Backtest preview expired. Create a fresh preview."},410);
+  const usage=await sql`SELECT count(*)::int AS count FROM valuedge_backtest_runs WHERE user_id=${userId} AND created_at>now()-interval '1 hour'`;
+  if(Number(usage[0]?.count??0)>=8)return c.json({error:"ValuEdge Research Lab allows up to 8 backtest runs per hour on the connected plan. Try again later."},429);
   const accessToken=await getValuEdgeAccessToken(c.env,sql,userId,"trading");
   const result=await runValuEdgeBacktest(c.env,{symbol:p.symbol,config:p.config,strategy:p.strategy,previewFingerprint:p.preview_fingerprint,requestId:p.request_id},accessToken);
   const saved=await sql`INSERT INTO valuedge_backtest_runs(user_id,preview_id,request_id,result) VALUES(${userId},${previewId},${p.request_id},${JSON.stringify(result)}::jsonb) ON CONFLICT(request_id) DO UPDATE SET result=EXCLUDED.result RETURNING id,result,created_at`;
