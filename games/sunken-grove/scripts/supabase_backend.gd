@@ -16,8 +16,13 @@ var user_id := ""
 var _character_id := ""
 var _display_name := "Wanderer"
 var _pending_character: Dictionary = {}
+var refresh_timer: Timer
 
 func _ready() -> void:
+	refresh_timer = Timer.new()
+	refresh_timer.one_shot = true
+	refresh_timer.timeout.connect(_refresh_access_token)
+	add_child(refresh_timer)
 	_restore_session()
 
 func sign_up(email: String, password: String) -> void:
@@ -62,6 +67,14 @@ func save_character(name: String, level: int, total_xp: int, health: int, positi
 	_send("rest/v1/rpg_characters?on_conflict=user_id", HTTPClient.METHOD_POST, payload, true, "save_character", ["Prefer: resolution=merge-duplicates,return=representation"])
 	var quest_payload := {"user_id": user_id, "quest_key": "clear_the_grove", "status": "complete" if kills >= 3 else "active", "progress": {"kills": clampi(kills, 0, 3)}}
 	_send("rest/v1/rpg_quest_progress?on_conflict=user_id,quest_key", HTTPClient.METHOD_POST, quest_payload, true, "save_quest", ["Prefer: resolution=merge-duplicates,return=minimal"])
+
+func _refresh_access_token() -> void:
+	if not refresh_token.is_empty():
+		_send("auth/v1/token?grant_type=refresh_token", HTTPClient.METHOD_POST, {"refresh_token": refresh_token}, false, "refresh")
+
+func _schedule_refresh(expires_in: int) -> void:
+	if is_instance_valid(refresh_timer):
+		refresh_timer.start(float(maxi(60, expires_in - 120)))
 
 func _restore_session() -> void:
 	var config := ConfigFile.new()
@@ -159,7 +172,7 @@ func _on_request_completed(result: int, response_code: int, body: PackedByteArra
 
 func _accept_session(data: Dictionary) -> void:
 	access_token = str(data.get("access_token", ""))
-	refresh_token = str(data.get("refresh_token", ""))
+	refresh_token = str(data.get("refresh_token", refresh_token))
 	var user: Dictionary = data.get("user", {})
 	user_id = str(user.get("id", ""))
 	if access_token.is_empty() or user_id.is_empty():
@@ -168,6 +181,7 @@ func _accept_session(data: Dictionary) -> void:
 	var config := ConfigFile.new()
 	config.set_value("auth", "refresh_token", refresh_token)
 	config.save(SESSION_PATH)
+	_schedule_refresh(int(data.get("expires_in", 3600)))
 	auth_status_changed.emit(true, "Signed in · cloud character sync enabled.")
 	load_character()
 
@@ -193,6 +207,8 @@ func _create_default_character() -> void:
 	_send("rest/v1/rpg_characters", HTTPClient.METHOD_POST, payload, true, "create_character", ["Prefer: return=representation"])
 
 func _clear_session() -> void:
+	if is_instance_valid(refresh_timer):
+		refresh_timer.stop()
 	access_token = ""
 	refresh_token = ""
 	user_id = ""
