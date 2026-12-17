@@ -13,7 +13,7 @@ function clientId(env:Env){return env.VALUEDGE_OAUTH_CLIENT_ID||DEFAULT_CLIENT_I
 function redirectUri(_env:Env){return new URL("/integrations/valuedge/callback",DEFAULT_APP_URL).toString()}
 async function encryptionKey(env:Env){
  if(!env.VALUEDGE_TOKEN_ENCRYPTION_KEY)throw new Error("Set VALUEDGE_TOKEN_ENCRYPTION_KEY as a 32-byte base64 Cloudflare Worker secret.");
- const bytes=fromBase64(env.VALUEDGE_TOKEN_ENCRYPTION_KEY);
+ const bytes=fromBase64(env.VALUEDGE_TOKEN_ENCRYPTION_KEY.trim());
  if(bytes.length!==32)throw new Error("VALUEDGE_TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes.");
  return crypto.subtle.importKey("raw",bytes,{name:"AES-GCM"},false,["encrypt","decrypt"]);
 }
@@ -38,6 +38,7 @@ async function postToken(form:URLSearchParams){
 
 export async function startValuEdgeOAuth(env:Env,sql:any,userId:string){
  await encryptionKey(env);
+ await sql`DELETE FROM valuedge_oauth_states WHERE expires_at<now()`;
  const state=base64url(crypto.getRandomValues(new Uint8Array(32)));
  const verifier=base64url(crypto.getRandomValues(new Uint8Array(64)));
  const challenge=base64url(await sha256(verifier));
@@ -67,7 +68,7 @@ export async function completeValuEdgeOAuth(env:Env,sql:any,code:string,state:st
   code_verifier:verifier,resource:RESOURCE
  });
  const token=await postToken(form);
- if(typeof token.access_token!=="string"||typeof token.expires_in!=="number")throw new Error("ValuEdge did not return a usable access token.");
+ if(typeof token.access_token!=="string"||typeof token.refresh_token!=="string"||typeof token.expires_in!=="number")throw new Error("ValuEdge did not return an access token and refresh token. Reconnect with offline access enabled.");
  const accessCipher=await encrypt(env,token.access_token);
  const refreshCipher=typeof token.refresh_token==="string"?await encrypt(env,token.refresh_token):null;
  const expiresAt=new Date(Date.now()+Math.max(60,token.expires_in-60)*1000).toISOString();
