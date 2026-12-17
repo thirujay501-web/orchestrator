@@ -10,8 +10,10 @@ const SUPABASE_KEY := "sb_publishable_xheHOvcw6FPNNsOIdZYdOQ_Zrte06BO"
 var sessions: Dictionary = {}
 
 func verify_peer(peer_id: int, token: String) -> void:
-	if peer_id <= 1 or token.length() < 100 or token.length() > 8192 or sessions.has(peer_id):
+	if peer_id <= 1 or token.length() < 100 or token.length() > 8192:
 		peer_auth_failed.emit(peer_id, "Invalid account session token.")
+		return
+	if sessions.has(peer_id) and str(sessions[peer_id].get("token", "")) == token:
 		return
 	var req := HTTPRequest.new()
 	req.timeout = 15.0
