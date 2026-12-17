@@ -184,6 +184,13 @@ export function useCloudSync(initialStore: Store) {
     }
   }, [supabase, email]);
 
+  const getAccessToken = useCallback(async () => {
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getSession();
+    if (error) { setMessage(error.message); return null; }
+    return data.session?.access_token ?? null;
+  }, [supabase]);
+
   const signOut = useCallback(async () => {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -225,7 +232,7 @@ export function useCloudSync(initialStore: Store) {
 
   return {
     records, setRecords, user, email, setEmail, status, message,
-    cloudConfigured: Boolean(supabase), sendSignInLink, signOut,
+    cloudConfigured: Boolean(supabase), sendSignInLink, signOut, getAccessToken,
     addRecord, removeRecord, updateStatus,
   };
 }
