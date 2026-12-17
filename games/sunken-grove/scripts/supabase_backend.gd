@@ -86,7 +86,11 @@ func _send(path: String, method: int, payload: Variant, authenticated: bool, act
 	var error := request_node.request(SUPABASE_URL + "/" + path, headers, method, body)
 	if error != OK:
 		request_node.queue_free()
-		save_status_changed.emit(false, "Could not start cloud request (%s)." % error)
+		var message := "Could not start cloud request (%s)." % error
+		if action.begins_with("save"):
+			save_status_changed.emit(false, message)
+		else:
+			auth_status_changed.emit(false, message)
 
 func _on_request_completed(result: int, response_code: int, body: PackedByteArray, request_node: HTTPRequest, action: String) -> void:
 	request_node.queue_free()
