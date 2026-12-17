@@ -145,7 +145,7 @@ export async function previewSnapTradeBuy(env:Env,input:{accountId:string;symbol
  const trade=impact.trade as JsonObject|undefined;
  const tradeId=typeof trade?.id==="string"?trade.id:"";
  const tradeSymbol=trade?.symbol as JsonObject|undefined;
- if(!tradeId||trade?.account!==input.accountId||trade?.action!=="BUY"||trade?.order_type!=="Limit"||Number(trade?.units)!==input.units||tradeSymbol?.universal_symbol_id!==input.symbolId)throw new Error("SnapTrade order-impact response did not match the requested cash buy order.");
+ if(!tradeId||trade?.account!==input.accountId||trade?.action!=="BUY"||trade?.order_type!=="Limit"||trade?.time_in_force!=="Day"||Number(trade?.units)!==input.units||Math.abs(Number(trade?.price)-input.limitPrice)>0.000001||tradeSymbol?.universal_symbol_id!==input.symbolId)throw new Error("SnapTrade order-impact response did not match the requested cash buy order.");
  const impacts=Array.isArray(impact.trade_impacts)?impact.trade_impacts as JsonObject[]:[];
  const matching=impacts.find(x=>x.currency===input.currency)||impacts[0];
  const commission=matching?.estimated_commission==null?NaN:Number(matching.estimated_commission),forexFees=matching?.forex_fees==null?0:Number(matching.forex_fees);
