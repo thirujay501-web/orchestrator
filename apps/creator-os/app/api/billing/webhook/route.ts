@@ -117,8 +117,12 @@ async function syncSubscription(admin: ReturnType<typeof createClient>, subscrip
   const validStatuses = ["incomplete", "incomplete_expired", "trialing", "active", "past_due", "canceled", "unpaid", "paused"];
   const status = validStatuses.includes(subscription.status) ? subscription.status : "incomplete";
 
-  if (!userId || !workspaceId || !validApps.includes(appKey) || !subscriptionId || !customerId) {
-    throw new Error("Subscription is missing required Orchestrator ownership metadata.");
+  // This Stripe account can contain subscriptions outside Orchestrator.
+  // Ignore those safely rather than making Stripe retry unrelated events forever.
+  if (!userId && !workspaceId && !appKey) return { skipped: true };
+  if (!userId || !workspaceId || !validApps.includes(appKey)) return { skipped: true };
+  if (!subscriptionId || !customerId) {
+    throw new Error("Orchestrator subscription is missing its Stripe identifiers.");
   }
 
   const workspace = await admin.from("workspaces")
