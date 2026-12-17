@@ -25,10 +25,21 @@ Controls: WASD move, Space jump, Shift sprint, F melee attack, E interact at the
 - Server-validated melee requests with range, facing and cooldown checks; clients cannot choose targets or submit damage values.
 - A shared-region quest loop: defeat the three guardians, return to the shrine, claim a bonus XP reward.
 - Server-owned XP/kill progress replicated to the relevant player, plus player vitality and shrine respawn.
+- Supabase email/password sign-up and sign-in in the lobby, refresh-token restoration, and authenticated cloud character records.
+- Character level/XP, health, world position and `clear_the_grove` quest kill progress are saved to the existing `rpg_characters` and `rpg_quest_progress` tables under per-user RLS.
+- Automatic save after progression changes and a 30-second host autosave interval; offline play remains available.
 
 ## Prototype boundaries
 
-This is an early playable multiplayer vertical slice. It still does **not** include persistent accounts/characters, matchmaking, NAT traversal, dedicated hosting, inventory/equipment, crafting, dialogue, voice/chat, hardened anti-cheat, moderation, production art/audio, or cloud saves. XP and quest progress currently last only for the active host session; they are not durable character saves. Internet sessions currently require a reachable host address and UDP port forwarding. Do not expose this test server publicly as a production service.
+This is an early playable multiplayer vertical slice. Account authentication and cloud saves are implemented for the listen-server host, but the flow has not yet been run inside Godot. Guest players can authenticate but their cloud character data is deliberately not applied or saved: a dedicated server must verify each guest JWT and load/save that player under their own identity. The current host still controls session gameplay and is not a production trust boundary. The game also lacks matchmaking, NAT traversal, dedicated hosting, inventory/equipment, crafting, dialogue, voice/chat, hardened anti-cheat, moderation, and production art/audio. Internet sessions require a reachable host address and UDP port forwarding. Do not expose this test server publicly as a production service.
+
+## Account and cloud-save setup
+
+- The game uses the project publishable key, which is safe for client use; no service-role or secret key is shipped.
+- Supabase Auth issues the user access token. The game stores only the refresh token in the local Godot `user://` config and refreshes the session on launch. A sign-out control is still to be added.
+- RLS on `rpg_characters` and `rpg_quest_progress` scopes rows to `auth.uid()`. The existing database schema and policies were checked before wiring the client.
+- Character saves are not yet protected against a modified host client. Do not attach tradable items, purchases, competitive rankings or real-money value to these fields until a dedicated authoritative server verifies sessions and owns progression writes.
+- Test account creation, email confirmation, sign-in, refresh, first-character creation, reload and save round-trip in a Godot 4.3+ runtime before calling this feature verified.
 
 ## Multiplayer security and next gates
 
