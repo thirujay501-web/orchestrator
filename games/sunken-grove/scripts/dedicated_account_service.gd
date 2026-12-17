@@ -80,7 +80,7 @@ func _request_peer(peer_id: int, path: String, method: int, payload: Variant, ac
 			"load_inventory":
 				var rows: Array = parsed if parsed is Array else []
 				var data: Dictionary = _pending_data.get(peer_id, {})
-				var inventory := {"items": {}, "equipment": {"weapon":"training_blade","armor":"trail_leathers"}, "gold":100, "class_id":"warrior", "story_flags":{}}
+				var inventory := {"items": {"moss_bark":0,"iron_shard":0,"healing_tonic":2}, "equipment": {"weapon":"training_blade","armor":"trail_leathers"}, "gold":100, "class_id":"warrior", "story_flags":{}}
 				for row in rows:
 					var item_key := str(row.get("item_key", ""))
 					if item_key == "wallet_equipment":
