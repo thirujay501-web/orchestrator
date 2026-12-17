@@ -12,6 +12,7 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
   const [keyword,setKeyword]=useState("");
   const [portfolio,setPortfolio]=useState<Portfolio|null>(null);
   const [saved,setSaved]=useState<string[]>([]);
+  const [stripeCheck,setStripeCheck]=useState<{ok:boolean;stripeStatus:number;keyMode:string;requestId:string|null}|null>(null);
 
   async function tokenOrThrow() {
     const token=await getAccessToken();
@@ -39,6 +40,18 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
       setPortfolio(data);
       setMessage("Loaded "+data.accountCount+" brokerage account(s) from SnapTrade.");
     } catch(e) {setMessage(e instanceof Error?e.message:"Portfolio refresh failed.");}
+    finally {setBusy("");}
+  }
+  async function verifyStripeMasterKey() {
+    setBusy("stripe");setMessage("");setStripeCheck(null);
+    try {
+      const token=await tokenOrThrow();
+      const response=await fetch("/api/billing/verify-master-key",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||"Stripe verification request failed (HTTP "+response.status+").");
+      setStripeCheck(data);
+      setMessage(data.ok?"Stripe master key authenticated successfully using a read-only balance request.":"Stripe authentication was not successful.");
+    } catch(e) {setMessage(e instanceof Error?e.message:"Stripe verification failed.");}
     finally {setBusy("");}
   }
   async function searchApollo(event:React.FormEvent<HTMLFormElement>) {
@@ -85,6 +98,16 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
         </article>)}
         <small>{portfolio.note}</small>
       </div>}
+    </div>
+    <div style={{height:1,background:"var(--border)"}}/>
+    <div>
+      <div className="eyebrow">STRIPE · READ ONLY</div>
+      <h2 style={{margin:"6px 0"}}>Verify Stripe master key</h2>
+      <p className="page-subtitle">Runs a server-side GET request to Stripe balance. No charges, payouts, or account changes. Only the response status, key mode, and request ID are shown.</p>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}>
+        <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void verifyStripeMasterKey()}>{busy==="stripe"?"Checking Stripe…":"Verify Stripe key"}</button>
+      </div>
+      {stripeCheck&&<p role="status" style={{marginTop:10}}>HTTP {stripeCheck.stripeStatus} · {stripeCheck.keyMode} · Request ID: {stripeCheck.requestId||"not supplied"}</p>}
     </div>
     <div style={{height:1,background:"var(--border)"}}/>
     <div>
