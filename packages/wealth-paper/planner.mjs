@@ -12,7 +12,10 @@ export function planPaperAllocation({ cash, holdings, targets, minTrade = 5 }) {
   // Buy only with available cash; never sell or borrow. Allocate to largest shortfall first.
   let remaining = cash;
   const orders = [];
-  const gaps = entries.map(([symbol,weight])=>({symbol,gap:Math.max(0,total*weight-(holdings[symbol]||0))}))
+  const gaps = entries.map(([symbol, weight]) => {
+    const current = Object.hasOwn(holdings, symbol) ? holdings[symbol] : 0;
+    return { symbol, gap: Math.max(0, total * weight - current) };
+  })
     .sort((a,b)=>b.gap-a.gap || a.symbol.localeCompare(b.symbol));
   for (const {symbol,gap} of gaps) {
     const amount = Math.floor(Math.min(gap,remaining)*100)/100;
