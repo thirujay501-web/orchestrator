@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {orchestratorFetch} from "@orchestrator/backend-client";
-type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:string|null;connectionCount:number;accountCount:number};valuedge:{server:string;oauthTokenConfigured:boolean;note:string}};
+type Status={snaptrade:{configured:boolean;ownerAuthorized:boolean;lastSyncedAt:string|null;connectionCount:number;accountCount:number};valuedge:{server:string;oauthTokenConfigured:boolean;lastScanAttemptAt:string|null;scheduledScanStatus:string;scheduledScanError:string|null;note:string}};
 type Position={symbol?:{symbol?:string;description?:string}|string;units?:number|string;price?:number|string;currency?:string;market_value?:{amount?:string;currency?:string};average_purchase_price?:number|string};
 type Account={account:{id:string;name:string|null;institutionName:string|null;currency:string|null;kind:string|null};balances:{net_value?:{amount?:string;currency?:string}|null;cash?:{amount?:string;currency?:string}[]|null;buying_power?:{amount?:string;currency?:string;basis?:string}[]|null;data_freshness?:{as_of?:string}};positions:Position[]};
 type Snapshot={provider:string;fetchedAt:string;connectionCount:number;accountCount:number;connections:{brokerageName?:string|null;disabled?:boolean|null}[];accounts:Account[];dataFreshness:string};
@@ -77,7 +77,7 @@ export default function Integrations(){
   </section>
   <section className="panel">
    <h2>ValuEdge market scanner</h2>
-   <p>ValuEdge MCP endpoint: <code>https://valuedge.app/mcp/market-data</code></p>
+   <p>ValuEdge MCP endpoint: <code>https://valuedge.app/mcp/market-data</code></p><p>Scheduled scan status: {status?.valuedge.scheduledScanStatus??"checking"} · Last attempt: {status?.valuedge.lastScanAttemptAt?new Date(status.valuedge.lastScanAttemptAt).toLocaleString():"Not run"} {status?.valuedge.scheduledScanError? " · "+status.valuedge.scheduledScanError:""}</p><p>Automatic scans are throttled to at most once per hour on weekdays during the broad North American market-session window. Manual scans are also available below.</p>
    <p>Orchestrator uses its own ValuEdge authorization. Your ChatGPT ValuEdge connection does not automatically authorize the deployed app. Public market tools may work without OAuth; account-protected tools need a separate ValuEdge OAuth grant.</p>
    <button disabled={busy!==""} onClick={()=>void runScan()}>{busy==="scan"?"Scanning…":"Run market scan"}</button>
    {scan&&<><p>Retrieved {new Date(scan.retrievedAt).toLocaleString()} · {scan.candidateCount} candidates</p><p>{scan.basis}</p><p>{scan.ranking}</p>
