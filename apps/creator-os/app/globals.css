@@ -219,3 +219,44 @@ body{background:radial-gradient(ellipse at 72% -10%,#1b2940 0%,transparent 42%),
 .library-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:900px){.library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.library-summary{grid-template-columns:1fr}}
+
+.automation-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:24px 27px;margin-bottom:14px;border:1px solid #34415a;border-radius:17px;background:radial-gradient(circle at 86% 20%,#493a6b55,transparent 35%),linear-gradient(120deg,#1b2638,#121a28)}
+.automation-hero h1{font:600 clamp(26px,3vw,35px) 'Space Grotesk';letter-spacing:-.04em;margin:7px 0}
+.automation-hero p{max-width:690px;color:#aab7ca;font-size:11px;line-height:1.6;margin:0}
+.automation-hero-status{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #3b4a62;border-radius:10px;background:#101b2b;color:#b8c5d8;font-size:10px;white-space:nowrap}
+.automation-dot{width:7px;height:7px;border-radius:50%;background:#d4a35b;box-shadow:0 0 0 4px #d4a35b20}
+.automation-dot.ready{background:#68d6a6;box-shadow:0 0 0 4px #68d6a620}
+.automation-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-bottom:14px}
+.automation-card,.automation-history{padding:18px;border:1px solid #2b3b52;border-radius:14px;background:linear-gradient(145deg,#152236,#101a28)}
+.automation-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.automation-card h2{font:600 16px 'Space Grotesk';margin:6px 0}
+.automation-card>p{font-size:10px;color:#a1afc2;line-height:1.6;margin:9px 0 15px}
+.automation-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #304159;border-radius:10px;background:#0f1a29}
+.automation-schedule-row strong{display:block;font-size:10px}
+.automation-schedule-row small{display:block;color:#91a2b9;font-size:9px;margin-top:4px}
+.automation-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.automation-message{font-size:10px;color:#b6c5d9;line-height:1.5;margin:10px 0 0}
+.automation-latest{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 18px}
+.automation-latest strong{font:600 20px 'Space Grotesk';text-transform:capitalize}
+.automation-latest span{font-size:9px;color:#93a3b8}
+.automation-mini-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.automation-mini-stats>div{padding:10px;border:1px solid #304159;border-radius:9px;background:#0f1a29}
+.automation-mini-stats b{display:block;font:600 18px 'Space Grotesk'}
+.automation-mini-stats small{font-size:8px;color:#91a2b9}
+.automation-error{font-size:9px;color:#f0a2a2;line-height:1.5;margin:12px 0 0}
+.automation-history{margin-bottom:13px}
+.automation-candidates{display:grid;gap:7px}
+.automation-candidates article{display:grid;grid-template-columns:1.1fr .8fr .8fr .8fr 1.3fr;align-items:center;gap:10px;padding:10px;border:1px solid #2b3b52;border-radius:9px;background:#0f1a29}
+.automation-candidates article strong{display:block;font-size:11px}
+.automation-candidates article small{display:block;color:#8fa0b7;font-size:8px;margin-top:3px}
+.automation-candidates article b{font-size:10px}
+.automation-risk{font-size:8px;color:#d4b98b;line-height:1.4}
+.automation-run-list{display:grid;gap:7px}
+.automation-run-list article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #2b3b52;border-radius:9px;background:#0f1a29}
+.automation-run-list strong{display:block;font-size:10px;text-transform:capitalize}
+.automation-run-list small{display:block;color:#8fa0b7;font-size:8px;margin-top:3px}
+.automation-run-list p{margin:0;color:#a1afc2;font-size:9px;line-height:1.5;text-align:right}
+.automation-center .empty-state{padding:20px 12px;text-align:center;color:#93a3b8;font-size:10px}
+.automation-center .empty-state strong{display:block;color:#dce5f5;font-size:11px;margin-bottom:5px}
+@media(max-width:900px){.automation-grid{grid-template-columns:1fr}.automation-candidates article{grid-template-columns:repeat(2,minmax(0,1fr))}.automation-risk{grid-column:1/-1}}
+@media(max-width:600px){.automation-hero{align-items:flex-start;flex-direction:column;padding:18px}.automation-hero-status{width:100%}.automation-schedule-row{align-items:flex-start;flex-direction:column}.automation-schedule-row button{width:100%}.automation-candidates article{grid-template-columns:1fr 1fr}.automation-run-list article{align-items:flex-start;flex-direction:column}.automation-run-list p{text-align:left}}
