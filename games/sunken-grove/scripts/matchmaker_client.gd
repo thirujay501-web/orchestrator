@@ -47,7 +47,7 @@ func register_dedicated_server() -> void:
 		push_warning("Dedicated server matchmaking is disabled: set MATCHMAKER_URL, MATCHMAKER_SECRET and PUBLIC_HOST.")
 		return
 	endpoint = server_endpoint
-	_post_server("/sessions/register", secret, {"host": public_host, "port": 2456, "capacity": 8, "region": OS.get_environment("SERVER_REGION") if not OS.get_environment("SERVER_REGION").is_empty() else "ca-central"}, true)
+	_post_server("/sessions/register", secret, {"host": public_host, "port": 2456, "capacity": 7, "region": OS.get_environment("SERVER_REGION") if not OS.get_environment("SERVER_REGION").is_empty() else "ca-central"}, true)
 
 func _post_server(path: String, secret: String, payload: Dictionary, registering: bool) -> void:
 	var req := HTTPRequest.new()
