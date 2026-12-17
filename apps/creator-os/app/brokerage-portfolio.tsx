@@ -19,7 +19,7 @@ export default function BrokeragePortfolio({getAccessToken}:{getAccessToken:()=>
  }
  async function connect(){
   setBusy("connect");setMessage("");
-  try{const access=await token();const response=await fetch("/api/snaptrade/portal",{method:"POST",headers:{Authorization:"Bearer "+access}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not open brokerage portal.");if(typeof data.redirectURI!=="string")throw new Error("SnapTrade did not return a connection URL.");window.location.assign(data.redirectURI);}
+  try{const access=await token();const response=await fetch("/api/snaptrade/portal",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},body:JSON.stringify({returnTo:"/?module=wealth"})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not open brokerage portal.");if(typeof data.redirectURI!=="string")throw new Error("SnapTrade did not return a connection URL.");window.location.assign(data.redirectURI);}
   catch(error){setMessage(error instanceof Error?error.message:"Brokerage connection failed.");}
   finally{setBusy("");}
  }
