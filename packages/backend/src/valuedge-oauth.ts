@@ -11,11 +11,12 @@ function fromBase64(value:string){const binary=atob(value);return Uint8Array.fro
 function base64url(bytes:Uint8Array){return base64(bytes).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function sha256(value:string){return new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)))}
 function clientId(env:Env){return env.VALUEDGE_OAUTH_CLIENT_ID||DEFAULT_CLIENT_ID}
-function redirectUri(_env:Env){return new URL("/integrations/valuedge/callback",DEFAULT_APP_URL).toString()}
+function redirectUri(env:Env){return new URL("/integrations/valuedge/callback",env.APP_WEB_URL||env.BETTER_AUTH_URL||DEFAULT_APP_URL).toString()}
 async function encryptionKey(env:Env){
- if(!env.VALUEDGE_TOKEN_ENCRYPTION_KEY)throw new Error("Set VALUEDGE_TOKEN_ENCRYPTION_KEY as a 32-byte base64 Cloudflare Worker secret.");
- const bytes=fromBase64(env.VALUEDGE_TOKEN_ENCRYPTION_KEY.trim());
- if(bytes.length!==32)throw new Error("VALUEDGE_TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes.");
+ const configured=env.VALUEDGE_TOKEN_ENCRYPTION_KEY||env.TOKEN_ENCRYPTION_KEY;
+ if(!configured)throw new Error("Set VALUEDGE_TOKEN_ENCRYPTION_KEY in Vercel as a 32-byte base64 encryption key.");
+ const bytes=fromBase64(configured.trim());
+ if(bytes.length!==32)throw new Error("VALUEDGE_TOKEN_ENCRYPTION_KEY (or TOKEN_ENCRYPTION_KEY) must decode to exactly 32 bytes.");
  return crypto.subtle.importKey("raw",bytes,{name:"AES-GCM"},false,["encrypt","decrypt"]);
 }
 async function encrypt(env:Env,value:string){
