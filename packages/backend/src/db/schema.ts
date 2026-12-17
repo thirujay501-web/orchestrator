@@ -14,3 +14,21 @@ export const agentRuns=pgTable("agent_runs",{id:uuid("id").defaultRandom().prima
 export const governanceAuditEvents=pgTable("governance_audit_events",{id:uuid("id").defaultRandom().primaryKey(),organizationId:uuid("organization_id").notNull().references(()=>organizations.id,{onDelete:"cascade"}),actorType:text("actor_type").notNull(),actorId:text("actor_id"),eventType:text("event_type").notNull(),resourceType:text("resource_type").notNull(),resourceId:text("resource_id"),outcome:text("outcome").notNull(),details:jsonb("details").notNull().default({}),createdAt:timestamp("created_at").notNull().defaultNow()},t=>[index("governance_audit_org_recent_idx").on(t.organizationId,t.createdAt)]);
 export const salesProspects=pgTable("sales_prospects",{id:uuid("id").defaultRandom().primaryKey(),organizationId:uuid("organization_id").notNull().references(()=>organizations.id,{onDelete:"cascade"}),source:text("source").notNull().default("manual"),externalId:text("external_id"),companyName:text("company_name").notNull(),contactName:text("contact_name"),businessEmail:text("business_email"),website:text("website"),countryCode:text("country_code"),qualificationStatus:text("qualification_status").notNull().default("unreviewed"),fitScore:integer("fit_score"),evidence:jsonb("evidence").notNull().default({}),consentBasis:text("consent_basis"),lastVerifiedAt:timestamp("last_verified_at"),createdAt:timestamp("created_at").notNull().defaultNow(),updatedAt:timestamp("updated_at").notNull().defaultNow()},t=>[uniqueIndex("sales_prospect_org_source_external_unique").on(t.organizationId,t.source,t.externalId),index("sales_prospects_pipeline_idx").on(t.organizationId,t.qualificationStatus,t.createdAt)]);
 export const salesActivities=pgTable("sales_activities",{id:uuid("id").defaultRandom().primaryKey(),organizationId:uuid("organization_id").notNull().references(()=>organizations.id,{onDelete:"cascade"}),prospectId:uuid("prospect_id").references(()=>salesProspects.id,{onDelete:"set null"}),activityType:text("activity_type").notNull(),status:text("status").notNull().default("recorded"),subject:text("subject"),content:text("content"),providerMessageId:text("provider_message_id"),idempotencyKey:text("idempotency_key").unique(),metadata:jsonb("metadata").notNull().default({}),occurredAt:timestamp("occurred_at").notNull().defaultNow()},t=>[index("sales_activities_org_recent_idx").on(t.organizationId,t.occurredAt)]);
+
+export const wealthProfitAllocations=pgTable("wealth_profit_allocations",{
+  id:uuid("id").defaultRandom().primaryKey(),
+  organizationId:uuid("organization_id").notNull().references(()=>organizations.id,{onDelete:"cascade"}),
+  broker:text("broker").notNull(),
+  externalEventId:text("external_event_id").notNull(),
+  currency:text("currency").notNull().default("CAD"),
+  realizedNetProfitCents:integer("realized_net_profit_cents").notNull(),
+  taxReserveCents:integer("tax_reserve_cents").notNull().default(0),
+  reinvestCents:integer("reinvest_cents").notNull(),
+  bmoPendingCents:integer("bmo_pending_cents").notNull(),
+  status:text("status").notNull().default("pending_bmo_approval"),
+  source:text("source").notNull().default("manual_broker_report"),
+  approvedBy:text("approved_by").references(()=>user.id,{onDelete:"set null"}),
+  approvedAt:timestamp("approved_at"),
+  withdrawnAt:timestamp("withdrawn_at"),
+  createdAt:timestamp("created_at").notNull().defaultNow()
+},t=>[uniqueIndex("wealth_profit_allocations_org_broker_event_unique").on(t.organizationId,t.broker,t.externalEventId),index("wealth_profit_allocations_org_recent_idx").on(t.organizationId,t.createdAt)]);
