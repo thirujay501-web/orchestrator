@@ -23,7 +23,7 @@ type CloudRow = {
 const STORAGE_KEY = "orchestrator-workspace-v1";
 const APP_KEYS: Record<string, string> = {
   creator: "creator", video: "creator", social: "creator",
-  business: "business", turo: "business", airbnb: "property",
+  business: "business", supplier: "business", turo: "business", airbnb: "property",
   wealth: "wealth", property: "property", factory: "factory",
   automations: "business",
 };
