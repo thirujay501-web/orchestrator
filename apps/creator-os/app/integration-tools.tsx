@@ -156,9 +156,26 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
     finally {setBusy("");}
   }
 
-  useEffect(()=>{void refreshValuEdgeStatus();void refreshApolloStatus();},[getAccessToken]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const callback=params.get("valuedge");
+    if(callback){
+      const resource=params.get("resource")||"research";
+      const reason=params.get("reason");
+      if(callback==="connected"){
+        setMessage("ValuEdge "+resource+" authorization returned successfully. Verifying the saved connection…");
+        void refreshValuEdgeStatus();
+      } else {
+        setMessage(reason||"ValuEdge authorization was not completed. Reconnect and retry.");
+      }
+      params.delete("valuedge");params.delete("resource");params.delete("reason");
+      const query=params.toString();
+      window.history.replaceState({}, "", window.location.pathname+(query?"?"+query:"")+window.location.hash);
+    }
+    void refreshValuEdgeStatus();void refreshApolloStatus();
+  },[getAccessToken]);
 
-  return <section className="surface" style={{padding:20,marginTop:18,display:"grid",gap:18}}>
+  return <section className="surface integration-tools-panel" style={{padding:20,marginTop:18,display:"grid",gap:18}}>
     <div>
       <div className="eyebrow">BROKERAGE · READ ONLY</div>
       <h2 style={{margin:"6px 0"}}>SnapTrade connection</h2>
@@ -182,14 +199,14 @@ export default function IntegrationTools({ getAccessToken }: { getAccessToken:()
     <div>
       <div className="eyebrow">VALUEDGE · MARKET DATA + BACKTESTING</div>
       <h2 style={{margin:"6px 0"}}>ValuEdge connection</h2>
-      <p className="page-subtitle">Authorize the market-data resource for TSX and US opportunity scans. The separate trading resource is used for backtest tools only. Orchestrator does not submit brokerage orders or move money through ValuEdge.</p>
+      <p className="page-subtitle">Authorize ValuEdge's full research server for TSX and US stock screening and market context. The separate trading resource is used for backtest tools. This is research only: Orchestrator does not submit brokerage orders or move money through ValuEdge.</p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}>
-        <button className="button-primary" type="button" disabled={!!busy} onClick={()=>void connectValuEdge("market-data")}>{busy==="valuedge-market-data"?"Opening ValuEdge…":"Connect market data"}</button>
+        <button className="button-primary" type="button" disabled={!!busy} onClick={()=>void connectValuEdge("market-data")}>{busy==="valuedge-market-data"?"Opening ValuEdge…":"Connect ValuEdge research"}</button>
         <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void connectValuEdge("trading")}>{busy==="valuedge-trading"?"Opening ValuEdge…":"Connect backtesting tools"}</button>
         <button className="button-secondary" type="button" disabled={!!busy} onClick={()=>void refreshValuEdgeStatus()}>Refresh status</button>
         <button className="button-secondary" type="button" disabled={!!busy||!valuedgeStatus?.marketDataConnected} onClick={()=>void runValuEdgeScan()}>{busy==="valuedge-scan"?"Scanning markets…":"Run market scan"}</button>
       </div>
-      {valuedgeStatus&&<p role="status" style={{marginTop:10}}>Server encryption: {valuedgeStatus.configured?"ready":"not configured"} · Market data: {valuedgeStatus.marketDataConnected?"connected":"not connected"} · Backtesting resource: {valuedgeStatus.tradingConnected?"connected":"not connected"}</p>}
+      {valuedgeStatus&&<p role="status" style={{marginTop:10}}>Server encryption: {valuedgeStatus.configured?"ready":"not configured"} · Market data: {valuedgeStatus.marketDataConnected?"connected":"not connected"} · Backtesting resource: {valuedgeStatus.tradingConnected?"connected":"not connected"}</p>}\n      {valuedgeStatus?.connections?.length ? <div style={{display:"grid",gap:5,marginTop:8}}>{valuedgeStatus.connections.map(connection=><small key={connection.resource}>{connection.resource}: {connection.status} · {connection.expired?"expired":connection.expiresAt?"valid until "+new Date(connection.expiresAt).toLocaleString():"expiry not reported"} · updated {connection.updatedAt?new Date(connection.updatedAt).toLocaleString():"unknown"}</small>)}</div> : null}
       {valuedgeScan&&<div style={{display:"grid",gap:8,marginTop:14}}>
         <strong>{valuedgeScan.candidateCount} ranked candidates · retrieved {new Date(valuedgeScan.retrievedAt).toLocaleString()}</strong>
         {valuedgeScan.candidates.slice(0,8).map(candidate=><article className="integration-card" key={candidate.market+"-"+candidate.symbol}>

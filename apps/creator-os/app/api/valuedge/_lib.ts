@@ -5,7 +5,7 @@ import type { RequestAuth } from "../_lib/auth";
 export type ValuEdgeResource = "market-data" | "trading";
 const ISSUER = "https://axmttnzfvzsfhcruhmce.supabase.co/auth/v1";
 const RESOURCES: Record<ValuEdgeResource,string> = {
-  "market-data": "https://valuedge.app/mcp/market-data",
+  "market-data": "https://valuedge.app/mcp",
   trading: "https://valuedge.app/mcp/trading",
 };
 const CLIENT_ID = process.env.VALUEDGE_OAUTH_CLIENT_ID || "ddd49fea-6345-4f66-8687-4735b599e220";
@@ -106,7 +106,7 @@ export async function refreshValuEdgeAccessToken(workspaceId: string, resource: 
     encrypted_access_token: encryptValuEdgeSecret(token.access_token),
     encrypted_refresh_token: typeof token.refresh_token === "string" ? encryptValuEdgeSecret(token.refresh_token) : row.encrypted_refresh_token,
     expires_at: expiresAt,
-    scopes: String(token.scope || "").split(/\\s+/).filter(Boolean),
+    scopes: String(token.scope || "").split(/\s+/).filter(Boolean),
     status: "connected",
     updated_at: new Date().toISOString(),
   }).eq("id", row.id);
@@ -132,8 +132,8 @@ export async function completeValuEdgeOAuth(code: string, state: string) {
     code_verifier: verifier,
     resource: RESOURCES[resource],
   }));
-  if (typeof token.access_token !== "string" || typeof token.refresh_token !== "string" || typeof token.expires_in !== "number") {
-    throw new Error("ValuEdge did not return refreshable credentials. Reconnect with offline access enabled.");
+  if (typeof token.access_token !== "string" || typeof token.expires_in !== "number") {
+    throw new Error("ValuEdge returned an incomplete authorization token. Reconnect and retry.");
   }
   const expiresAt = new Date(Date.now() + Math.max(60, token.expires_in - 60) * 1000).toISOString();
   const payload = {
@@ -141,9 +141,9 @@ export async function completeValuEdgeOAuth(code: string, state: string) {
     provider: "valuedge",
     account_handle: resource === "market-data" ? "ValuEdge Market Data" : "ValuEdge Trading Tools",
     external_account_id: resource,
-    scopes: String(token.scope || "openid profile offline_access").split(/\\s+/).filter(Boolean),
+    scopes: String(token.scope || "openid profile").split(/\s+/).filter(Boolean),
     encrypted_access_token: encryptValuEdgeSecret(token.access_token),
-    encrypted_refresh_token: encryptValuEdgeSecret(token.refresh_token),
+    encrypted_refresh_token: typeof token.refresh_token === "string" ? encryptValuEdgeSecret(token.refresh_token) : null,
     expires_at: expiresAt,
     status: "connected",
     updated_at: new Date().toISOString(),
