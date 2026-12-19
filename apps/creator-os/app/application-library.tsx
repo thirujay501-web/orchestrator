@@ -23,20 +23,20 @@ const apps:AppEntry[] = [
 ];
 
 export default function ApplicationLibrary({onOpen}:{onOpen:(id:string)=>void}) {
-  const mapped=apps.length;
   const partial=apps.filter(app=>app.portStatus==="Partial feature port").length;
   const prototypes=apps.filter(app=>Boolean(app.previewPath)).length;
+  const awaiting=apps.filter(app=>app.portStatus==="Source archived · port pending").length;
   return <section className="module-page app-library">
     <div className="library-hero">
-      <div><div className="eyebrow">ORCHESTRATOR · APP CATALOG</div><h1>Application Library</h1><p>One home for all 17 original application archives. Every project is mapped to the closest current Orchestrator workspace, with a direct link to its original ZIP. Standalone runtime ports are tracked separately and are not marked complete prematurely.</p></div>
-      <div className="library-count"><strong>{apps.length}</strong><span>legacy projects</span><small>{mapped} mapped to current workspaces</small></div>
+      <div><div className="eyebrow">ORCHESTRATOR · APP CATALOG</div><h1>Application Library</h1><p>One home for all 17 original application archives. Each project is mapped to its closest Orchestrator workspace, with its original source archive and an honest integration status.</p></div>
+      <div className="library-count"><strong>{apps.length}</strong><span>legacy projects</span><small>{apps.length} mapped to current workspaces</small></div>
     </div>
-    <div className="library-summary"><div><strong>{apps.length}</strong><span>Source archives</span></div><div><strong>{prototypes}</strong><span>Interactive prototypes</span></div><div><strong>{partial}</strong><span>Partial feature ports</span></div><div><strong>0</strong><span>Full standalone runtime ports</span></div></div>
+    <div className="library-summary"><div><strong>{apps.length}</strong><span>Source archives</span></div><div><strong>{prototypes}</strong><span>Frontend prototypes</span></div><div><strong>{partial}</strong><span>Partial feature ports</span></div><div><strong>{awaiting}</strong><span>Awaiting full port</span></div></div>
     <div className="library-grid">{apps.map((app,index)=><article className="library-card" key={app.name}>
       <div className="library-card-top"><span className="library-index">{String(index+1).padStart(2,"0")}</span><span className="library-group">{app.group}</span></div>
       <h3>{app.name}</h3><p>{app.summary}</p>
-      <div className="library-card-bottom"><span className={app.portStatus!=="Source archived · port pending"?"library-state connected":"library-state"}>{app.portStatus}</span><div className="library-card-actions">{app.previewPath?<a href={app.previewPath} target="_blank" rel="noopener noreferrer">Launch prototype ↗</a>:null}<a href={"https://github.com/thirujay501-web/orchestrator/blob/wealth-paper-bot/"+encodeURIComponent(app.sourceArchive)} target="_blank" rel="noopener noreferrer">Original ZIP ↗</a><button type="button" onClick={()=>onOpen(app.module)}>Open {app.moduleName} ↗</button></div></div>
+      <div className="library-card-bottom"><span className="library-state">{app.portStatus}</span><div className="library-card-actions">{app.previewPath?<a href={app.previewPath} target="_blank" rel="noopener noreferrer">Launch prototype ↗</a>:null}<a href={"https://github.com/thirujay501-web/orchestrator/blob/wealth-paper-bot/"+encodeURIComponent(app.sourceArchive)} target="_blank" rel="noopener noreferrer">Original ZIP ↗</a><button type="button" onClick={()=>onOpen(app.module)}>Open {app.moduleName} ↗</button></div></div>
     </article>)}</div>
-    <div className="library-footnote"><strong>Source-code integration status</strong><p>All 17 original ZIPs are present in the repository and their source trees have been extracted for review. Workspace mapping does not mean the original application is fully ported: standalone APIs, persistence, authentication and provider dependencies still need to be migrated into the active Vercel app before a project can be marked installed.</p></div>
+    <div className="library-footnote"><strong>Source-code integration status</strong><p>All 17 ZIP archives are preserved in the repository. Three Figma/Vite projects are extracted and built as interactive frontend prototypes; Stock Insight Pro and Mortgage Empire have partial workflow ports. The other 12 archives are not standalone apps in this deployment yet. They still require individual dependency remediation, runtime/API integration, authentication, persistence and end-to-end validation. No archive is labelled fully ported until those checks pass. Full standalone runtime ports currently: 0 of 17.</p></div>
   </section>;
 }
